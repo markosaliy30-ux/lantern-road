@@ -183,7 +183,8 @@ function updateNet(dt) {
 }
 
 // ----- Meeting up -----
-const loadPeer = () => globalThis.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = PEER_LIB; s.integrity = PEER_HASH; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = () => no(Error('library')); document.head.append(s); });
+let loading = null, attempt = 0;                      // one download however often it is asked for; the latest attempt wins
+const loadPeer = () => globalThis.Peer ? Promise.resolve() : loading ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = PEER_LIB; s.integrity = PEER_HASH; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = () => { loading = null; s.remove(); no(Error('library')); }; document.head.append(s); });
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(5))].map(n => LETTERS_OK[n % 32]).join('');
 const say2 = text => { net.busy = text; if ($('netmsg')) $('netmsg').textContent = text; };
 const TROUBLE = { 'peer-unavailable': "There's no road with that code. Check the letters, and that your friend still has the game open.", 'browser-incompatible': "This browser can't connect to other players.", library: "Couldn't load the part that connects players. Check your internet connection.", late: "Couldn't connect. Some school and work networks block games like this. Try another network." };
@@ -192,8 +193,8 @@ const dropAttempt = () => { const p = net.peer; net.peer = null; p?.destroy(); }
 const makePeer = id => new Peer(id, { debug: 0, ...globalThis.LANTERN_PEER });
 async function hostRoad(tries = 0) {
   if (net.on) return;
-  say2('Lighting the lanterns…'); try { await loadPeer(); } catch { return say2(trouble('library')); }
-  if (net.on) return; dropAttempt();
+  const turn = ++attempt; say2('Lighting the lanterns…'); try { await loadPeer(); } catch { return say2(trouble('library')); }
+  if (net.on || turn !== attempt) return; dropAttempt();
   const code = newCode(), peer = net.peer = makePeer('lantern-road-' + code);
   peer.on('open', () => { if (net.peer !== peer) return; Object.assign(net, { on: true, host: true, guest: false, code, id: 0, duel: false, busy: '' }); mine.id = 0; drawFriends(); drawParty(); });
   peer.on('connection', c => c.on('open', () => c.on('data', m => welcome(c, m))));
@@ -215,8 +216,8 @@ function hangUp(id) { const c = net.conns.get(id), a = byId(id); net.conns.delet
 async function joinRoad(code) {
   code = code.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (net.on) return;
   if (code.length !== 5) return say2('A room code has five letters and numbers.');
-  say2('Walking to meet them…'); try { await loadPeer(); } catch { return say2(trouble('library')); }
-  if (net.on) return; dropAttempt();                   // a corrected code replaces the attempt before it
+  const turn = ++attempt; say2('Walking to meet them…'); try { await loadPeer(); } catch { return say2(trouble('library')); }
+  if (net.on || turn !== attempt) return; dropAttempt();                   // a corrected code replaces the attempt before it
   const peer = net.peer = makePeer(undefined), fail = why => { if (net.peer !== peer || net.on) return; clearTimeout(late); peer.destroy(); net.peer = null; say2(trouble(why)); }, late = setTimeout(() => fail('late'), 18000);
   peer.on('error', e => fail(e.type));
   peer.on('open', () => {
