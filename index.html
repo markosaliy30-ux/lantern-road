@@ -4958,7 +4958,8 @@ function update(dt, time) {
   for (const n of npcs) {
     if (net.guest) mirror(n, dt); else asPlayer(nearestPlayer(n), () => think(n, dt));
     n.group.visible = !n.inside && !n.gone && (!n.house || !!n.house.room) && Math.hypot(n.x - hero.x, n.z - hero.z) < 42;   // far ones are hidden by haze
-    if (n.group.visible) animate(n, dt, time);
+    // A friend far from the host may be fighting somebody the host cannot see: keep them moving, undrawn.
+    if (n.group.visible || (net.host && !n.inside && !n.gone && friends.some(f => Math.hypot(n.x - f.x, n.z - f.z) < 42))) animate(n, dt, time);
   }
   updateFriends(dt, time); updateNet(dt);
   updateHonour(dt, time); updateCourt(dt);
