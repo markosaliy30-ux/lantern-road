@@ -179,6 +179,7 @@ function makeCharacter(look) {
   detail = look.npc ? { seg: 12, sub: 2 } : { seg: 20, sub: 2 };
   const style = look.style, wanderer = style === 'wanderer', guard = style === 'guard', woman = style === 'woman', man = style === 'man';
   const skin = look.skin ?? 0xc98f66, hair = look.hair ?? 0x33211a;
+  const soft = woman || look.soft, geared = (look.head ?? 'up') === 'up', hooded = wanderer && geared, helmed = guard && geared, hat = look.hat || (['cap', 'straw'].includes(look.head) ? look.head : null);
   const coat = look.coat, accent = look.accent, leather = 0x6d4326, darkLeather = 0x3d291c, steel = look.steel ?? 0xaeb6c0, linen = 0xd9cfb6;
   const WOOL = ['wool', 6, 14], LINEN = ['linen', 6, 16], LEATHER = ['leather', 2, 8], MAIL = ['mail', 7, 14], PLATE = ['plate', 1, 6];
 
@@ -244,7 +245,7 @@ function makeCharacter(look) {
     const s = i ? 1 : -1, x = s * .095;
     const w = (px, y) => y > .7 ? [leg.hip, hips, smooth(y, .85, .99)] : [leg.knee, leg.hip, smooth(y, .44, .57)];
     const ankle = (px, y) => [leg.foot, leg.knee, smooth(y, .07, .14)];
-    const hose = guard ? 0x5a4a5c : look.hose ?? 0x5b4a3e;
+    const hose = look.hose ?? (guard ? 0x5a4a5c : 0x5b4a3e);
     const under = wanderer ? .92 : .76;               // slimmer where a tunic or skirt covers the thigh
     part(loft([[.09, .04, .044, -.004, x], [.18, .043, .047, -.01, x], [.3, .058, .07, -.02, x * 1.02], [.37, .058, .068, -.018, x * 1.02],
       [.44, .05, .054, -.004, x], [.5, .056, .062, .008, x], [.56, .056, .06, .004, x], [.66, .068, .074, 0, x], [.76, .08 * under, .086 * under, 0, x],
@@ -289,16 +290,16 @@ function makeCharacter(look) {
   });
 
   // ----- Head -----
-  const skull = sculptHead({ jaw: woman ? .92 : guard ? 1.06 : 1, nose: look.nose ?? (woman ? .8 : 1), age: look.age ?? 0 });
+  const skull = sculptHead({ jaw: soft ? .92 : guard ? 1.06 : 1, nose: look.nose ?? (soft ? .8 : 1), age: look.age ?? 0 });
   const surface = skull.clone(); surface.userData = skull.userData;
-  const lip = new THREE.Color(woman ? 0xb04a48 : 0xa35a4a), blush = new THREE.Color(0xc2604a), base = new THREE.Color(skin), stubble = new THREE.Color(hair);
+  const lip = new THREE.Color(soft ? 0xb04a48 : 0xa35a4a), blush = new THREE.Color(0xc2604a), base = new THREE.Color(skin), stubble = new THREE.Color(hair);
   part(skull, (x, y, z) => {
     const c = base.clone(), ax = Math.abs(x);
     if (z < .02) return c;
     c.lerp(blush, .3 * Math.exp(-((ax - .045) ** 2) / .0004 - ((y - 1.655) ** 2) / .0003) + .22 * Math.exp(-(x * x) / .0001 - ((y - 1.645) ** 2) / .0002));
     if (z > .08 && ax < .024 && Math.abs(y - 1.6135) < .0095) c.lerp(lip, .8);
     if (Math.abs(ax - .031) < .024 && Math.abs(y - 1.694) < .014) c.multiplyScalar(.78);
-    if (!woman && y < 1.632) c.lerp(stubble, .16);
+    if (!soft && y < 1.632) c.lerp(stubble, .16);
     return c;
   }, head);
   for (const s of [-1, 1]) {
@@ -317,12 +318,25 @@ function makeCharacter(look) {
   part(at(oval(.0125, .012, .0065), 0, 1.6125, .098), 0x35100e, face.gape);
   const HAIR = ['hair', 5, 6], ragged = (x, z) => .006 * Math.sin(x * 190) + .005 * Math.sin(z * 160);
   const hairline = (x, y, z) => y > (z > .045 ? 1.758 + ragged(x, z) : z > -.012 ? 1.708 + (Math.abs(x) > .07 ? -.012 : .02) : 1.612 + ragged(x, z));
-  if (!look.bald) part(shell(surface, hairline, (x, y) => .009 + .009 * smooth(y, 1.7, 1.8)), (x, y, z) => tint(hair, .8 + .35 * smooth(y, 1.62, 1.8)), head, HAIR);
+  if (!look.bald && look.cut !== 'bald') part(shell(surface, hairline, (x, y) => .009 + .009 * smooth(y, 1.7, 1.8)), (x, y, z) => tint(hair, .8 + .35 * smooth(y, 1.62, 1.8)), head, HAIR);
   if (look.beard) {
     const long = look.beard;                           // 1 is a trimmed beard, 2 a full one
     part(shell(surface, (x, y, z) => z > -.012 && y < (Math.abs(x) > .05 ? 1.668 : 1.606) && !(Math.abs(x) < .02 && y > 1.602 && z > .05), (x, y, z) => .006 + .006 * long * smooth(1.62 - y, 0, .05)), hair, head, HAIR);
     part(shell(surface, (x, y, z) => z > .08 && Math.abs(x) < .03 && y > 1.6215 && y < 1.6345, .006), hair, head, HAIR);   // moustache
     if (long > 1) part(loft([[1.49, .012, .01, .085], [1.53, .036, .03, .066], [1.575, .05, .046, .046]]), hair, head, HAIR);
+  }
+
+  if (!hooded && !helmed && (look.cut === 'long' || look.cut === 'tail')) {     // the player's longer cuts; a hood or helmet hides them
+    const drape = (x, y) => [head, torso, 1 - smooth(y, 1.44, 1.62)], strands = (a, y) => .03 * Math.sin(a * 11) * smooth(1.72 - y, 0, .2);
+    if (look.cut === 'long') part(loft([[1.4, .1, .035, -.1], [1.46, .108, .045, -.092], [1.54, .1, .07, -.056], [1.64, .095, .1, -.022], [1.74, .091, .109, -.013]], { gap: y => 1.05 + (1.74 - y) * .5, wave: strands }), (x, y) => tint(hair, .8 + .3 * smooth(y, 1.42, 1.7)), drape, HAIR);
+    else {
+      part(at(oval(.026, .022, .024), 0, 1.722, -.128), accent, head);
+      for (let k = 0; k < 7; k++) part(at(oval(.029 - k * .0026, .032, .025 - k * .002), .004 * (k % 2 ? 1 : -1), 1.7 - k * .036, -.143 - .012 * Math.sin(k / 6 * 3)), tint(hair, k % 2 ? .85 : 1), drape, HAIR);
+    }
+  }
+  if (hat && !man) {
+    if (hat === 'straw') { part(loft([[1.75, .2, .21, -.008], [1.76, .195, .205, -.008], [1.768, .096, .115, -.008], [1.82, .084, .1, -.008], [1.838, .02, .03, -.008]], { seg: 18 }), 0xcfae62, head, ['straw', 12, 40]); part(loft([[1.768, .1, .119, -.008], [1.785, .096, .114, -.008]], { seg: 18, sub: 1 }), accent, head); }
+    else { part(shell(surface, (x, y, z) => y > (z > .03 ? 1.752 : 1.715), .022), accent, head, WOOL); part(loft([[1.745, .096, .114, -.01], [1.766, .1, .119, -.01]], { sub: 1 }), tint(accent, .72), head, WOOL); part(at(oval(.06, .022, .07), .02, 1.822, -.02, 0, 0, -.12), accent, head, WOOL); part(at(new THREE.ConeGeometry(.012, .15, 5), -.085, 1.84, -.03, -.5, 0, .5), 0xe8e0cc, head); }
   }
 
   // ----- Clothes for each kind of person -----
@@ -342,6 +356,7 @@ function makeCharacter(look) {
     part(at(box(.082, .09, .046), .128, .962, .088, 0, .5), leather, hips, LEATHER); part(at(box(.088, .036, .052), .128, .995, .089, 0, .5), darkLeather, hips);
     part(at(box(.032, .5, .01), 0, 1.24, .134, -.05, 0, .62), darkLeather, torso, LEATHER);           // satchel strap
     // Hood with a rolled edge and a long trailing tail, over a scalloped shoulder cape.
+    if (hooded) {
     const open = y => y < 1.58 ? .32 + (y - 1.5) * 3.5 : y < 1.75 ? .62 + (y - 1.58) * 2.2 : .99 * Math.max(0, (1.832 - y) / .082) ** .6;
     const hood = [[1.5, .112, .108, -.02], [1.56, .104, .112, -.016], [1.62, .104, .12, -.012], [1.7, .108, .128, -.01], [1.77, .1, .126, -.012], [1.82, .072, .1, -.02], [1.848, .036, .06, -.03], [1.858, .006, .01, -.034]];
     part(loft(hood, { gap: open, wave: (a, y) => .018 * Math.sin(y * 85 + Math.cos(a) * 3) * smooth(1.68 - y, 0, .12) }), accent, head, WOOL);
@@ -351,6 +366,10 @@ function makeCharacter(look) {
     part(new THREE.TubeGeometry(rim2, 44, .0105, 5), tint(accent, .72), head);
     const tail = new THREE.CatmullRomCurve3([V(0, 1.8, -.09), V(.01, 1.74, -.155), V(.02, 1.62, -.17), V(.015, 1.48, -.165)]);
     part(new THREE.TubeGeometry(tail, 10, .02, 6), tint(accent, .82), (x, y) => [head, torso, 1 - smooth(y, 1.5, 1.66)], WOOL);
+    } else {                                           // the hood pushed back, lying in folds round the neck
+      part(loft([[1.475, .125, .115, -.03], [1.5, .13, .13, -.045], [1.53, .118, .125, -.05], [1.55, .096, .104, -.042], [1.54, .078, .086, -.03]], { gap: () => .3, wave: (a, y) => .06 * Math.sin(a * 5 + y * 60) }), tint(accent, .9), torso, WOOL);
+      part(at(oval(.085, .075, .05), 0, 1.47, -.145, .3), tint(accent, .8), torso, WOOL);
+    }
     const scallop = (a, y) => .03 * smooth(1.42 - y, 0, .08) * Math.cos(a * 14);
     part(loft([[1.355, .272, .16, -.008], [1.41, .285, .172, -.004], [1.455, .245, .146, -.008], [1.485, .175, .12, -.014], [1.51, .108, .098, -.018], [1.535, .086, .09, -.018]], { gap: () => .06, wave: scallop }), accent, torso, WOOL);
     part(at(oval(.02, .02, .01), 0, 1.462, .112), 0xc9a23c, torso); part(at(oval(.01, .01, .008), 0, 1.462, .12), 0x8a2f2a, torso);   // brooch
@@ -368,10 +387,12 @@ function makeCharacter(look) {
     belt(1.03, 0xc9a23c);
     // Mail collar and coif, then a brimmed kettle helmet with a riveted band.
     part(loft([[1.4, .236, .138, -.008], [1.47, .17, .108, -.008], [1.53, .09, .084, -.008], [1.58, .078, .08, -.006]], { gap: () => .01 }), 0x8b929b, (x, y) => [torso, head, smooth(y, 1.49, 1.58)], MAIL);
+    if (helmed) {
     part(loft([[1.54, .083, .088, -.006], [1.6, .083, .096, -.008], [1.68, .09, .108, -.012], [1.76, .088, .106, -.012]], { gap: y => y < 1.575 ? .1 : .85 }), 0x8b929b, head, MAIL);
     part(loft([[1.728, .15, .17, -.004], [1.737, .154, .174, -.004], [1.752, .125, .142, -.006], [1.766, .098, .115, -.008], [1.81, .09, .106, -.008], [1.85, .064, .076, -.008], [1.875, .02, .026, -.008], [1.88, .004, .005, -.008]], { seg: 22 }), steel, head, PLATE);
     part(loft([[1.764, .1015, .1185, -.008], [1.782, .099, .1155, -.008]], { seg: 22, sub: 1 }), 0x7c838c, head);
     part(at(box(.008, .07, .15), 0, 1.84, -.008), 0x8d959e, head);
+    }
     legs.forEach((leg, i) => { const x = (i ? 1 : -1) * .095; part(loft([[.44, .06, .064, .008, x], [.5, .068, .076, .016, x], [.56, .06, .064, .008, x]]), steel, leg.knee, PLATE); });
     arms.forEach((arm, i) => {
       const s = i ? 1 : -1;
@@ -428,7 +449,7 @@ function makeCharacter(look) {
       part(at(oval(.06, .022, .07), .02, 1.82, -.02, 0, 0, -.12), accent, head, WOOL);
     }
   }
-  if (look.plated) {                                   // steel over the wanderer's own clothes; the hood stays
+  if (look.plated && wanderer) {                                   // steel over the wanderer's own clothes; the hood stays
     const plate = 0xb8c0ca;
     part(loft([[1.05, .162, .12], [1.15, .163, .125], [1.27, .196, .15, .012], [1.36, .208, .143, .008], [1.42, .19, .115]], { square: .2 }), plate, spine, PLATE); part(at(box(.016, .3, .02), 0, 1.25, .163, -.03), 0xe2e8ee, torso);
     part(loft([[.86, .2, .162, -.014], [.94, .186, .15, -.012], [1.02, .164, .124]], { gap: () => .3 }), tint(plate, .85), skirt(.8, 1.0), PLATE);

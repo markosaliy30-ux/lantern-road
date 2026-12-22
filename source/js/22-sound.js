@@ -24,7 +24,7 @@ function play(name, volume, rate = 1, loop = false) {
   source.start();
   return { gain, level: clip.level };
 }
-const nearness = (x, z, reach = 16) => Math.max(0, 1 - Math.hypot(x - hero.x, z - hero.z) / reach) ** 2;
+const nearness = (x, z, reach = 16) => Math.max(0, 1 - Math.hypot(x - mine.x, z - mine.z) / reach) ** 2;
 // Recorded voices, unpacked the first time each is heard.
 const VOICES = /*VOICES*/;
 const spoken = {};
@@ -51,7 +51,7 @@ function updateAudio() {
   set('battle', fighting ? .35 : 0);
   set('tune', (fighting ? 0 : inTown(hero.x, hero.z) ? .22 : .1) * (1 - Math.min(1, sorrow * 1.6)));      // the music stops when someone dies
   // Compare each person with the last frame to find the moment something happens.
-  for (const a of [hero, ...npcs]) {
+  for (const a of [hero, ...npcs, ...friends]) {
     const now = { stride: Math.floor(a.phase / Math.PI), air: a.y > 0, move: a.move, t: a.t, hp: a.hp, clash: a.clash || 0 };
     const was = sound.seen.get(a) || now;
     sound.seen.set(a, now);
@@ -90,10 +90,10 @@ function toggleSound() {
   startSound();
   sound.on = !sound.on;
   if (sound.on) sound.ctx.resume(); else { sound.ctx.suspend(); }
-  $('sound').textContent = 'Sound: ' + (sound.on ? 'On' : 'Off');
+  setRow('sound', sound.on ? 'On' : 'Off'); save('sound', sound.on);
 }
-addEventListener('keydown', e => { if (e.code === 'KeyM') { if (!e.repeat) toggleSound(); } else startSound(); });
-addEventListener('pointerdown', e => { if (e.target.id !== 'sound') startSound(); });
+addEventListener('keydown', () => startSound()); addEventListener('pointerdown', () => startSound());
 document.addEventListener('visibilitychange', () => { if (!sound.ctx) return; if (document.hidden) sound.ctx.suspend(); else if (sound.on) sound.ctx.resume(); });
-$('sound').onclick = e => { if (!sound.ctx) startSound(); else toggleSound(); e.target.blur(); };
+$('sound').onclick = () => toggleSound();
+if (SAVE.sound === false) { sound.on = false; setRow('sound', 'Off'); }
 

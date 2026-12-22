@@ -40,6 +40,11 @@ const LEAP = [key(0, { r: [-.02, -.05, .3], blade: [0, -.7, .7], two: 1 }),
   key(.92, { r: [-.02, -.12, .4], blade: [0, -.75, .66], t: [.9, 0, 0], two: 1, y: -.22, R: [-.9, .28, 1.25], L: [-.5, .28, 1.15] }),
   key(1.4, { r: [-.02, -.12, .4], blade: [0, -.75, .66], t: [.82, 0, 0], two: 1, y: -.2, R: [-.85, .28, 1.2], L: [-.5, .28, 1.1] }),
   key(1.9, { ...READY })];
+// From the stab clip: both hands draw back to the hip with the body side-on, then everything goes forward behind the point.
+const STAB = [key(0, { ...READY }), key(.2, { r: [-.2, .02, .2], blade: [.45, .12, .9], t: [.12, -.45, 0], two: 1, y: -.05, R: [.2, .12, .25], L: [-.3, .08, .35] }),
+  key(.4, { r: [-.27, .07, .06], blade: [.72, .24, .69], t: [.22, -.82, 0], two: 1, y: -.13, R: [.3, .14, .5], L: [-.45, .1, .75] }), key(.47, { r: [-.27, .07, .05], blade: [.73, .24, .68], t: [.23, -.84, 0], two: 1, y: -.135, R: [.3, .14, .5], L: [-.47, .1, .77] }),
+  key(.6, { r: [-.06, .37, .54], blade: [-.1, .32, 1], t: [.32, .12, 0], two: 1, y: -.19, R: [.62, .12, .1], L: [-.95, .1, 1.05] }), key(.84, { r: [-.06, .36, .54], blade: [-.1, .3, 1], t: [.34, .1, 0], two: 1, y: -.19, R: [.62, .12, .1], L: [-.95, .1, 1.05] }),
+  key(1.2, { ...READY })];
 const KNEEL = { ...STAND, r: [-.3, -.22, .12], blade: [-.3, -.8, .5], t: [.45, 0, 0], y: -.4, R: [-1.45, .05, 1.5, 0], L: [.15, .05, 1.7, 1.35] };
 
 const ONKNEES = { ...KNEEL, t: [.2, 0, 0], y: -.42, R: [.15, .06, 1.7, 1.35], arm: 0, body: 1, leg: 1 };
@@ -54,6 +59,7 @@ const MOVES = {
   slash1: { keys: SLASH, length: 1.1, speed: 1.25, hit: [.45, .66], damage: 20, next: 'slash2' },
   slash2: { keys: SLASH2, length: .85, speed: 1.15, hit: [.24, .5], damage: 22, next: 'slash3' },
   slash3: { keys: CHOP, length: 1.1, speed: 1.15, hit: [.38, .58], damage: 32, heavy: true },
+  stab: { keys: STAB, length: 1.2, speed: 1.2, hit: [.5, .74], damage: 26, reach: 2.75, narrow: .84 },
   leap: { keys: LEAP, length: 1.9, speed: 1.15, hit: [.74, .98], damage: 45, heavy: true },
   // The boss. Each swing is drawn back slowly, so it can be read, and then comes down fast.
   bossCut: { keys: paced(SLASH, .4, 2.0, 1.1), length: 1.65, hit: [.86, 1.12], damage: 17, reach: 3.0, next: 'bossBack' },
@@ -164,7 +170,7 @@ function makeActor(model, extra) {
     source: '', from: null, shown: null, blend: 1, ...extra };
 }
 function start(a, name, rate = 1) {
-  a.move = name; a.t = 0; a.rate = rate; a.queued = false; a.guard = false; a.struck.clear();
+  a.seq = (a.seq || 0) + 1; a.move = name; a.t = 0; a.rate = rate; a.queued = false; a.guard = false; a.struck.clear();
 }
 const REST = { ...STAND, arm: 0, body: 0, leg: 0, two: 0 };
 
@@ -280,6 +286,13 @@ function animate(a, dt, time) {
     const g = a.act; g.t += dt;
     if (g.t >= g.length || a.move || a.dead) a.act = null; else ACTS[g.name](u, smooth(g.t, 0, .22) * (1 - smooth(g.t, g.length - .3, g.length)), g.t, feet);
   }
+  // Struck: the free hand lets go and grips the other shoulder, the body twists away and rocks back.
+  let ow = 0;
+  if (a.wince) {
+    const h = a.wince; h.t += dt; ow = smooth(h.t, 0, .13) * (1 - smooth(h.t, .42, .85)) * (m?.hit || rolling ? .25 : 1); if (h.t > .85 || a.dead) a.wince = null;
+    u.torso.rotation.y -= .5 * ow; u.torso.rotation.x += .12 * ow; u.torso.rotation.z -= .1 * ow; u.head.rotation.y += .45 * ow; u.head.rotation.x += .12 * ow; u.hips.position.z -= .05 * ow; u.hips.position.y -= .035 * ow;
+    reach(u.arms[1], 1, V(-.2, .33, .27), ow, .25); grip(u.arms[1], 1, null, .7 * ow);
+  }
   if (a.grief > 0 && !a.angry) { u.head.rotation.x += .26; u.torso.rotation.x += .09; }
   showFace(a, u, dt, time);
   if (rolling) u.head.rotation.x = .75 * smooth(a.t, 0, .12) * (1 - smooth(a.t, .42, .6));      // chin to chest
@@ -290,9 +303,10 @@ function animate(a, dt, time) {
   if (pose.arm > .001) {
     const hand = vec(pose.r), blade = vec(pose.blade).normalize();
     if (!m && !a.guard && a.drawn) hand.add(V(swing * .03, breathe * .006 + run * Math.abs(swing) * .03, swing * (-.05 - run * .1)));
+    if (ow) hand.lerp(V(-.33, -.13, .1), ow * .8);
     reach(u.arms[0], -1, hand, pose.arm);
-    if (pose.two > .01) {
-      const w = pose.two * pose.arm;
+    if (pose.two * (1 - ow) > .01) {
+      const w = pose.two * pose.arm * (1 - ow);
       reach(u.arms[1], 1, hand.clone().addScaledVector(blade, -.1).add(V(.015, 0, 0)), w, .7);
       grip(u.arms[1], 1, blade, w);
     }

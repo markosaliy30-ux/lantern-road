@@ -27,11 +27,16 @@ function spot(margin, place) {                       // a random free position
 
 // ----- The farmland and the gateway, added around the older part of the map -----
 // Everything here keeps to 8 m squares, so one square of wheat can be drawn over and over.
-const LANES = [[2.6, -9.5, 112, -8], [112, -88, 112, 78], [2.6, -88, 112, -88]];   // cart tracks: from x,z to x,z
+const LANES = [[2.6, -9.5, 112, -8], [112, -88, 112, 78], [2.6, -88, 112, -88], [-2.6, 22, -174, 22]];   // cart tracks: from x,z to x,z
 const FIELDS = [[92, -4, 108, 28, 'wheat'], [92, 44, 108, 60, 'cabbage'], [92, 60, 108, 84, 'stubble'],
   [116, -4, 132, 12, 'stubble'], [116, 12, 132, 44, 'barley'], [116, 60, 132, 84, 'wheat'],
   [92, -36, 108, -12, 'barley'], [92, -60, 108, -36, 'plough'], [116, -44, 132, -12, 'wheat'], [116, -84, 132, -44, 'pasture'],
-  [36, -140, 60, -100, 'wheat'], [60, -140, 84, -116, 'cabbage'], [92, -140, 124, -100, 'barley'], [60, -116, 84, -100, 'stubble']];
+  [36, -140, 60, -100, 'wheat'], [60, -140, 84, -116, 'cabbage'], [92, -140, 124, -100, 'barley'], [60, -116, 84, -100, 'stubble'],
+  [-156, 44, -132, 68, 'wheat'], [-124, 44, -100, 60, 'cabbage'], [-164, -36, -140, -12, 'barley'], [-132, -36, -108, -12, 'pasture']];
+// Brackenford, the second town: houses on both sides of a market place, and a chapel.
+const FORD = [[-116, 11, 0, 6, 4.4, 1, 'ford north'], [-124.5, 11, 0, 6.2, 4.6, 2, 'ford north'], [-144, 11, 0, 6.2, 4.6, 2, 'ford west'], [-153, 11, 0, 5.6, 4.4, 1, 'ford west'],
+  [-117, 33, 2, 6.2, 4.6, 2, 'ford south'], [-126, 33, 2, 6, 4.4, 1, 'ford south'], [-136, 33, 2, 7, 4.6, 2, 'ford south'], [-146, 33, 2, 5.6, 4.4, 1, 'ford west']];
+const inFord = (x, z, m = 0) => x > -158 - m && x < -110 + m && z > 3 - m && z < 37.5 + m;
 const FARMS = [[100.5, 37, 1, 6.4, 4.6, 1, 'south farm'], [100.5, -69, 1, 6.6, 4.6, 2, 'north farm'], [121.5, 55.5, -1, 5.8, 4.4, 1, 'mill']];
 const BARNS = [[95.5, 33, 0], [95.5, -74.5, 0]], MILL = [125, 48.5];
 const ARENA = { gate: -96, near: -98, far: -138, half: 20 };   // the walled court at the end of the road
@@ -39,7 +44,7 @@ const laneGap = (x, z) => Math.min(...LANES.map(([a, b, c, d]) => { const l = Ma
 const inField = (x, z, m = 0) => FIELDS.find(f => x > f[0] - m && x < f[2] + m && z > f[1] - m && z < f[3] + m);
 const inArena = (x, z, m = 0) => Math.abs(x) < ARENA.half + 3 + m && z < ARENA.gate + 4 + m && z > ARENA.far - 3 - m;
 const oldLand = (x, z) => Math.abs(x) < HALF && Math.abs(z) < HALF;
-const openGround = (x, z, m) => laneGap(x, z) > 1.25 + m && !inArena(x, z, m) && !inField(x, z, m * .6) && Math.abs(x) + (z < ARENA.gate ? 99 : 0) > STREET + m
+const openGround = (x, z, m) => !inFord(x, z, m) && laneGap(x, z) > 1.25 + m && !inArena(x, z, m) && !inField(x, z, m * .6) && Math.abs(x) + (z < ARENA.gate ? 99 : 0) > STREET + m
   && !FARMS.some(f => Math.hypot(x - f[0], z - f[1]) < 5.4 + m) && !BARNS.some(b => Math.hypot(x - b[0], z - b[1]) < 5.6 + m) && Math.hypot(x - MILL[0], z - MILL[1]) > 4 + m
   && x > LAND.x0 + .3 && x < LAND.x1 - .3 && z > LAND.z0 + .3 && z < LAND.z1 - .3;
 // Run some map-making without disturbing the random numbers everything after it depends on.

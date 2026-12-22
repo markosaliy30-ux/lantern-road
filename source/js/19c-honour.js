@@ -5,9 +5,12 @@ const RANKS = [[60, 'Constable', 'Folk feel safe when you are near'], [25, 'Good
   [-45, 'Knave', 'People watch their purses'], [-75, 'Outlaw', 'The guards are looking for you'], [-101, 'Wretch', 'They run at the sight of your sword']];
 const rank = () => RANKS.findIndex(r => honour.score >= r[0]);
 const bounty = () => rank() < 3 ? 0 : Math.round(-honour.score * 6 / 10) * 10;
-function deed(points, why) {
+function deed(points, why, by = hero.id || 0) {
+  if (net.guest && !net.hearing) return;               // everybody shares the host's honour
+  if (net.host) toAll({ k: 'deed', p: points, s: clamp(honour.score + points, -100, 100), w: why, by });
+  if (why && by !== (mine.id || 0)) why = why.replace(/^You /, (byId(by)?.name || 'A friend') + ' ');
   const was = rank(); honour.score = clamp(honour.score + points, -100, 100); if (points < 0) honour.crime = 0;
-  if (why) tell(`${why} (${points > 0 ? '+' : ''}${points} honour)`);
+  if (why) note(`${why} (${points > 0 ? '+' : ''}${points} honour)`);
   const now = rank();
   if (now !== was) setTimeout(() => { if (rank() === now) banner(now < was ? 'You are now a ' + RANKS[now][1] : 'They call you ' + (now === 5 ? 'the ' : now === 4 ? 'an ' : 'a ') + RANKS[now][1], RANKS[now][2]); }, points <= -25 ? 8700 : 400);
   showRank();
@@ -28,7 +31,7 @@ function letters(g, text, y, size, color) {            // tiny block letters, th
   for (const ch of text) { [...(LETTERS[ch] || '000000')].forEach((row, j) => { for (let i = 0; i < 3; i++) if (row & (4 >> i)) g.fillRect(x + i * size, y + j * size, size, size); }); x += 4 * size; }
 }
 function drawPosters() {
-  const wanted = rank() >= 3, trusted = rank() === 0, key = wanted ? RANKS[rank()][1] + bounty() + current : trusted ? 'trusted' : 'plain';
+  const wanted = rank() >= 3, trusted = rank() === 0, key = wanted ? RANKS[rank()][1] + bounty() + JSON.stringify(LOOK) : trusted ? 'trusted' : 'plain';
   posterMesh.visible = wanted; boardMesh.material.map = posterArt[wanted ? 0 : 1].t;
   const art = posterArt[wanted ? 0 : 1]; if (art.shown === key) return; art.shown = key;
   const g = art.c.getContext('2d');
@@ -38,19 +41,19 @@ function drawPosters() {
   g.fillStyle = '#3a3330'; g.fillRect(29, 2, 2, 2);
   if (wanted) {
     letters(g, 'WANTED', 7, 2, '#7a1512');
-    const px = (c, ...r) => { g.fillStyle = c; for (const [x, y, w, h] of r) g.fillRect(x, y, w, h); }, knight = current === 'guard';
-    px('#2b211b', [16, 23, 28, 30]); px(knight ? '#8d959b' : '#2f5a48', [20, 25, 20, 26], [18, 30, 24, 23]); px('#c08a62', [23, 32, 14, 15]);
-    px('#1c1310', [25, 37, 4, 2], [31, 37, 4, 2], [25, 35, 4, 1], [31, 35, 4, 1], [27, 44, 7, 1]); px('#4a2f20', [23, 43, 14, 1], [24, 45, 12, 3]); px('#a26c4a', [29, 38, 2, 4]);
+    const px = (c, ...r) => { g.fillStyle = c; for (const [x, y, w, h] of r) g.fillRect(x, y, w, h); }, knight = pick(LOOK, 'outfit') === 'guard', bare = !['up'].includes(pick(LOOK, 'head')), hex = c => '#' + c.toString(16).padStart(6, '0'), beard = pick(LOOK, 'beard');
+    px('#2b211b', [16, 23, 28, 30]); px(bare ? hex(pick(LOOK, 'cut') === 'bald' ? pick(LOOK, 'skin') : pick(LOOK, 'hair')) : knight ? '#8d959b' : hex(pick(LOOK, 'cloak')), [20, 25, 20, bare ? 10 : 26], [18, 30, 24, bare ? (pick(LOOK, 'cut') === 'long' ? 20 : 4) : 23]); if (bare) px(hex(pick(LOOK, 'cloak')), [16, 49, 28, 4]); if (['cap', 'straw'].includes(pick(LOOK, 'head'))) px(pick(LOOK, 'head') === 'cap' ? hex(pick(LOOK, 'cloak')) : '#cfae62', [19, 24, 22, 5], pick(LOOK, 'head') === 'cap' ? [18, 28, 24, 2] : [14, 28, 32, 2]); px(hex(pick(LOOK, 'skin')), [23, 32, 14, 15]);
+    px('#1c1310', [25, 37, 4, 2], [31, 37, 4, 2], [25, 35, 4, 1], [31, 35, 4, 1], [27, 44, 7, 1]); if (beard) px(hex(pick(LOOK, 'hair')), [23, 43, 14, 1], [24, 45, 12, 2 + beard]); px('rgba(60,25,10,.3)', [29, 38, 2, 4]);
     letters(g, rank() === 5 ? 'WRETCH' : rank() === 4 ? 'OUTLAW' : 'KNAVE', 56, 2, '#2b1a12'); letters(g, bounty() + ' CROWNS', 71, 1, '#7a1512');
   } else if (trusted) { letters(g, 'PEACE', 10, 2, '#2d5a3a'); letters(g, 'IS KEPT BY', 26, 1, '#2b1a12'); letters(g, 'THE GOOD', 36, 1, '#2b1a12'); letters(g, 'CONSTABLE', 46, 1, '#8a6a1c'); g.fillStyle = '#8a6a1c'; g.fillRect(24, 57, 12, 10); g.fillRect(26, 67, 8, 3); g.fillStyle = '#d9c391'; g.fillRect(29, 59, 2, 8); g.fillRect(26, 61, 8, 2); }
   else { letters(g, 'NOTICE', 8, 2, '#2b1a12'); letters(g, 'LOST GOOSE', 26, 1, '#4a3626'); letters(g, 'WHITE', 35, 1, '#4a3626'); letters(g, 'VERY RUDE', 44, 1, '#4a3626'); g.fillStyle = '#f2ead6'; g.fillRect(22, 58, 14, 8); g.fillRect(34, 53, 3, 8); g.fillStyle = '#c87a2a'; g.fillRect(37, 54, 4, 2); }
   art.t.needsUpdate = true;
 }
-const BOARDS = [[4.3, -27, WEST], [-4.3, 44, EAST], [-4.4, -62, EAST], [109.4, -4.8, SOUTH], [-4.6, -90, EAST]];
+const BOARDS = [[-133.5, 17.6, SOUTH], [4.3, -27, WEST], [-4.3, 44, EAST], [-4.4, -62, EAST], [109.4, -4.8, SOUTH], [-4.6, -90, EAST]];
 const paperMat = map => new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, alphaTest: .5 });
 const posterMesh = (() => {                            // both faces of every second lamp post
   const spots = [];
-  for (const l of lanterns) if (!l.big) { const x = l.at.x + Math.sign(l.at.x) * .3; spots.push([x, l.at.z]); }
+  for (const l of lanterns) if (!l.big && !l.lane) { const x = l.at.x + Math.sign(l.at.x) * .3; spots.push([x, l.at.z]); }
   const list = spots.filter((_, i) => i % 3 !== 1).flatMap(([x, z], i) => [1, -1].map(s => matrix(V(x, .84 + (i % 3) * .05, z + s * .085), s > 0 ? 0 : Math.PI, 1, 0, Math.sin(i * 5) * .05)));
   const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(.42, .56), paperMat(posterArt[0].t), list.length); list.forEach((x, i) => m.setMatrixAt(i, x)); m.receiveShadow = true; m.frustumCulled = false; m.visible = false; scene.add(m); return m;
 })();
@@ -84,8 +87,9 @@ const REACT = {
   home: [6, ['greetGood', 'bow', 'glad'], ['home', 'gasp', 'angry'], ['flee', 'cower', 'afraid']],
   hello: [4.2, ['greetGood', 'bow', 'glad'], ['greet', 'wave', 'glad'], ['greetBad', 'shake', 'afraid']]
 };
-const free = n => !n.dead && !n.boss && !n.bandit && !n.inside && !n.angry && !(n.scared > 0) && !n.mourn && !n.robbed && !n.move && n.group.visible;
+const free = n => !n.dead && !n.boss && !n.bandit && !n.inside && !n.angry && !(n.scared > 0) && !n.mourn && !n.robbed && !n.move && (n.group.visible || net.on);
 function react(kind, must) {
+  if (net.guest) return 0;
   const [reachOf, ...by] = REACT[kind], r = rank(), [line, act, mood] = by[r <= 1 ? 0 : r <= 3 ? 1 : 2], now = wind.value;
   let spoke = false, count = 0;
   for (const n of npcs.filter(n => free(n) && together(n, hero) && Math.hypot(n.x - hero.x, n.z - hero.z) < reachOf).sort((a, b) => Math.hypot(a.x - hero.x, a.z - hero.z) - Math.hypot(b.x - hero.x, b.z - hero.z))) {
@@ -98,18 +102,19 @@ function react(kind, must) {
   }
   return count;
 }
-const before = { air: false, move: null, still: 0, house: null, guard: false, close: 0 };
 function watchHero(dt) {
+  if (hero.task) return;                               // sitting for the barber bothers nobody
+  const before = hero.before ||= { air: false, move: null, still: 0, house: null, guard: false };
   const calm = !npcs.some(n => n.angry && Math.hypot(n.x - hero.x, n.z - hero.z) < 14), air = hero.y > 0, name = hero.move;
   if (calm && hero.down <= 0) {
     if (air && !before.air && name !== 'leap') react('jump');
     if (!air && before.air && name !== 'leap') react('land');
-    if (name !== before.move && name) { if (name === 'roll') react('roll'); if (name === 'draw') react('draw'); if (name === 'sheathe') react('sheathe'); if (name === 'leap') react('leap'); if (name.startsWith('slash')) { if (react('swing') && rank() > 0 && Math.random() < .5) deed(-1); } }
+    if (name !== before.move && name) { if (name === 'roll') react('roll'); if (name === 'draw') react('draw'); if (name === 'sheathe') react('sheathe'); if (name === 'leap') react('leap'); if ((name.startsWith('slash') || name === 'stab')) { if (react('swing') && rank() > 0 && Math.random() < .5) deed(-1); } }
     if (hero.guard && !before.guard) react('guard');
     if (hero.speed > 4) react('run'); else if (hero.speed > .5) react('near');
     before.still = hero.speed < .1 && !name ? before.still + dt : 0;
     if (before.still > 2.6) { react('stare'); before.still = -5; }
-    if (hero.house && hero.house !== before.house) react('home');
+    if (hero.house && hero.house !== before.house) KINDS[hero.house.id] === 'barber' ? react('near', true) : react('home');
   }
   Object.assign(before, { air, move: name, house: hero.house, guard: hero.guard });
 }
@@ -155,6 +160,7 @@ function banditry(n, dt, go, face) {
   face(Math.atan2(v.x - n.x, v.z - n.z)); if (!n.drawn && !n.move) start(n, 'draw', 1.2);
 }
 function banditDown(n) {
+  if (net.guest) return;
   if (GANG.some(b => b !== n && !b.dead && !b.gone)) return;
   const v = robbery.victim; robbery.victim = null; robbery.state = 'none'; robbery.wait = 70 + Math.random() * 50;
   if (v && !v.dead) { v.robbed = null; v.scared = 0; v.act = null; v.stare = 5; gesture(v, 'bow', 2.4); feel(v, 'glad', 12); setTimeout(() => say(v, 'thanks', true), 900); deed(16, 'You saved ' + v.name.split(',')[0]); }
@@ -165,7 +171,7 @@ function updateRobbery(dt) {
   const v = R.victim; R.time += dt;
   if (!v || v.dead || v.angry || Math.hypot(v.x - hero.x, v.z - hero.z) > 75) { if (v) v.robbed = null; R.victim = null; R.state = 'none'; R.wait = 60; GANG.forEach(b => { b.flee = true; if (Math.hypot(b.x - hero.x, b.z - hero.z) > 34) b.gone = true; }); return; }
   const near = GANG.find(b => !b.dead && !b.gone && Math.hypot(b.x - v.x, b.z - v.z) < 3.2);
-  if (R.state === 'coming' && near) { R.state = 'robbing'; R.time = 0; leaveTask(v); v.robbed = near; tell(v.name.split(',')[0] + ' is being robbed nearby!'); say(v, 'help', true); }
+  if (R.state === 'coming' && near) { R.state = 'robbing'; R.time = 0; leaveTask(v); v.robbed = near; shout(v.name.split(',')[0] + ' is being robbed nearby!'); say(v, 'help', true); }
   if (R.state === 'coming' && R.time > 25) R.time = 99;
   if (R.state === 'robbing') {
     v.scared = 0; feel(v, 'afraid', 1); if (!v.act) v.act = { name: 'handsup', length: 3, t: 0 };
@@ -181,7 +187,9 @@ function updateHonour(dt, time) {
   sorrow = Math.max(0, sorrow - dt / 9); composite.uniforms.uSorrow.value = smooth(sorrow, 0, .75);
   hero.grief = sorrow > .12 && !hero.drawn && !npcs.some(n => n.angry) ? 1 : 0;                 // he hangs his head
   hero.dodged = Math.max(0, (hero.dodged || 0) - dt);
-  watchHero(dt); updateRobbery(dt);
+  if (net.guest) return;
+  for (const a of [mine, ...friends]) asPlayer(a, () => watchHero(dt));
+  updateRobbery(dt);
   honour.crime += dt;
   if (honour.score < -20 && honour.crime > 45 && (slowTick += dt) > 9) { slowTick = 0; honour.score++; showRank(); }   // memories fade, slowly
   for (const n of npcs) if (free(n) && !n.task && n.speed > .4) { const g = graves.find(g => Math.hypot(g.x - n.x, g.z - n.z) < 2.6); if (g && !(n.seen.grave > time)) { n.seen.grave = time + 50; gesture(n, 'bow', 2.4); feel(n, 'sad', 5); } }

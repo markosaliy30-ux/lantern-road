@@ -17,11 +17,14 @@ const lanterns = [];
   const glow = opacity => ({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity });
   const places = [[-11.5, -30.5], [11.5, -30.5], [-11.5, -51.5], [11.5, -51.5]];
   for (let z = -80; z <= 80; z += 8) if (z < -53 || z > -29) places.push([-(STREET + .65), z], [STREET + .65, z]);
-  for (const [x, z] of places) {
-    const s = Math.sign(x), turn = s < 0 ? 0 : Math.PI, at = V(x - s * lx, 1.23, z);
+  const old = places.length;                           // then along the lane to Brackenford, and round its market place
+  for (let x = -14, i = 0; x > -108; x -= 12, i++) places.push([x, i % 2 ? 20.2 : 23.8]);
+  for (const x of [-112.5, -121, -149, -156]) places.push([x, 19.6], [x, 25.2]);
+  for (const [i, [x, z]] of places.entries()) {
+    const lane = i >= old, s = Math.sign(x), turn = lane ? (z < 22 ? -Math.PI / 2 : Math.PI / 2) : s < 0 ? 0 : Math.PI, at = lane ? V(x, 1.23, z + (z < 22 ? lx : -lx)) : V(x - s * lx, 1.23, z);
     posts.push(matrix(V(x, 0, z), turn));
     solids.push([x, z, .2]);
-    lanterns.push({ at, phase: rand() * 9 });
+    lanterns.push({ at, phase: lane ? i * 1.7 : rand() * 9, lane });
     flames.push(matrix(at));
   }
   // Torches and fire bowls at the gateway share the flames and glows, on stands of their own.

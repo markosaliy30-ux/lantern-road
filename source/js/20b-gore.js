@@ -50,17 +50,18 @@ function dropSword(a) {
   a.drawn = false; a.disarmed = true;
 }
 // Someone has been struck down for good.
-function die(n, from, blow) {
+function die(n, from, blow, chosen) {
   const way = Math.atan2(n.x - from.x, n.z - from.z), heavy = blow === 'leap' || blow === 'slash3';
   leaveTask(n);
   n.dead = { t: 0, back: Math.abs(facing(n, from)) < 1.6 ? 1 : -1, pool: false };
   n.down = Infinity; n.move = null; n.guard = n.angry = false; n.scared = n.talk = 0; n.words = '';
   const had = n.drawn; dropSword(n);
-  const roll = Math.random(), cut = n.boss ? 'head' : heavy ? (roll < .6 ? 'head' : roll < .85 ? 'arm' : 'sword') : roll < .24 ? 'head' : roll < .5 ? (had ? 'swordHand' : 'arm') : roll < .68 ? 'hand' : roll < .84 ? 'leg' : null;
+  const roll = Math.random(), cut = chosen !== undefined ? chosen : n.boss ? 'head' : heavy ? (roll < .6 ? 'head' : roll < .85 ? 'arm' : 'sword') : roll < .24 ? 'head' : roll < .5 ? (had ? 'swordHand' : 'arm') : roll < .68 ? 'hand' : roll < .84 ? 'leg' : null;
+  if (net.host) toAll({ k: 'die', i: npcs.indexOf(n), x: n.x, z: n.z, fx: from.x, fz: from.z, b: blow || '', c: cut, p: from === mine || from.friend ? 1 : 0 });
   if (cut) sever(n, cut, way);
   if (!n.boss && !n.bandit) {                          // most people have a moment left
     if (cut !== 'head' && cut !== 'leg') { n.dead.t = -3.2; n.dead.back = -1; n.dead.knelt = true; n.quiet = 0; say(n, 'dying', true); }
-    if (from === hero) { deed(n.armed ? -25 : -30, 'You killed ' + n.name.split(',')[0]); mourn(n); }
+    if (from === hero || from.friend || from.killer) { deed(n.armed ? -25 : -30, 'You killed ' + n.name.split(',')[0]); mourn(n); }
   } else if (n.bandit) banditDown(n);
   bleed(V(n.x, (n.base || 0) + 1.2, n.z), way, heavy ? 34 : 24);
 }

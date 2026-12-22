@@ -66,7 +66,10 @@ const WHO = [
   ['Gareth, woodcutter', 'The whole town was warm because of him.', [21]], ['Elswyth, herbwife', 'She had cured half the town of fever.', [20]],
   ['Simon, watchman', 'He was the last light on the north road.', [23]], ['Widow Hilda', 'She had already buried two sons.', [24, 22]], ['Martin', 'He looked after Hilda as if she were his mother.', [23]], ['Piers, pedlar', 'His pack was full of ribbons for the children.', [23, 4]],
   ['Ned, reaper', 'The harvest was nearly in.', [27]], ['Beatrice, farmer', 'She sang to the cabbages. She swore that it helped.', [28, 26]], ['Miller Thomas', 'The mill will stand still tomorrow.', [27]],
-  ['Colin, shepherd', 'He knew every sheep by name.', [30]], ['Edith of the north farm', 'She left the door open for Colin.', [29]]
+  ['Colin, shepherd', 'He knew every sheep by name.', [30]], ['Edith of the north farm', 'She left the door open for Colin.', [29]],
+  ['Leofric, Brackenford guard', 'He sent half his pay home to his mother.', [32]], ['Hamo, Brackenford guard', 'He was learning to read, one word a day.', [31, 35]], ['Sabina, stallholder', 'She saved the best plums for the children.', [37, 34]],
+  ['Wat, cheesemaker', 'His cheeses will have nobody to turn them.', [33]], ['Father Anselm', 'He would have forgiven you.', [31, 36]], ['Robin, innkeeper', 'There was always a bed for anyone who had none.', [35, 37]],
+  ['Edda, baker', 'Her bread is still in the oven.', [33, 36]], ['Old Cuthbert', 'He was telling the story of how he met his wife.', [39]], ['Maud', 'She was bringing old Cuthbert his supper.', [38]], ['Master Ambrose, barber-surgeon', 'He had stitched up half the town, and never asked for payment.', [7, 21]]
 ];
 npcs.forEach((n, i) => {
   [n.name, n.life, n.kin] = WHO[i] || ['A guard', 'Somebody was waiting for them.', []];
@@ -78,6 +81,7 @@ let sorrow = 0;                                        // how heavy it feels, 0 
 function mourn(n) {                                    // an innocent has been struck down
   sorrow = 1; $('epitaph').innerHTML = ''; const b = document.createElement('b'), s = document.createElement('span'); b.textContent = n.name; s.textContent = n.life; $('epitaph').append(b, s);
   $('epitaph').classList.remove('show'); void $('epitaph').offsetWidth; $('epitaph').classList.add('show');
+  if (net.guest) return;                               // the host's villagers do the rest
   const near = npcs.filter(o => o !== n && !o.boss && !o.bandit && !o.dead && !o.inside && Math.hypot(o.x - n.x, o.z - n.z) < 40).sort((a, b) => Math.hypot(a.x - n.x, a.z - n.z) - Math.hypot(b.x - n.x, b.z - n.z));
   let spoke = false;
   for (const o of near) {
@@ -110,7 +114,10 @@ function bury(n) {
   if (street) x = (x < 0 ? -1 : 1) * (STREET + 1.15);
   if (n.house) { [x, z] = toWorld(n.house, n.house.w / 2 - .5, n.house.d / 2 + 1); }
   for (let i = 0; i < 12 && solids.some(s => Math.hypot(s[0] - x, s[1] - z) < s[2] + .9); i++) z += i % 2 ? .45 * (i + 1) : -.45 * (i + 1);      // clear of posts and trees
-  const turn = street ? (x < 0 ? Math.PI / 2 : -Math.PI / 2) : n.heading, slot = graves.length % 24;
-  graves[slot] = { x, z, name: n.name, honoured: false }; if (graves.length === 24) graves.shift();
+  dig(x, z, street ? (x < 0 ? Math.PI / 2 : -Math.PI / 2) : n.heading, n.name);
+}
+function dig(x, z, turn, name) {
+  const slot = graves.length % 24;
+  graves[slot] = { x, z, name, honoured: false }; if (graves.length === 24) graves.shift();
   graves.forEach((g, i) => { g.turn ??= turn; graveMesh.setMatrixAt(i, matrix(V(g.x, 0, g.z), g.turn)); }); graveMesh.count = graves.length; graveMesh.instanceMatrix.needsUpdate = true;
 }

@@ -13,7 +13,7 @@ let last = performance.now(), frames = 0, since = last;
 renderer.setAnimationLoop(now => {
   const dt = Math.max(0, Math.min(.05, (now - last) / 1000));
   last = now;
-  update(dt, now / 1000);
+  if (menu !== 'pause' || net.on) update(dt, now / 1000);     // alone, the world waits while the menu is open
   updateAudio();
   draw();
   frames++;
@@ -24,4 +24,4 @@ renderer.setAnimationLoop(now => {
   }
 });
 showRank();
-$('msg').textContent = '';
+$('msg').textContent = ''; $('mainmenu').hidden = false; if (roomInLink) showPage('friends');

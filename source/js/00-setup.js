@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const $ = id => document.getElementById(id);
 const HALF = 84;                       // half the width of the first part of the map: road, town and woods
-const LAND = { x0: -84, x1: 132, z0: -148, z1: 84 };   // the whole map, with the farmland to the east and north
+const LAND = { x0: -180, x1: 132, z0: -148, z1: 84 };   // the whole map, with farmland to the east and north and Brackenford to the west
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;

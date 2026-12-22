@@ -147,11 +147,16 @@ let houseTag = 0;
       if (front) g.translate(-w / 2 + rand() * spread, y + .2, d / 2 + bulge + between(.1, .2)); else g.rotateY(-R).translate(-w / 2 - bulge * .3 - between(.1, .2), y + .2, d / 2 - rand() * spread);
       put('leaf', g, new THREE.Color(l, l, l));
     }
+    if (sign === 'barber') {                           // the red and white pole, with a brass basin on top
+      const px = -w * .18, pz = d / 2 + .52; for (let i = 0; i < 26; i++) { const g = new THREE.CylinderGeometry(.075, .075, .082, 12, 1); put('plain', g.translate(px, .3 + i * .08, pz), i % 4 < 2 ? 0xa3241a : 0xf4ead6); }
+      put('plain', new THREE.CylinderGeometry(.13, .16, .26, 10).translate(px, .13, pz), 0x5a3a22); put('plain', new THREE.SphereGeometry(.17, 12, 6, 0, 6.3, Math.PI / 2, Math.PI / 2).scale(1, .7, 1).translate(px, 2.5, pz), 0xd8a83a); put('plain', new THREE.TorusGeometry(.17, .018, 5, 14).rotateX(R).translate(px, 2.5, pz), 0xf0c860); solids.push([...V(px, 0, pz).applyMatrix4(frame).toArray().filter((_, i) => i !== 1), .12]);
+    }
     if (sign) {                                        // a trade sign on an iron bracket
       const sx = w * .14, sy = 2.75, sz = d / 2 + out;
       box('plain', .03, .03, .85, sx, sy + .42, sz + .42, 0, 0, 0x26221f); box('wood', .06, .5, .62, sx, sy, sz + .5);
       for (const e of [-1, 1]) {
-        if (sign === 'loaf') { put('plain', new THREE.SphereGeometry(1, 10, 6).scale(.03, .1, .2).translate(sx + e * .035, sy, sz + .5), 0xd9a04c); for (const k of [-.08, 0, .08]) box('plain', .02, .1, .02, sx + e * .06, sy + .03, sz + .5 + k, 0, .4, 0x8a5520); }
+        if (sign === 'barber') { for (const k of [-1, 1]) { put('plain', new THREE.TorusGeometry(.05, .013, 4, 10).rotateY(R).translate(sx + e * .036, sy - .12, sz + .5 + k * .07), 0xc8ccd0); box('plain', .016, .3, .03, sx + e * .036, sy + .06, sz + .5, 0, k * .28, 0xd8dce0); } }
+        else if (sign === 'loaf') { put('plain', new THREE.SphereGeometry(1, 10, 6).scale(.03, .1, .2).translate(sx + e * .035, sy, sz + .5), 0xd9a04c); for (const k of [-.08, 0, .08]) box('plain', .02, .1, .02, sx + e * .06, sy + .03, sz + .5 + k, 0, .4, 0x8a5520); }
         else { box('plain', .02, .2, .15, sx + e * .035, sy - .02, sz + .47, 0, 0, 0xd8b04a); put('plain', new THREE.TorusGeometry(.055, .014, 4, 8).rotateY(R).translate(sx + e * .035, sy, sz + .58), 0xd8b04a); }
       }
     }
@@ -164,11 +169,35 @@ let houseTag = 0;
   const looks = [{ wall: 0xfff4e0, paintwork: 0x3f6a5c, ivy: true }, { wall: 0xf3dcae, paintwork: 0x7a3a2c, sign: 'loaf' }, { wall: 0xe9e2d4, paintwork: 0x35506e }, { wall: 0xf5d2b0, paintwork: 0x55632e },
     { wall: 0xfaf0dc, paintwork: 0x6a3a2a, ivy: true, sign: 'mug' }, { wall: 0xe6dcb8, paintwork: 0x4a5f6b }, { wall: 0xfdf3e2, paintwork: 0x8a5a24 }, { wall: 0xeed4b8, paintwork: 0x3f6a5c, ivy: true }, { wall: 0xf4e6c4, paintwork: 0x7a3a2c, ivy: true }];
   [[-33, 2], [-41, 1], [-49, 2]].forEach(([z, s], i) => house(-16.5, z, R, 6.2, 4.6, s, 'west', looks[i]));
-  [[-33, 1], [-41, 2], [-49, 1]].forEach(([z, s], i) => house(16.5, z, -R, 6.2, 4.6, s, 'east', looks[i + 3]));
+  [[-33, 1], [-41, 2], [-49, 1]].forEach(([z, s], i) => house(16.5, z, -R, 6.2, 4.6, s, 'east', i === 2 ? { ...looks[5], paintwork: 0x7a2a22, sign: 'barber' } : looks[i + 3]));
   house(-10, -57.5, 0, 7, 4.6, 2, 'north', looks[6]); house(9, -57.5, 0, 6, 4.4, 1, 'north', looks[7]);
   HOMES.forEach(([x, z, turn, w, d, s, name], i) => house(x, z, turn * R, w, d, s, name, { ...looks[(i + 8) % 9], sign: name === 'hamlet' && s > 1 ? 'mug' : null }));
 
   aside(640, () => FARMS.forEach(([x, z, turn, w, d, s, name], i) => house(x, z, turn * R, w, d, s, name, { ...looks[(i * 3 + 2) % 9], sign: null })));
+  aside(815, () => {
+    FORD.forEach(([x, z, turn, w, d, s, name], i) => house(x, z, turn * R, w, d, s, name, { ...looks[(i * 4 + 3) % 9], sign: i === 6 ? 'mug' : i === 1 ? 'loaf' : null }));
+    // The chapel: a stone nave with a square tower and a spire that can be seen across the fields.
+    district = 'chapel'; frame = matrix(V(-134, 0, 8.6), 0);
+    box('stone', 6, 5, 9, 0, 2.5, -1.5, 0, 0, 0xe4dccb); for (const e of [-1, 1]) for (let i = 0; i < 4; i++) { box('stone', .5, 3.9, .7, e * 3.15, 1.95, -5.4 + i * 2.6, 0, 0, 0xc9c0ae); if (i < 3) { box('glass', .06, 1.9, .8, e * 3.02, 2.6, -4.1 + i * 2.6); box('stone', .1, .16, 1.1, e * 3.06, 1.58, -4.1 + i * 2.6); } }
+    { const run = 3.6, rise = 3.6, tilt = Math.atan2(3.3, 3), slope = Math.hypot(run, run * 1.1); for (const e of [-1, 1]) for (let i = 0; i < 9; i++) { const t = (i + .5) / 9; put('roof', new THREE.BoxGeometry(9.7, .07, slope / 9 * 1.3).rotateX(tilt - .06).rotateY(e * R).translate(e * run * t, 5 + 3.3 * (1 - t * run / 3) + .1, -1.5), tint(0xc4c4d4, between(.7, .95))); }
+      const g = new THREE.Shape([new THREE.Vector2(-3, 0), new THREE.Vector2(3, 0), new THREE.Vector2(0, 3.3)]); for (const z of [-6, 2.9]) put('stone', new THREE.ExtrudeGeometry(g, { depth: .1, bevelEnabled: false }).translate(0, 5, z), 0xe4dccb); }
+    box('stone', 3.3, 10.4, 3.3, 0, 5.2, 4.1, 0, 0, 0xe9e1d0); box('stone', 3.6, .3, 3.6, 0, 7.2, 4.1, 0, 0, 0xc4bba9); box('stone', 3.7, .4, 3.7, 0, 10.4, 4.1, 0, 0, 0xc4bba9);
+    for (const a of [0, 1, 2, 3]) { const f = frame.clone(); frame = frame.clone().multiply(matrix(V(0, 0, 4.1), a * R)); box('plain', .8, 1.5, .06, 0, 8.8, 1.66, 0, 0, 0x1c1614); for (let i = 0; i < 4; i++) box('wood', .78, .07, .14, 0, 8.3 + i * .32, 1.68, 0, .5); box('stone', .5, .55, .5, 1.6, 10.85, 1.6, 0, 0, 0xc4bba9); frame = f; }
+    for (let i = 0; i < 8; i++) put('roof', new THREE.CylinderGeometry(2.05 * (1 - (i + 1) / 8) + .03, 2.05 * (1 - i / 8) + .14, .66, 4, 1).rotateY(Math.PI / 4).translate(0, 10.95 + i * .6, 4.1), tint(0xb8b8cc, between(.75, .95)));
+    box('plain', .07, 1, .07, 0, 16.1, 4.1, 0, 0, 0xc9a23c); box('plain', .55, .07, .07, 0, 16.25, 4.1, 0, 0, 0xc9a23c);
+    box('wood', 1.3, 2.3, .1, 0, 1.15, 5.78, 0, 0, tint(0xffffff, .7)); for (const e of [-1, 1]) { box('stone', .28, 2.5, .3, e * .8, 1.25, 5.85, 0, 0, 0xc4bba9); box('stone', .95, .26, .3, e * .38, 2.62, 5.85, e * -.5, 0, 0xc4bba9); } box('stone', 2.2, .14, .9, 0, .07, 6.2); box('glass', .7, 1.2, .06, 0, 5, 5.76);
+    blocks.push({ x0: -137.4, x1: -130.6, z0: 2.4, z1: 11.2, h: 7 }, { x0: -135.75, x1: -132.25, z0: 11, z1: 14.5, h: 11 });
+    // The market place: a stepped cross, stalls, benches and barrels.
+    district = 'ford square'; frame = new THREE.Matrix4();
+    const cx = -131, cz = 26.6; [[1.7, .28], [1.25, .56], [.82, .84]].forEach(([q, y]) => put('stone', new THREE.CylinderGeometry(q, q + .05, .28, 8).translate(cx, y - .14, cz), 0xd8cfbd)); box('stone', .32, 2.7, .32, cx, 2.1, cz); box('stone', .56, .2, .56, cx, 3.45, cz); box('stone', .2, 1, .2, cx, 4, cz); box('stone', .72, .2, .2, cx, 4.1, cz); solids.push([cx, cz, 1.7]);
+    for (const [x, z, kind] of [[-123, 26.4, 0], [-140, 26.2, 1]]) {
+      frame = matrix(V(x, 0, z), Math.PI); box('wood', 2.2, .12, .95, 0, .9, 0); box('wood', 2.1, .5, .06, 0, .55, .42); for (const sx of [-1.05, 1.05]) for (const sz of [-.45, .45]) box('wood', .1, sz < 0 ? 2.35 : 2.0, .1, sx, (sz < 0 ? 2.35 : 2) / 2, sz); box('cloth', 2.5, .04, 1.4, 0, 2.22, .02, 0, .35, kind ? 0xc8d4ea : 0xe0eac0);
+      for (let i = 0; i < 34; i++) { const c = i % 4; if (kind) put('plain', new THREE.CylinderGeometry(.09, .1, .1, 9).translate(-.85 + c * .55 + between(-.1, .1), 1.02 + (i % 3) * .1, between(-.25, .25)), [0xe8c868, 0xd8a848, 0xf0dca0][i % 3]); else put('plain', new THREE.IcosahedronGeometry(c === 2 ? .085 : .055, 1).translate(-.8 + c * .53 + between(-.17, .17), 1.02 + (i > 20 ? .07 : 0), between(-.28, .28)), tint([0xb0402a, 0x8a5a9a, 0x7a9a3a, 0xd08a34][c], between(.75, 1.1))); }
+      frame = new THREE.Matrix4(); solids.push([x - .6, z, .7], [x + .6, z, .7]);
+    }
+    for (const [x, z] of [[-128, 17.4], [-140.5, 17.4]]) { box('wood', 1.8, .1, .45, x, .48, z); box('wood', 1.8, .4, .08, x, .82, z - .22); for (const e of [-.75, .75]) box('stone', .16, .45, .4, x + e, .22, z); solids.push([x - .5, z, .42], [x + .5, z, .42]); }
+  });
+
   // Outlying places: a farm garden, a woodcutter's yard, and somewhere to sit in the hamlet.
   district = 'farm'; frame = new THREE.Matrix4();
   {
@@ -238,7 +267,7 @@ let houseTag = 0;
     solids.push([x, z - .6, .7], [x, z + .6, .7]);
   }
   const barrel = new THREE.LatheGeometry([[0, 0], [.3, 0], [.37, .25], [.39, .45], [.37, .65], [.3, .9], [0, .9]].map(p => new THREE.Vector2(...p)), 12);
-  for (const [x, z] of [[-6.4, 44.2], [-6.3, 45], [6.5, 47.6], [-6.4, -67.2], [28, 26.4], [-31, -21.4], [-13, -37], [-13.4, -37.7], [12.8, -37], [13, -45], [-6.6, -33.6], [10, -31]]) {
+  for (const [x, z] of [[-6.4, 44.2], [-6.3, 45], [6.5, 47.6], [-6.4, -67.2], [28, 26.4], [-31, -21.4], [-13, -37], [-13.4, -37.7], [12.8, -37], [13, -45], [-6.6, -33.6], [10, -31], [-120.3, 14.6], [-120.9, 15.3], [-140.6, 14.4], [-141, 30], [-121.8, 29.8], [-149.4, 14.8]]) {
     put('wood', barrel.clone().translate(x, 0, z)); cyl('stone', .395, .395, .06, x, .25, z, true); cyl('stone', .395, .395, .06, x, .65, z, true);
     solids.push([x, z, .4]);
   }
@@ -277,6 +306,7 @@ let houseTag = 0;
     const mesh = new THREE.Mesh(mergeGeometries(list), M[material]);
     mesh.castShadow = material !== 'glass' && material !== 'leaf';
     mesh.geometry.computeBoundingSphere(); mesh.receiveShadow = true;
+    mesh.boundingSphere = mesh.geometry.boundingSphere; mesh.userData.range = 116; far.push(mesh);     // beyond the haze there is nothing to see
     scene.add(mesh);
   }
 
@@ -296,12 +326,13 @@ let houseTag = 0;
   // Trodden earth around the houses, and a cobbled square.
   const earth = new THREE.Mesh(new THREE.PlaneGeometry(46, 36).rotateX(-R), M.dirt);
   earth.position.set(0, .004, -43); earth.receiveShadow = true; scene.add(earth);
-  for (const [x, z, , w] of [...HOMES, ...FARMS]) {                   // a trodden yard around each outlying house
+  for (const [x, z, , w] of [...HOMES, ...FARMS, ...FORD]) {                   // a trodden yard around each outlying house
     const yard = new THREE.CircleGeometry(w * .82, 18), q = yard.attributes.position, uv = yard.attributes.uv;
     for (let i = 1; i < q.count; i++) { const f = 1 + .12 * Math.sin(i * 2.4 + x); q.setXY(i, q.getX(i) * f, q.getY(i) * f); }
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .22, uv.getY(i) * .28);
     const m = new THREE.Mesh(yard.rotateX(-R), M.dirt); m.position.set(x, .005, z); m.receiveShadow = true; scene.add(m);
   }
+  { const m = new THREE.Mesh(new THREE.PlaneGeometry(47, 21, 1, 1).rotateX(-R), M.dirt); m.position.set(-134, .006, 22); m.receiveShadow = true; scene.add(m); }
   {                                                    // cart tracks to the farmland, with a green ridge between the ruts
     const strips = [];
     for (const [x0, z0, x1, z1] of LANES) {
@@ -322,6 +353,7 @@ let houseTag = 0;
     if (Math.abs(x) < STREET + .4) continue;           // the street already has its own
     cobbles.push(matrix(V(x + between(-.05, .05) + (Math.round(z / .46) % 2) * .24, .004, z + between(-.04, .04)), rand() * 6, V(between(.22, .29), between(.05, .07), between(.2, .26))));
   }
+  aside(33, () => { for (let z = 23.8; z <= 29.6; z += .46) for (let x = -138; x <= -124; x += .5) if (Math.hypot((x + 131) / 7, (z - 26.6) / 3) < 1 + Math.sin(x * 2.3) * .08) cobbles.push(matrix(V(x + between(-.05, .05) + (Math.round(z / .46) % 2) * .24, .005, z + between(-.04, .04)), rand() * 6, V(between(.22, .29), between(.05, .07), between(.2, .26)))); });
   scattered(stone, new THREE.MeshLambertMaterial({ color: 0x8b8378 }), cobbles, false, new THREE.ConeGeometry(1, .9, 6, 1, true), (x, z) => { const n = Math.sin(x * 91.7 + z * 47.3) * .14 + 1; return new THREE.Color(n, n * .985, n * .95); });
 }
 // The windmill's sails, turning in the wind.

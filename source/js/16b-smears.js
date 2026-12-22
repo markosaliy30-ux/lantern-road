@@ -47,7 +47,7 @@ const curve = (p, k, f, out) => {                      // smooth path through th
 };
 function updateSmears(dt) {
   let used = 0;
-  for (const a of [hero, ...npcs]) {
+  for (const a of [hero, ...npcs, ...friends]) {
     const m = a.move && MOVES[a.move], swinging = m?.hit && a.t > m.hit[0] - .1 && a.t < m.hit[1] + .05 && a.group.visible, path = a.path ||= [];
     if (dt > 0) {
       for (const p of path) p.age += dt;
@@ -77,7 +77,7 @@ function updateSmears(dt) {
 // For a few hundredths of a second a hit turns the picture into ink: dark figures on pale paper, then
 // the reverse for heavy blows, with lines rushing to the point of impact.
 const FLASH = [['Full', 1], ['Soft', .5], ['Off', 0]];
-let flash = 0;
+let flash = FLASH[SAVE.flash] ? SAVE.flash : 0; setRow('flash', FLASH[flash][0]);
 const impact = { at: V(0, 0, 0), age: 9, frames: [], lastFull: 9, seed: 0 };
 function impactFrame(at, kind) {                       // 'light', 'heavy', 'hurt' (the player) or 'clash'
   const level = FLASH[flash][1];
@@ -99,4 +99,4 @@ function updateImpact(dt) {
   u.uHit.value.set(clamp(p.x * .5 + .5, .05, .95), clamp(p.y * .5 + .5, .05, .95), impact.seed + phase * 7);
   u.aspect.value = camera.aspect;
 }
-$('flash').onclick = e => { flash = (flash + 1) % FLASH.length; e.target.textContent = 'Impacts: ' + FLASH[flash][0]; e.target.blur(); };
+$('flash').onclick = () => { flash = (flash + 1) % FLASH.length; setRow('flash', FLASH[flash][0]); save('flash', flash); };

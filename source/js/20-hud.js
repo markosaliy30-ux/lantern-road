@@ -64,6 +64,7 @@ const bubbles = npcs.map(() => {
   return el;
 });
 function updateBars() {
+  updateTags(); updatePrompt();
   $('health').firstElementChild.style.width = hero.hp / hero.max * 100 + '%';
   npcs.forEach((n, i) => {
     const show = (n.angry || n.hp < n.max) && n.group.visible && !n.inside && !n.dead && !n.boss;
@@ -73,7 +74,7 @@ function updateBars() {
     b.hidden = n.talk <= 0 || n.boss || q.z > 1 || !n.group.visible;
     if (!b.hidden) {
       b.textContent = n.words;
-      const bx = clamp((q.x + 1) / 2 * innerWidth, 125, innerWidth - 125), by = Math.max(bx > innerWidth - 290 ? 176 : 40, (1 - q.y) / 2 * innerHeight);   // on screen, and clear of the honour panel
+      const bx = clamp((q.x + 1) / 2 * innerWidth, 140, innerWidth - 140), by = Math.max(bx > innerWidth - 290 ? 176 : 40, (1 - q.y) / 2 * innerHeight);   // on screen, and clear of the honour panel
       b.style.transform = `translate(-50%,-100%) translate(${bx}px,${by}px)`;
     }
     if (!bars[i].hidden) {

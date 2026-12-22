@@ -1,6 +1,6 @@
 // ---------- The map: an old crumpled sheet, opened with M ----------
 // Drawn once, the first time it is opened. After that only the ink marks on top change.
-const MAP = { k: 5, left: 118, top: 128, w: 1316, h: 1416, drawn: false, open: false };
+const MAP = { k: 5, left: 118, top: 128, w: 1796, h: 1416, drawn: false, open: false };
 const mapX = x => MAP.left + (x - LAND.x0) * MAP.k, mapY = z => MAP.top + (z - LAND.z0) * MAP.k;
 const MAP_FONT = '"Fell", Georgia, serif', INK = '#3b2614';
 function drawSheet(g) {
@@ -49,8 +49,8 @@ function drawSheet(g) {
     if (pine) { shape([[x, y - z * 1.7], [x + z * .55, y - z * .3], [x - z * .55, y - z * .3]], '#b7ad74'); shape([[x, y - z * 1.7], [x + z * .55, y - z * .3], [x + z * .1, y - z * .3]], 'rgba(59,46,20,.45)'); pen(1.4); line([x - z * .55, y - z * .3], [x, y - z * 1.7], [x + z * .55, y - z * .3], [x - z * .55, y - z * .3]); }
     else { const p = Array.from({ length: 13 }, (_, i) => { const a = i / 12 * Math.PI * 2, r = z * (.62 + (i % 2) * .1); return [x + Math.cos(a) * r, y - z + Math.sin(a) * r * .9]; }); shape(p, '#b5ae78'); g.save(); g.globalAlpha = .4; shape(p.slice(0, 4).concat(p.slice(10)).map(([a, b]) => [Math.max(a, x + z * .05), b]), INK); g.restore(); pen(1.4); line(...p); }
   };
-  const trees = [], taken = [[-55, -128, 34, 20], [-58, 58, 17, 17], [-55, 12, 21, 9], [56, -52, 22, 9], [-34, -10, 13, 3.5], [31, 39, 11, 3.5], [-14, 3, 11, 3.5], [16, 19.5, 13, 3.5], [0, 0, 7, 99], [120, 60, 10, 3]];     // room for the title and the compass
-  for (let i = 0; i < 5200 && trees.length < 520; i++) {
+  const trees = [], taken = [[-55, -128, 34, 20], [-58, 58, 17, 17], [-55, 12, 21, 9], [56, -52, 22, 9], [-34, -10, 13, 3.5], [31, 39, 11, 3.5], [-14, 3, 11, 3.5], [16, 19.5, 13, 3.5], [0, 0, 7, 99], [120, 60, 10, 3], [-134, 21, 27, 23], [24, -49, 10, 4]];     // room for the title and the compass
+  for (let i = 0; i < 8200 && trees.length < 760; i++) {
     const x = R(LAND.x0 + 2, LAND.x1 - 2), z = R(LAND.z0 + 3, LAND.z1 - 1), old = oldLand(x, z);
     if (old ? !clearOfAll(x, z, 2.6) || R() > woods(x, z) * .95 + .05 : !openGround(x, z, 2.6) || R() > .4) continue;
     if (taken.some(([a, b, c, d]) => Math.abs(x - a) < c && Math.abs(z - b) < d) || HOUSES.some(h => Math.hypot(h.x - x, h.z - z) < 7) || trees.some(t => Math.hypot(t[0] - x, (t[1] - z) * 1.2) < 4.1)) continue;
@@ -70,6 +70,7 @@ function drawSheet(g) {
     for (let i = 0; i < 4; i++) { const a = .5 + i * Math.PI / 2, c = Math.cos(a), t = Math.sin(a), at = (u, v) => [x + c * u - t * v, y - 31 + t * u + c * v]; pen(2); line(at(0, 0), at(27, 0)); shape([at(8, 0), at(27, 0), at(27, 7), at(8, 7)], 'rgba(234,215,171,.95)'); pen(1.2); line(at(8, 0), at(8, 7), at(27, 7), at(27, 0)); line(at(17, 0), at(17, 7)); }
   }]);
   icons.sort((a, b) => a[0] - b[0]).forEach(i => i[1]());
+  { const x = mapX(-134), y = mapY(8.6) + 12; shape([[x - 9, y], [x + 21, y], [x + 21, y - 15], [x - 9, y - 15]], '#ead7ab'); shape([[x - 9, y - 15], [x - 3, y - 27], [x + 17, y - 27], [x + 23, y - 15]], '#8a8494'); shape([[x - 14, y], [x - 2, y], [x - 2, y - 30], [x - 14, y - 30]], '#ead7ab'); shape([[x - 16, y - 30], [x - 8, y - 54], [x, y - 30]], '#8a8494'); pen(1.6); line([x - 2, y - 15], [x + 21, y - 15], [x + 21, y], [x - 14, y], [x - 14, y - 30], [x - 2, y - 30], [x - 2, y]); line([x - 16, y - 30], [x - 8, y - 54], [x, y - 30]); line([x - 8, y - 54], [x - 8, y - 64]); line([x - 12, y - 60], [x - 4, y - 60]); line([x - 2, y - 27], [x + 17, y - 27], [x + 23, y - 15]); shape([[x - 11, y], [x - 5, y], [x - 5, y - 9], [x - 11, y - 9]], INK); }
   // The well in the square.
   { const x = mapX(5.5), y = mapY(-40); pen(2); g.fillStyle = '#dcc698'; g.beginPath(); g.ellipse(x, y, 8, 5, 0, 0, 6.3); g.fill(); g.stroke(); line([x - 8, y], [x - 8, y - 13], [x, y - 19], [x + 8, y - 13], [x + 8, y]); }
   // The walled court and its gate.
@@ -96,7 +97,7 @@ function drawSheet(g) {
   words('Lantern Road', mapX(0) - 24, mapY(24), 25, -Math.PI / 2); words('Market Square', mapX(0), mapY(-54.5), 27); words('The Hamlet', mapX(0), mapY(67.5), 28); words('Northgate End', mapX(0), mapY(-79), 25);
   words('Goose Pond', mapX(-14), mapY(2.6), 24); words('Willow Water', mapX(17), mapY(19), 24); words('Woodcutter', mapX(-34), mapY(-10.5), 24); words('Old Farm', mapX(31), mapY(38.7), 24);
   words('South Farm', mapX(101), mapY(41.8), 24); words('North Farm', mapX(101), mapY(-62.7), 24); words('The Mill', mapX(123), mapY(37.2), 24); words('The Last Gate', mapX(0), mapY(-90.5), 29, 0, '#7a1c12'); words('The Ashen Warden', mapX(0), mapY(-131), 24, 0, '#7a1c12');
-  words('Westwood', mapX(-55), mapY(12), 42, -.35); words('Deer Wood', mapX(56), mapY(-52), 42, .3);
+  words('Brackenford', mapX(-134), mapY(40.6), 33); words('The Barbour', mapX(27.5), mapY(-48.6), 24); words('Far Fields', mapX(-134), mapY(-41), 25); words('Westwood', mapX(-55), mapY(12), 42, -.35); words('Deer Wood', mapX(56), mapY(-52), 42, .3);
 
   // Crumpling: small facets of paper, each catching the light its own way, then two old folds.
   const nx = 13, ny = 14, P = []; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) P.push([(i + R(-.42, .42)) * w / nx, (j + R(-.42, .42)) * h / ny, R(-1, 1)]);
@@ -123,6 +124,7 @@ function markMap(time) {
   g.strokeStyle = '#241409'; g.lineWidth = 3.4; g.lineCap = 'round';
   for (const v of graves) { const x = mapX(v.x), y = mapY(v.z); g.beginPath(); g.moveTo(x, y + 8); g.lineTo(x, y - 9); g.moveTo(x - 6, y - 4); g.lineTo(x + 6, y - 4); g.stroke(); }
   if (robbery.state === 'robbing' && robbery.victim) { g.font = '54px ' + MAP_FONT; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = '#ead7ab'; g.fillStyle = '#a3180e'; const x = mapX(robbery.victim.x), y = mapY(robbery.victim.z) - 6 - Math.abs(Math.sin(time * 4)) * 8; g.strokeText('!', x, y); g.fillText('!', x, y); }
+  for (const f of friends) if (f.to) { const x = mapX(f.x), y = mapY(f.z); g.fillStyle = '#1f4a7a'; g.strokeStyle = '#f3e4bd'; g.lineWidth = 5; g.beginPath(); g.arc(x, y, 9, 0, 6.3); g.stroke(); g.fill(); g.font = '30px ' + MAP_FONT; g.textAlign = 'center'; g.lineWidth = 6; g.strokeText(f.name, x, y - 18); g.fillText(f.name, x, y - 18); }
   g.save(); g.translate(mapX(hero.x), mapY(hero.z));
   g.strokeStyle = 'rgba(163,24,14,.8)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 25 + Math.sin(time * 3) * 3, 0, 6.3); g.stroke();
   g.rotate(Math.PI - hero.heading); g.beginPath(); g.moveTo(0, -21); g.lineTo(13, 14); g.lineTo(0, 7); g.lineTo(-13, 14); g.closePath(); g.fillStyle = '#b01c10'; g.strokeStyle = '#f3e4bd'; g.lineWidth = 6; g.lineJoin = 'round'; g.stroke(); g.fill(); g.strokeStyle = '#3a0a05'; g.lineWidth = 1.8; g.stroke(); g.restore();

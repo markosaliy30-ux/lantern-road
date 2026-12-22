@@ -21,21 +21,22 @@ function cullOutdoors() {
   }
   for (const c of chunks) if (c.visible) c.visible = !hidden(middle(c).x, middle(c).z, c.boundingSphere.radius, .9);
   // Draw plants nearest first, so whatever they cover is never painted.
-  for (const m of [...far, ...chunks]) if (m.visible) m.renderOrder = 1 + Math.floor(Math.max(0, Math.hypot(middle(m).x - camera.position.x, middle(m).z - camera.position.z) - m.boundingSphere.radius * .6) / 5);
-  for (const n of npcs) if (n.group.visible) n.group.visible = n.house ? n.house === indoors || n.house.door.open > .01 : !hidden(n.x, n.z, .7, 2.1);
+  for (const list of [far, chunks]) for (const m of list) if (m.visible) m.renderOrder = 1 + Math.floor(Math.max(0, Math.hypot(middle(m).x - camera.position.x, middle(m).z - camera.position.z) - m.boundingSphere.radius * .6) / 5);
+  for (const n of [...npcs, ...friends]) if (n.group.visible) n.group.visible = n.house ? n.house === indoors || n.house.door.open > .01 : !hidden(n.x, n.z, .7, 2.1);
 }
 let zoomed = 4.8;                                    // camera distance, eased when going in or out
 function update(dt, time) {
   const held = (a, b) => keys.has(a) || keys.has(b) ? 1 : 0;
+  player.visible = true; updatePads();
   let ix = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft') + stick.x;
   let iz = held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp') + stick.y;
+  if (idleHands()) ix = iz = 0;
   const amount = hero.down > 0 ? 0 : Math.min(1, Math.hypot(ix, iz));
   const running = held('ShiftLeft', 'ShiftRight') || Math.hypot(stick.x, stick.y) > .95;
   const way0 = Math.atan2(ix, iz) + yaw;
   hero.rollWait = (hero.rollWait || 0) - dt;
   if (rollAsked) { rollAsked = false; start(hero, 'roll'); hero.act = null; hero.rollWait = .92; hero.rollWay = amount > .05 ? way0 : hero.heading; hero.speed = Math.max(hero.speed, amount * 3); burst(V(hero.x, (hero.base || 0) + .08, hero.z), 0x9a8462, 6, 1.4); }
   const attacking = hero.move && MOVES[hero.move].hit, step = hero.freeze > 0 ? 0 : dt;
-  hero.model = characters[current];
   hero.heading = heading;
   // Guard: hold Q or the right mouse button. The guard faces the nearest opponent.
   const guarding = (holdGuard || keys.has('KeyQ')) && hero.drawn && !hero.move && hero.down <= 0 && hero.y === 0;
@@ -73,29 +74,30 @@ function update(dt, time) {
     if (hero.move === 'leap') { shake = Math.max(shake, .55); burst(V(hero.x + hs * .8, (hero.base || 0) + .08, hero.z + hc * .8), 0x9a8462, 14, 2.4); }
     else burst(V(hero.x, (hero.base || 0) + .06, hero.z), 0x9a8462, 5, 1.2);
   }
-  collide(hero);
-  for (const n of npcs) {                              // do not walk through people
-    if (n.inside || n.dead || !together(n, hero)) continue;
+  if (seat) holdSeat(); else collide(hero);
+  for (const n of [...npcs, ...friends]) {             // do not walk through people
+    if (seat || n.inside || n.dead || !together(n, hero)) continue;
     const d = Math.hypot(hero.x - n.x, hero.z - n.z);
-    if (d < .62 && hero.speed > .5 && !n.boss && n.quiet <= 0 && !n.angry && !(n.down > 0)) { say(n, 'bump'); n.stare = 2; gesture(n, 'shake', 1.4); feel(n, 'angry', 3); push(n, hero, hero.speed * .35, 1.6); }
+    if (d < .62 && hero.speed > .5 && !n.boss && !n.friend && !net.guest && n.quiet <= 0 && !n.angry && !(n.down > 0)) { say(n, 'bump'); n.stare = 2; gesture(n, 'shake', 1.4); feel(n, 'angry', 3); push(n, hero, hero.speed * .35, 1.6); }
     const body = n.girth || .55; if (d < body && d > .001 && hero.y < 1) { hero.x = n.x + (hero.x - n.x) / d * body; hero.z = n.z + (hero.z - n.z) / d * body; }
   }
   if (hero.down > 0) { hero.down -= dt; if (hero.down <= 0) {
     hero.down = 0; hero.hp = hero.max; hero.drawn = false;
-    if (rank() >= 4 && !boss.angry) { honour.score = -34; showRank(); banner('You were beaten', 'The guards take your purse and let you go. Do better.'); npcs.forEach(n => { n.angry = false; }); }
-    if (boss.angry) { resetBoss(); hero.x = 0; hero.z = -89; hero.heading = heading = Math.PI; yaw = 0; if (hero.plated) hero.armour = 100; banner('You were beaten', 'The gate is open again'); }   // carried outside to try again
+    if (rank() >= 4 && !boss.angry && !net.guest) { honour.score = -34; showRank(); banner('You were beaten', 'The guards take your purse and let you go. Do better.'); npcs.forEach(n => { n.angry = false; }); }
+    if (boss.angry && inCourtyard(hero)) { if (!net.on) resetBoss(); hero.x = 0; hero.z = -89; hero.heading = heading = Math.PI; yaw = 0; if (hero.plated) hero.armour = 100; banner('You were beaten', 'The gate is open again'); }   // carried outside to try again
   } }
   else if (!npcs.some(n => n.angry)) hero.hp = Math.min(hero.max, hero.hp + dt * 6);
   heading = hero.heading;
   updateIndoors(dt); updateDoors(dt);
 
   animate(hero, dt, time);
-  strikes(hero, npcs);
+  strikes(hero, net.duel ? [...npcs, ...friends] : npcs);
   for (const n of npcs) {
-    think(n, dt);
+    if (net.guest) mirror(n, dt); else asPlayer(nearestPlayer(n), () => think(n, dt));
     n.group.visible = !n.inside && !n.gone && (!n.house || !!n.house.room) && Math.hypot(n.x - hero.x, n.z - hero.z) < 42;   // far ones are hidden by haze
     if (n.group.visible) animate(n, dt, time);
   }
+  updateFriends(dt, time); updateNet(dt);
   updateHonour(dt, time); updateCourt(dt);
   updateSmears(hero.freeze > 0 ? 0 : dt);
   updateDeer(dt, time);
@@ -119,6 +121,10 @@ function update(dt, time) {
       camera.position.lerpVectors(look, camera.position, Math.max(.1, (i - 1) / 16)); break;
     }
   }
+  if (menu === 'title' || intro > 0) {                // from the title view down to the player
+    const [eye, to] = titleView(time), k = menu === 'title' ? 0 : 1 - smooth(intro, 0, 1); camera.position.lerpVectors(eye, camera.position.clone(), k); look.lerpVectors(to, look.clone(), k); if (!menu) intro = Math.max(0, intro - dt * .8);
+  }
+  if (seat) seatView(look, dt);
   camera.lookAt(look); sky.position.set(camera.position.x, 0, camera.position.z);
   if (shake > .01) {                                   // a short rattle when blows land
     camera.position.x += Math.sin(time * 71) * shake * .05; camera.position.y += Math.sin(time * 93) * shake * .045;

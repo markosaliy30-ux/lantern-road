@@ -83,7 +83,7 @@ aside(2024, () => {
   scattered(stook, straw, stooks, true); scattered(stack, straw, stacks, true);
   const rail = merge([[-1, 0], [0, 0]].map(([x]) => paint(new THREE.BoxGeometry(.1, 1.1, .1).translate(x, .55, 0), 0x6b4c31)).concat([.42, .85].map((y, i) => paint(new THREE.BoxGeometry(2.1, .08, .06).rotateZ(i ? .02 : -.02).translate(0, y, .05), i ? 0x7d5a3a : 0x70502f))));
   const fence = (x, z0, z1, gate) => { for (let z = z0 + 1; z < z1; z += 2) { if (Math.abs(z - gate) < 1.6) continue; rails.push(matrix(V(x, 0, z), Math.PI / 2 + between(-.03, .03))); for (const e of [-.75, 0, .75]) solids.push([x, z + e, .28]); } };
-  for (const [x0, z0, x1, z1] of FIELDS) { if (x1 === 108) fence(108.2, z0, z1, (z0 + z1) / 2); if (x0 === 116) fence(115.8, z0, z1, (z0 + z1) / 2); }
+  for (const [x0, z0, x1, z1] of FIELDS) { if (x0 < -84) { fence(x0 - .2, z0, z1, 999); fence(x1 + .2, z0, z1, (z0 + z1) / 2); } if (x1 === 108) fence(108.2, z0, z1, (z0 + z1) / 2); if (x0 === 116) fence(115.8, z0, z1, (z0 + z1) / 2); }
   scattered(rail, new THREE.MeshLambertMaterial({ vertexColors: true }), rails, true);
 });
 

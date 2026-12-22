@@ -217,8 +217,8 @@ const willowTexture = canvasTexture(256, g => {
   // The newer land: thick woods to the north-west, single trees and copses among the fields.
   for (const list of lists) for (let i = list.length - 1; i >= 0; i--) { const e = list[i].elements; if (laneGap(e[12], e[14]) < 1.9) { solids.splice(solids.findIndex(s => s[0] === e[12] && s[1] === e[14]), 1); list.splice(i, 1); } }
   aside(907, () => {
-    for (let i = 0; i < 5200; i++) {
-      const x = between(LAND.x0, LAND.x1), z = between(LAND.z0, LAND.z1), wild = x < -26 && z < -HALF ? .9 : 0;
+    for (let i = 0; i < 8200; i++) {
+      const x = between(LAND.x0, LAND.x1), z = between(LAND.z0, LAND.z1), wild = x < -26 && z < -HALF ? .9 : x < -HALF ? .5 * smooth(Math.sin(x * .071 + 1.3) * Math.cos(z * .063 - .4) + .3, 0, .6) : 0;
       if (oldLand(x, z) || !openGround(x, z, 1.5) || rand() > .045 + wild) continue;
       const stand = Math.sin(x * .09 + 4) + Math.cos(z * .11 + x * .04);
       plant(x, z, wild ? (rand() < .3 ? Math.floor(rand() * 4) : stand > .3 ? 3 : stand < -.75 ? 2 : i % 2) : i % 5 === 0 ? 2 : i % 2, between(.75, 1.3), wild ? 3.4 : 6);

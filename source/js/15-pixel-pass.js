@@ -86,7 +86,7 @@ function draw() {
   camera.layers.set(0);
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = (frame++ & 1) === 0;
-  const far = npcs.filter(n => n.group.visible && Math.hypot(n.x - hero.x, n.z - hero.z) > 9);
+  const far = [...npcs, ...friends].filter(n => n.group.visible && Math.hypot(n.x - hero.x, n.z - hero.z) > 9);
   for (const n of far) n.group.visible = false;
   renderer.setRenderTarget(worldTarget);
   renderer.render(scene, camera);

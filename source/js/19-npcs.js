@@ -74,6 +74,10 @@ const TASKS = {
   } },
   pass: { pose() {} },                                 // a corner on the way: no stopping
   inside: { free: true, pose(a, u, t, w) {             // seen only if the player calls: stirring the pot
+    if (a.barber) {                                    // or snipping
+      const cut = seat || friends.some(f => f.task), s = Math.sin(t * 13) * (Math.sin(t * 1.3) > -.2 ? 1 : 0); if (!cut) { u.torso.rotation.x += .05 * w; both(u, .07, .12, .24, w); return; }
+      u.torso.rotation.x += .14 * w; u.head.rotation.x += .22 * w; reach(u.arms[0], -1, V(-.02 + Math.sin(t * .8) * .06, .36 + Math.sin(t * .5) * .05, .5), w); reach(u.arms[1], 1, V(.13 + Math.sin(t * .8) * .05, .38, .47), w); grip(u.arms[0], -1, null, (.55 + s * .25) * w); grip(u.arms[1], 1, null, .5 * w); return;
+    }
     u.torso.rotation.x += .2 * w; u.head.rotation.x += .15 * w;
     reach(u.arms[0], -1, V(-.08 + Math.cos(t * 2.4) * .07, .1, .46 + Math.sin(t * 2.4) * .06), w); grip(u.arms[0], -1, null, w); reach(u.arms[1], 1, V(.2, .02, .16), w);
   } }
@@ -159,6 +163,18 @@ addNpc({ style: 'woman', skin: 0xdba47e, hair: 0x7a4a2a, coat: 0x6a7a4a, accent:
 addNpc({ style: 'man', skin: 0xe0b48e, hair: 0xb8b0a4, beard: 2, coat: 0xd8ceb8, accent: 0x7a6a4a, hose: 0x6a5c48, apron: 0xf0e8d8, hat: 'cap' }, 118, 53, [['look', 118.4, 51, WEST, 9], ['inside', 118.5, 55.5, EAST, 11], ['sweep', 117.6, 53, WEST, 14]]);
 addNpc({ style: 'man', skin: 0x9a6a4a, hair: 0x2a1c14, beard: 1, coat: 0x5a6a58, accent: 0x8a6a3a, hose: 0x4a4034, hat: 'straw' }, 113.6, -64, [['look', 114.2, -64, EAST, 18], ['look', 114.2, -58, EAST, 14]]);
 addNpc({ style: 'woman', skin: 0xb8805a, hair: 0x2e1e16, bun: true, coat: 0x8a5a4a, accent: 0xb8a070, apron: 0xd8ccb0 }, 106, -68, [['sweep', 105.6, -67, WEST, 14], ['inside', 103.7, -69, WEST, 10], ['pick', 105.4, -72.6, SOUTH, 12, 'basket']]);
+// Brackenford: two guards, two stallholders, a priest, an innkeeper and their neighbours.
+addNpc({ ...GUARDS[2], skin: 0xd8a27e, hair: 0x4a3222, beard: 1, age: 0, accent: 0x2f5a4a }, -114, 22, [['look', -113, 21, EAST, 7], ['look', -128, 21.6, SOUTH, 6], ['look', -154, 22.6, WEST, 7]]);
+addNpc({ ...GUARDS[3], skin: 0x7a5238, hair: 0x1a1210, accent: 0x5a3a6a }, -138, 20, [['chat', -137.2, 20.6, EAST, 12], ['look', -146, 21, SOUTH, 7], ['look', -120, 23, EAST, 6]]);
+addNpc({ style: 'woman', skin: 0xc88e66, hair: 0x4a2a1a, coat: 0x3f5a7a, accent: 0xc9a23c, apron: 0xe0d6bc, kerchief: 0xc8d0b0 }, -123, 27.4, [['sell', -123, 27.45, N, 40]]);
+addNpc({ style: 'man', skin: 0xdcae8a, hair: 0xa86a3a, beard: 2, coat: 0x8a6a4a, accent: 0x3a4a5a, hose: 0x4a4034, apron: 0xd8ccb0, hat: 'cap', scale: 1.03 }, -140, 27.2, [['sell', -140, 27.25, N, 40]]);
+addNpc({ style: 'man', skin: 0xe0b896, hair: 0xc8c4bc, age: 1, coat: 0x2e2a2c, accent: 0x6a5a3a, hose: 0x2a2624, nose: 1.1 }, -134, 16.4, [['look', -134, 16.2, SOUTH, 14], ['chat', -136.2, 20.6, WEST, 13], ['sweep', -132.4, 15.6, N, 12]]);
+addNpc({ style: 'man', skin: 0xb87c58, hair: 0x2c1c14, beard: 1, coat: 0x7a2f2a, accent: 0xc9a23c, hose: 0x3f3a34, apron: 0xe0d6bc, rolled: true }, -136, 29.2, [['sweep', -134.6, 29.4, N, 13], ['inside', -136, 30.7, SOUTH, 14], ['chat', -129, 21, EAST, 9]]);
+addNpc({ style: 'woman', skin: 0xe2b594, hair: 0xd0924a, bun: true, coat: 0x5a7a5a, accent: 0xb8543e, apron: 0xd8ccb0 }, -128, 20, [['chat', -128, 21, WEST, 14], ['browse', -123, 25.2, SOUTH, 9, 'basket'], ['inside', -124.5, 13.3, N, 8], ['pick', -121, 40.4, SOUTH, 12, 'basket'], ['pass', -121.4, 30, 0, 0, 'basket']]);
+addNpc({ style: 'man', skin: 0xa8744e, hair: 0x5a4030, beard: 2, age: 1, coat: 0x5a5a6a, accent: 0x8a6a3a, hose: 0x4a4238, hat: 'straw', scale: .98 }, -140.5, 18.2, [['sit', -140.5, 17.98, SOUTH, 40], ['browse', -140, 25, SOUTH, 9], ['look', -148, 20, SOUTH, 6]]);
+addNpc({ style: 'woman', skin: 0x8a5a3e, hair: 0x1a1210, coat: 0x9a5a3a, accent: 0xd8c08a, kerchief: 0xe0d5bd }, -146, 29, [['sweep', -145.4, 29.6, N, 12], ['browse', -140.4, 25, SOUTH, 9, 'basket'], ['inside', -146, 30.8, SOUTH, 9]]);
+// The barber-surgeon, always at his chair.
+addNpc({ style: 'man', skin: 0xd0a07c, hair: 0x2c2420, beard: 1, age: 1, coat: 0x6a2a2a, accent: 0xb8b0a0, hose: 0x3a3440, apron: 0xf0e8d8, hat: 'cap', rolled: true }, 13.2, -49, [['inside', ...door.e3, EAST, 1e9]]).barber = true;
 npcs.forEach(n => n.group.position.set(n.x, 0, n.z));
 
 const angleGap = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -222,7 +238,7 @@ function think(n, dt) {
       } else if (n.plan === 'strike') {
         want = steer(n, ...wayTo(n, hero.x, hero.z, hero.house), d > 1.5 ? 3 : 0);
         if (d < 1.65) {
-          const r = Math.random(); start(n, r < .62 ? 'slash1' : 'slash3', r < .62 ? .82 : .72); n.queued = r < .3 && !tired;
+          const r = Math.random(); start(n, r < .5 ? 'slash1' : r < .74 ? 'stab' : 'slash3', r < .5 ? .82 : r < .74 ? .85 : .72); n.queued = r < .3 && !tired;
           n.plan = 'back'; n.wait = between(.5, 1); n.cool = between(.9, 2.1) * (tired ? 1.5 : 1);
         }
       } else if (d > 4) want = steer(n, ...wayTo(n, hero.x, hero.z, hero.house), apart && Math.hypot(dx, dz) < .8 ? 0 : d > 6 ? 4.2 : 2.4);
@@ -298,7 +314,7 @@ function routine(n, dt, go, face) {
     return;
   }
   // Long trips follow the street; the last stretch goes straight to the spot.
-  const lane = n.x > 0 ? 1.4 : -1.4, far = Math.abs(z - n.z) > 7 && !(inTown(n.x, n.z, -3) && inTown(x, z, -3));
+  const lane = n.x > 0 ? 1.4 : -1.4, far = Math.abs(n.x) < 60 && Math.abs(z - n.z) > 7 && !(inTown(n.x, n.z, -3) && inTown(x, z, -3));
   const via = far ? [Math.abs(n.x) > 2.4 ? lane : clamp(n.x, -1.7, 1.7), Math.abs(n.x) > 2.4 && !inTown(n.x, n.z) ? n.z + Math.sign(z - n.z) * .8 : n.z + Math.sign(z - n.z) * 4] : [x, z];
   go(steer(n, via[0], via[1], n.pace * (gap < .8 ? .7 : 1)));
 }

@@ -1,36 +1,34 @@
 // ---------- Buttons ----------
-$('who').onclick = e => {
-  characters[current].visible = false;
-  current = current === 'wanderer' ? 'guard' : 'wanderer';
-  characters[current].visible = true;
-  e.target.textContent = 'Character: ' + (current === 'wanderer' ? 'Wanderer' : 'Man-at-arms');
-  drawPosters();
-  e.target.blur();                     // so Space jumps and does not press the button
-};
+const setRow = (id, text) => { $(id).lastElementChild.textContent = text; };
 
 const QUALITY = [
   { name: 'Low', ratio: .7, blades: .4, shadows: false },
   { name: 'Medium', ratio: 1, blades: .7, shadows: true },
   { name: 'High', ratio: 1.25, blades: 1, shadows: true }
 ];
-let quality = 1;
+let quality = [0, 1, 2].includes(SAVE.quality) ? SAVE.quality : handheld ? 0 : 1;     // phones start on Low
 function applyQuality() {
   const q = QUALITY[quality];
   renderer.setPixelRatio(Math.min(devicePixelRatio, q.ratio));
   renderer.setSize(innerWidth, innerHeight);
   sun.castShadow = q.shadows;
   makeTargets();
-  $('quality').textContent = 'Quality: ' + q.name;
+  setRow('quality', q.name);
 }
-$('pixel').onclick = e => {
+pixel = PIXELS[SAVE.pixel] ? SAVE.pixel : 0; setRow('pixel', PIXELS[pixel].name);
+$('pixel').onclick = () => {
   pixel = (pixel + 1) % PIXELS.length; makeTargets();
-  e.target.textContent = 'Pixels: ' + PIXELS[pixel].name; e.target.blur();
+  setRow('pixel', PIXELS[pixel].name); save('pixel', pixel);
 };
-$('quality').onclick = e => { quality = (quality + 1) % 3; sharp = ceiling = 1; applyQuality(); e.target.blur(); };
+$('quality').onclick = () => { quality = (quality + 1) % 3; sharp = ceiling = 1; applyQuality(); save('quality', quality); };
+$('showfps').onclick = () => { save('fps', !(SAVE.fps ?? true)); showFps(); };
+const showFps = () => { $('fps').hidden = !(SAVE.fps ?? true); setRow('showfps', $('fps').hidden ? 'Off' : 'On'); };
+$('hands').onclick = () => { save('hands', ((SAVE.hands || 0) + 1) % 3); layHands(); setRow('hands', HANDS[SAVE.hands]); };
+layHands(); showFps(); setRow('hands', HANDS[SAVE.hands || 0]);
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  applyQuality();
+  applyQuality(); layHands();
 });
 camera.aspect = innerWidth / innerHeight;
 camera.updateProjectionMatrix();

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Lantern Road</title>
 <meta name="claude:search" content="A third-person medieval walking simulator: a cobbled street lit by candle lanterns, meadows, flowers, trees ponds with ducks, houses to walk into, farmland, and a gateway with a boss to fight. Walk as an original pixel-art hooded wanderer or man-at-arms. Works with keyboard, mouse or touch.">
 <style>
@@ -10,16 +10,12 @@
   canvas{display:block}
   [hidden]{display:none!important}
   .panel{position:fixed;background:rgba(10,20,15,.6);border-radius:10px;padding:8px 12px}
-  #help{left:12px;top:12px;line-height:1.6}
-  #bar{right:12px;top:12px;display:flex;gap:8px;padding:6px}
   button{font:inherit;color:#fff;background:#2e6b45;border:0;border-radius:7px;padding:7px 12px;cursor:pointer}
   #fps{right:12px;bottom:12px}
   #health{position:fixed;left:50%;bottom:14px;width:220px;margin-left:-110px;height:12px;background:rgba(0,0,0,.55);border-radius:6px;overflow:hidden}
   #health i,.bar i{display:block;height:100%;width:100%;background:#c0392b}
   .bar{position:fixed;left:0;top:0;width:50px;height:6px;background:rgba(0,0,0,.6);pointer-events:none}
   .say{position:fixed;left:0;top:0;max-width:240px;padding:6px 10px;border-radius:9px;background:#f4ead2;color:#2a1c10;font-weight:600;pointer-events:none;white-space:nowrap}
-  #stick{position:fixed;left:30px;bottom:30px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.5);display:none}
-  #knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.8)}
   #armour{position:fixed;left:50%;bottom:30px;width:220px;margin-left:-110px;height:8px;background:rgba(0,0,0,.55);border-radius:4px;overflow:hidden}
   #armour i{display:block;height:100%;width:100%;background:#b9c3ce}
   #boss{position:fixed;left:50%;bottom:58px;width:min(560px,70vw);transform:translateX(-50%);text-align:center;font:600 17px Georgia,serif;letter-spacing:.06em;text-shadow:0 2px 4px #000;pointer-events:none}
@@ -31,7 +27,7 @@
   #note{bottom:112px;font-size:16px;font-weight:600}
   #banner.show{animation:tell 4.2s both} #note.show{animation:tell 3s both}
   @keyframes tell{0%{opacity:0}12%,75%{opacity:1}100%{opacity:0}}
-  .panel{z-index:2} #rank{right:12px;top:62px;text-align:right;font-family:Georgia,serif;font-size:16px;line-height:1.35}
+  .panel{z-index:2} #rank{right:12px;top:12px;text-align:right;font-family:Georgia,serif;font-size:16px;line-height:1.35}
   #rank svg{width:18px;height:20px;margin-left:3px;fill:rgba(255,255,255,.16)} #rank .mark{fill:rgba(0,0,0,.35)}
   #rank .good{fill:#e2b84a} #rank .bad{fill:#e8dcc4} #rank .bad .mark{fill:#8c1710} #rank span{display:block;font-size:13px;color:#f0a08c}
   #rank.good b{color:#f3d27a} #rank.bad b{color:#f0a08c}
@@ -41,43 +37,103 @@
   @font-face{font-family:Fell;src:url(data:font/woff2;base64,/*FONT*/) format('woff2')}
   #map{position:fixed;inset:0;z-index:3;display:grid;place-items:center;pointer-events:none;visibility:hidden;opacity:0;background:rgba(12,8,4,.45);transition:opacity .22s,visibility .22s}
   #map.open{visibility:visible;opacity:1}
-  #map div{position:relative;height:min(95vh,102vw);aspect-ratio:1316/1416;transform:rotate(-1.2deg) translateY(30px) scale(.94);transition:transform .28s cubic-bezier(.2,.9,.3,1);filter:drop-shadow(0 14px 22px rgba(0,0,0,.6))}
+  #map div{position:relative;height:min(95vh,75vw);aspect-ratio:1796/1416;transform:rotate(-1.2deg) translateY(30px) scale(.94);transition:transform .28s cubic-bezier(.2,.9,.3,1);filter:drop-shadow(0 14px 22px rgba(0,0,0,.6))}
   #map.open div{transform:rotate(-1.2deg)} #map canvas{position:absolute;inset:0;width:100%;height:100%}
   @media (prefers-reduced-motion:reduce){#map,#map div{transition:none}}
-  #msg{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:20px;pointer-events:none}
+  #msg{position:fixed;left:0;right:0;bottom:7vh;text-align:center;pointer-events:none;z-index:6;font:20px Fell,Georgia,serif;color:#e9d9b4}
+  /* The menu: ink and parchment over the living road */
+  #menu{--ink:#3b2614;--paper:#e6d3a6;--gold:#e0b45a;position:fixed;inset:0;z-index:5;overflow:hidden;font-family:Fell,Georgia,serif;color:#f3e6c6;transition:opacity .35s;
+    padding:max(5vh,env(safe-area-inset-top)) 24px max(4vh,env(safe-area-inset-bottom)) max(6vw,24px,env(safe-area-inset-left));box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;
+    background:linear-gradient(90deg,rgba(14,8,4,.86),rgba(14,8,4,.6) 34%,rgba(14,8,4,0) 66%),linear-gradient(0deg,rgba(14,8,4,.45),transparent 40%)}
+  #menu h1{margin:0;font-size:clamp(40px,min(8.4vw,15vh),104px);line-height:.95;font-weight:400;letter-spacing:.01em;text-shadow:0 3px 14px rgba(0,0,0,.55)}
+  #menu h1,#menu .rule{flex-shrink:0} #menu .rule{display:block;width:min(330px,60vw);height:auto;margin:clamp(6px,2vh,18px) 0 clamp(6px,2.6vh,24px);color:var(--gold)}
+  #menu nav{display:flex;flex-direction:column;align-items:flex-start;gap:clamp(0px,.6vh,6px)}
+  #menu button{font-family:inherit;background:none;border-radius:0;color:inherit;text-align:left}
+  #menu nav button{position:relative;padding:clamp(4px,1.1vh,10px) 18px clamp(4px,1.1vh,10px) 0;font-size:clamp(22px,min(3.2vw,6.6vh),36px);line-height:1.1;min-height:44px;transition:transform .16s,color .16s}
+  #menu nav button::before{content:'';position:absolute;left:-26px;top:50%;width:9px;height:16px;margin-top:-10px;border-radius:50% 50% 50% 50%/68% 68% 32% 32%;background:radial-gradient(circle at 50% 72%,#fff6cf 20%,#ffc24d 55%,#e8751a);box-shadow:0 0 14px 4px rgba(255,170,60,.55);opacity:0;transform:scale(.3);transition:.16s}
+  #menu nav button:hover,#menu nav button:focus-visible{color:#ffdf96;transform:translateX(6px)} #menu nav button:hover::before,#menu nav button:focus-visible::before{opacity:1;transform:none}
+  #menu button:focus{outline:none} #menu .sheet button:focus-visible,#menu input:focus-visible,#barber button:focus-visible{outline:2px solid #a3521c;outline-offset:2px}
+  #menu .sheet{position:relative;width:min(470px,calc(100vw - 60px));max-height:min(76vh,640px);overflow:auto;box-sizing:border-box;padding:clamp(14px,3vh,26px) clamp(18px,3vw,30px);color:var(--ink);font-size:19px;touch-action:pan-y;
+    background:radial-gradient(120% 90% at 50% 40%,transparent 60%,rgba(110,68,24,.38)),#e6d3a6;box-shadow:0 14px 40px rgba(0,0,0,.5),inset 0 0 0 1px rgba(90,56,20,.5),inset 0 0 0 5px #e6d3a6,inset 0 0 0 6px rgba(90,56,20,.45)}
+  .sheet h2{margin:0 0 10px;font-size:30px;font-weight:400;line-height:1} .sheet p{margin:8px 0;line-height:1.3} .sheet small{font-size:16px;color:#6b4c2a}
+  .sheet .row{display:flex;width:100%;justify-content:space-between;align-items:center;gap:16px;padding:9px 2px;min-height:44px;font-size:20px;border-bottom:1px solid rgba(90,56,20,.28)} #menu .sheet .row{color:var(--ink)} .sheet .row b{font-weight:400;color:#8c2f16} .sheet .row:hover{background:rgba(140,80,30,.1)}
+  .sheet .seal{display:inline-block;margin:12px 10px 0 0;padding:9px 20px;min-height:44px;font-size:20px} #menu .sheet .seal{background:#7a2a18;color:#f7e8c8;box-shadow:inset 0 0 0 1px rgba(255,220,160,.35)} #menu .sheet .seal:hover{background:#93351f} #menu .sheet .plain{background:none;color:#5b3a1c;box-shadow:inset 0 0 0 1px rgba(90,56,20,.55)} #menu .sheet .plain:hover{background:rgba(140,80,30,.14)} .seal:disabled{opacity:.5}
+  .sheet input{font:22px Fell,Georgia,serif;color:var(--ink);background:rgba(255,248,225,.55);border:1px solid rgba(90,56,20,.55);border-radius:0;padding:7px 10px;width:100%;box-sizing:border-box;user-select:text;-webkit-user-select:text} .sheet label{display:block;margin:10px 0 4px}
+  #code{letter-spacing:.32em;text-transform:uppercase;text-align:center;font-size:30px} #roomcode{display:flex;gap:8px;margin:10px 0} #roomcode i{flex:0 1 58px;aspect-ratio:4/5;display:grid;place-items:center;font:400 40px Fell,Georgia,serif;background:#f3e6c4;box-shadow:inset 0 0 0 1px rgba(90,56,20,.5),0 2px 5px rgba(60,30,8,.25)}
+  .sheet dl{display:grid;grid-template-columns:auto 1fr;gap:5px 18px;margin:0} .sheet dt{color:#8c2f16} .sheet dd{margin:0} #netmsg{min-height:24px;color:#8c2f16}
+  .sheet ul{list-style:none;margin:6px 0;padding:0} .sheet li{padding:3px 0}
+  #menu.away{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .35s,visibility .35s} body.menu .hud,body.menu #health,body.menu #armour,body.menu #boss,body.menu #fps,body.menu .bar,body.menu .say,body.menu .tag,body.menu #touch,body.menu #prompt,body.menu #party,body.menu #rank{visibility:hidden}
+  #barber{position:fixed;z-index:4;right:max(18px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);width:min(425px,48vw);max-height:94vh;overflow:auto;box-sizing:border-box;padding:18px 22px 0;font-family:Fell,Georgia,serif;color:#3b2614;touch-action:pan-y;
+    background:radial-gradient(120% 90% at 50% 40%,transparent 60%,rgba(110,68,24,.38)),#e6d3a6;box-shadow:0 14px 40px rgba(0,0,0,.5),inset 0 0 0 5px #e6d3a6,inset 0 0 0 6px rgba(90,56,20,.45)}
+  #barber h2{margin:0 0 2px;font-size:28px;font-weight:400;line-height:1} #barber fieldset{border:0;margin:0;padding:7px 0 6px;border-bottom:1px solid rgba(90,56,20,.25)} #barber legend{float:left;width:66px;padding:7px 0 0;font-size:18px}
+  #barber .picks{display:flex;flex-wrap:wrap;gap:6px} #barber button{font-family:inherit;color:#3b2614;background:none;border-radius:0} #barber .word{padding:5px 9px;min-height:34px;font-size:17px;box-shadow:inset 0 0 0 1px rgba(90,56,20,.4)} #barber .word.on{background:#7a2a18;color:#f7e8c8}
+  #barber .dab{width:29px;height:29px;padding:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(40,20,5,.45)} #barber .dab.on{box-shadow:0 0 0 2px #e6d3a6,0 0 0 4px #7a2a18} #barber .dab{flex:none} #barber .done{position:sticky;bottom:0;display:block;width:100%;margin:12px 0 14px;text-align:center;box-shadow:0 0 0 14px #e0cc9d;padding:9px 22px;font-size:20px;background:#7a2a18;color:#f7e8c8}
+  body.seated #health,body.seated #armour,body.seated #rank,body.seated #touch,body.seated #prompt{visibility:hidden}
+  #prompt{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:3;padding:9px 18px;font:20px Fell,Georgia,serif;color:#f3e6c6;background:rgba(24,14,7,.78);border:1px solid rgba(224,180,90,.55);border-radius:3px} #prompt b{color:#ffcf73;font-weight:400;margin-right:8px}
+  .tag{position:fixed;left:0;top:0;font:18px Fell,Georgia,serif;color:#ffe7ae;text-shadow:0 1px 3px #000,0 0 8px #000;pointer-events:none;white-space:nowrap} .tag i{display:block;width:60px;height:4px;margin:1px auto 0;background:rgba(0,0,0,.6)} .tag i::after{content:'';display:block;height:100%;width:var(--hp,100%);background:#c0392b}
+  #party{left:12px;top:12px;font:17px/1.35 Fell,Georgia,serif} #party b{font-weight:400;color:#ffcf73;letter-spacing:.12em}
+  /* Phones and tablets */
+  #touch{position:fixed;inset:0;z-index:2;pointer-events:none;--r:max(14px,env(safe-area-inset-right));--b:max(14px,env(safe-area-inset-bottom));--k:clamp(.74,calc(100vh / 420px),1.15)}
+  #zone{position:absolute;left:0;bottom:0;width:42%;height:78%;pointer-events:auto;touch-action:none}
+  #stick{position:absolute;left:max(34px,env(safe-area-inset-left));bottom:34px;width:128px;height:128px;border-radius:50%;background:rgba(24,14,7,.34);border:2px solid rgba(224,180,90,.45);opacity:.6;box-sizing:border-box} #stick.on{opacity:1} #stick.run{border-color:#ffcf73}
+  #knob{position:absolute;left:36px;top:36px;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 40% 34%,#f6e6be,#b98a48);box-shadow:0 3px 8px rgba(0,0,0,.45)}
+  #pads{position:absolute;right:var(--r);bottom:var(--b);width:270px;height:250px;transform-origin:100% 100%;transform:scale(var(--ks,1))}
+  #touch button{position:absolute;display:grid;place-items:center;padding:0;border-radius:50%;pointer-events:auto;touch-action:none;color:#f3e3ba;background:radial-gradient(circle at 42% 30%,#5b4129,#2b1b0e);border:2px solid #b98f49;box-shadow:0 4px 10px rgba(0,0,0,.45),inset 0 0 0 2px rgba(0,0,0,.35);opacity:.92;overflow:hidden} #touch button:active,#touch button.held{transform:scale(.93);filter:brightness(1.35)}
+  #touch svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;position:relative;z-index:1} #touch button::after{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(0,0,0,.62) calc(var(--c,0) * 360deg),transparent 0)}
+  #pads [data-do=attack]{right:26px;bottom:14px;width:104px;height:104px;background:radial-gradient(circle at 42% 30%,#c4482c,#6e1c10);border-width:3px;border-color:#e7bd68}
+  #pads [data-do=roll]{right:148px;bottom:4px;width:68px;height:68px} #pads [data-do=stab]{right:135px;bottom:84px;width:68px;height:68px} #pads [data-do=guard]{right:66px;bottom:133px;width:68px;height:68px} #pads [data-do=jump]{right:-6px;bottom:128px;width:62px;height:62px}
+  #tops{position:absolute;right:var(--r);top:max(10px,env(safe-area-inset-top));display:flex;gap:10px} #tops button{position:static;width:46px;height:46px}
+  body.touch #rank{top:max(66px,calc(env(safe-area-inset-top) + 56px));right:max(14px,env(safe-area-inset-right));font-size:14px;padding:5px 9px} body.touch #fps{right:auto;left:max(12px,env(safe-area-inset-left));bottom:auto;top:12px} body.touch #party{top:48px} body.touch #prompt{bottom:auto;top:62%} body.touch #note{bottom:60px}
+  body.touch #map{pointer-events:auto} #turn{display:none;position:fixed;inset:0;z-index:9;background:#1a0f07;color:#f3e6c6;font:26px Fell,Georgia,serif;text-align:center;place-items:center;align-content:center;padding:30px}
+  @media (orientation:portrait) and (max-width:600px){body.touch #turn{display:grid}} @media (max-height:480px){#menu .sheet{max-height:86vh;font-size:17px} .sheet h2{font-size:25px} #barber{width:min(400px,50vw);padding:12px 18px} #menu.open-sheet h1,#menu.open-sheet .rule{display:none}}
+  @media (prefers-reduced-motion:reduce){#menu,#menu *{transition:none!important}}
 </style>
 </head>
 <body>
-<div class="panel" id="help">
-  <b>Move</b> WASD or arrow keys<br>
-  <b>Run</b> hold Shift &nbsp; <b>Jump</b> Space<br>
-  <b>Look</b> drag &nbsp; <b>Zoom</b> scroll or pinch<br>
-  <b>Sword</b> R draws or puts away<br>
-  <b>Slash</b> click or F (press again for combos)<br>
-  <b>Jump slash</b> G, or slash while jumping<br>
-  <b>Guard</b> hold Q or right mouse button<br>
-  <b>Roll</b> C (or E), nothing can hit you<br>
-  <b>Map</b> M<br>
-  <b>Greet</b> T, or kneel at a grave<br>
-  <b>Houses</b> walk up to a door and it opens<br>
-  <b>The gateway</b> north end of the road<br>
-  <b>Hide this</b> H
-</div>
-<div class="panel" id="bar">
-  <button id="who">Character: Wanderer</button>
-  <button id="sound">Sound: On</button>
-  <button id="pixel">Pixels: Fine</button>
-  <button id="flash">Impacts: Full</button>
-  <button id="quality">Quality: Medium</button>
-</div>
 <div class="panel" id="rank"></div>
 <div class="panel" id="fps"></div>
 <div id="health"><i></i></div>
-<div id="stick"><div id="knob"></div></div>
 <div id="armour" hidden><i></i></div>
 <div id="boss" hidden><b>The Ashen Warden</b><div><i></i></div></div>
 <div id="map" aria-label="Map"><div><canvas id="sheet"></canvas><canvas id="marks"></canvas></div></div>
 <div id="banner"></div><div id="epitaph"></div><div id="note"></div>
+<div class="panel" id="party" hidden></div>
+<div id="prompt" hidden></div>
+<div id="touch" hidden>
+  <div id="zone"><div id="stick"><div id="knob"></div></div></div>
+  <div id="tops">
+    <button data-do="sword" aria-label="Draw or put away the sword"><svg viewBox="0 0 24 24"><path d="M8 3l-1 15 3 3 3-3-1-15zM5 6h10"/><path d="M18 9v9M15 15l3 3 3-3"/></svg></button>
+    <button data-do="map" aria-label="Map"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button>
+    <button data-do="menu" aria-label="Menu and settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.4"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button>
+  </div>
+  <div id="pads">
+    <button data-do="attack" aria-label="Slash"><svg viewBox="0 0 24 24"><path d="M20 3L9 14M20 3l-1 5-8 8M20 3l-5 1-8 8M5 12l7 7M8 16l-4.5 4.5"/></svg></button>
+    <button data-do="stab" aria-label="Stab"><svg viewBox="0 0 24 24"><path d="M2 12h5M7 7v10M7 10h11l4 2-4 2H7"/></svg></button>
+    <button data-do="roll" aria-label="Roll"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 3v4.5h-4.5"/><circle cx="12" cy="12" r="1.8"/></svg></button>
+    <button data-do="guard" aria-label="Hold to guard"><svg viewBox="0 0 24 24"><path d="M12 3l7 2.5V11c0 5-3.4 8-7 10-3.6-2-7-5-7-10V5.5zM12 3v18M5 10.5h14"/></svg></button>
+    <button data-do="jump" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M6 13l6-6 6 6M6 19l6-6 6 6"/></svg></button>
+  </div>
+</div>
+<div id="barber" hidden></div>
+<div id="menu">
+  <h1>Lantern Road</h1>
+  <svg class="rule" viewBox="0 0 330 26" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M0 13h140M190 13h140M12 9l-6 4 6 4M318 9l6 4-6 4"/><path d="M157 7h16l3 4v9h-22v-9zM161 7l4-5 4 5M165 11v9"/><path d="M146 13l4-3 4 3-4 3zM176 13l4-3 4 3-4 3z" fill="currentColor"/></svg>
+  <nav id="mainmenu" hidden><button id="play">Start</button><button data-page="friends">Multiplayer</button><button data-page="settings">Settings</button><button data-page="controls">Controls</button></nav>
+  <section class="sheet" id="p-friends" hidden></section>
+  <section class="sheet" id="p-settings" hidden>
+    <h2>Settings</h2>
+    <button class="row" id="sound"><span>Sound</span><b>On</b></button>
+    <button class="row" id="quality"><span>Quality</span><b>Medium</b></button>
+    <button class="row" id="pixel"><span>Pixels</span><b>Fine</b></button>
+    <button class="row" id="flash"><span>Impact flashes</span><b>Full</b></button>
+    <button class="row" id="showfps"><span>Frame counter</span><b>On</b></button>
+    <button class="row" id="hands"><span>On-screen buttons</span><b>Automatic</b></button>
+    <p><small>If the game feels slow, lower Quality first.</small></p>
+    <button class="seal plain back">Back</button>
+  </section>
+  <section class="sheet" id="p-controls" hidden></section>
+</div>
+<div id="turn">Turn your phone sideways to walk the road</div>
 <div id="msg">Loading…</div>
 
 <script type="importmap">

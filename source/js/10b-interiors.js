@@ -7,7 +7,8 @@ let indoors = null;                                  // the house the player is 
 const SILL = .12, STOREY = 2.73, STAIR = { x0: 0, x1: .35, run: 2.7, wide: .92 };
 const fireMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
 const rayMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: .1, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-const KINDS = ['weaver', 'bakery', 'scholar', 'family', 'tavern', 'potter', 'merchant', 'herbalist', 'guard', 'tavern', 'family', 'smith', 'tavern', 'family', 'merchant', 'farm', 'woodcutter', 'farm', 'family', 'bakery'];
+const KINDS = ['weaver', 'bakery', 'scholar', 'family', 'tavern', 'barber', 'merchant', 'herbalist', 'guard', 'tavern', 'family', 'smith', 'tavern', 'family', 'merchant', 'farm', 'woodcutter', 'farm', 'family', 'bakery',
+  'weaver', 'bakery', 'merchant', 'potter', 'scholar', 'smith', 'tavern', 'family'];
 const toLocal = (h, x, z) => { const s = Math.sin(h.turn), c = Math.cos(h.turn), dx = x - h.x, dz = z - h.z; return [dx * c - dz * s, dx * s + dz * c]; };
 const toWorld = (h, x, z) => { const s = Math.sin(h.turn), c = Math.cos(h.turn); return [h.x + x * c + z * s, h.z - x * s + z * c]; };
 
@@ -208,6 +209,13 @@ function furnish(h) {
     on('left', -.35, kegs); mid(-X + 1.35, .35, R, () => { counter(1.35); mug(-.45, .98, .05); mug(-.3, .98, -.08); jug(.2, .98, 0); candle(.5, .98, 0, .12, 2.6); bowl(0, .98, .08, 0xb8863a); });
     mid(tx + .15, tz + .05, 0, () => { table(1.15, .7); supper(.76, 1.15); bench(0, .55, 1.0); bench(0, -.55, 1.0); }); on('back', bx, () => shelves(Math.min(1.5, wide), 4, (x, y, z, r) => r > 1 ? (bottle(x, y, z, [0x3f6a4a, 0x7a4a24, 0x5a2f3a][Math.floor(rand() * 3)]), .1) : crockery(x, y, z, r)));
     on('front', -X + .5, () => { barrel(-.05, .3); }); on('front', X - .5, () => barrel(0, .3));
+  } else if (kind === 'barber') {
+    on('left', -.45, () => shelves(1.3, 5, (x, y, z) => (bottle(x, y, z, [0x4a7a4a, 0x8a3a3a, 0x35506e, 0xb08a2a, 0xd8d0c0][Math.floor(rand() * 5)]), .115))); on('back', -X + .75, () => { chest(1); herbs(-.3, 2.2, .3); herbs(.25, 2.2, .3); });
+    // The polished mirror, the wash table, and the chair everybody sits in.
+    on('back', .5, () => { put('plain', new THREE.CylinderGeometry(.36, .36, .04, 24).rotateX(R).translate(0, 1.5, .05), 0x7a4a24); put('plain', new THREE.CylinderGeometry(.3, .3, .05, 24).rotateX(R).translate(0, 1.5, .055), 0xaebfc8); put('plain', new THREE.PlaneGeometry(.09, .5).rotateZ(-.6).translate(-.06, 1.5, .083), 0xd8e4ea); candle(-.5, 1.32, .12, .14, 2.8); candle(.5, 1.32, .12, .14); for (const e of [-1, 1]) box('wood', .2, .04, .2, e * .5, 1.3, .1, grey(.9, 1.1)); });
+    mid(.42, -.72, 0, () => { table(.72, .5); turned([[0, 0], [.09, 0], [.2, .09], [.185, .09], [.08, .015]], 0xd8a83a, -.12, .76, 0, 'plain', 18); turned([[0, .05], [.15, .06]], 0xc8d8dc, -.12, .76, 0); for (const k of [-1, 1]) { box('plain', .02, .012, .2, .22 + k * .012, .775, -.02, 0xd8dce0, 0, k * .16); put('plain', new THREE.TorusGeometry(.028, .008, 4, 9).rotateX(R).translate(.22 + k * .03, .775, .1), 0x8d959e); } box('plain', .14, .012, .03, .24, .77, .19, 0xe0cfa8); box('plain', .26, .03, .2, .1, .775, -.17, 0xeae2cc); });
+    mid(-.55, -.6, 0, () => { box('wood', .56, .06, .52, 0, .45, 0, grey(1.05, 1.3)); for (const a of [-1, 1]) { for (const b of [-1, 1]) box('wood', .07, b < 0 ? 1.14 : .72, .07, a * .26, b < 0 ? .57 : .36, b * .23, grey(.8, 1)); box('wood', .08, .045, .54, a * .26, .72, .02, grey(1, 1.2)); } for (let i = 0; i < 4; i++) box('wood', .11, .56, .03, -.18 + i * .12, .78, -.24, grey(.95, 1.25)); box('wood', .62, .09, .06, 0, 1.1, -.24, grey(.8, 1)); box('plain', .48, .05, .44, 0, .49, .01, 0x7a2a22); box('wood', .5, .05, .24, 0, .1, .4, grey(.9, 1.1)); solid(-.31, .31, -.28, .3); });
+    on('front', X - .7, () => { bench(0, .3, 1.1); solid(-.55, .55, .1, .5); }); on('front', -X + .5, () => barrel(0, .3));
   } else if (kind === 'bakery') {
     on('back', X * .28, oven); on('left', -.55, () => shelves(1.2, 4, (x, y, z) => (loaf(x + .06, y, z, .2), .3))); on('back', -X + .7, () => shelves(1.1, 3, crockery, 1.4));
     mid(tx - .1, tz + .5, 0, () => { table(1.1, .62); for (const [x, z] of [[-.4, -.1], [-.1, .1], [.2, -.12]]) loaf(x, .76, z); ball(.1, 0xead9b4, .42, .8, .1, 1.3, .6, 1); rod(.03, V(.25, .8, .2), V(.5, .8, -.05), 0xddccbb); candle(-.48, .76, .2, .13, 2.6); });
@@ -244,7 +252,7 @@ function furnish(h) {
     parts.get(id).add(m);
   }
   seed = keep;
-  return { root, parts: [...parts.values()], X, Z, two, stairs, solids: solidBoxes, lights, fires, nooks: [[X - .98, .52, 2.35], [-X * .36, two ? .5 : .75, .5], [-X * .1, Z - 1.1, 3]], top: open(0) ? 2.1 : STOREY - .13 };
+  return { root, parts: [...parts.values()], X, Z, two, stairs, solids: solidBoxes, lights, fires, nooks: kind === 'barber' ? [[-1.2, -.72, R], [.9, 1.0, -2.2], [-1.4, .8, 1.6]] : [[X - .98, .52, 2.35], [-X * .36, two ? .5 : .75, .5], [-X * .1, Z - 1.1, 3]], top: open(0) ? 2.1 : STOREY - .13 };
 }
 
 // ---------- Doors and going indoors ----------
