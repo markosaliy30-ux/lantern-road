@@ -127,10 +127,8 @@ function hurt(victim, from, damage, move = {}) {
   if (victim !== hero && victim.hp === 0) { if (!victim.bandit) alarm(victim); return die(victim, from, from.move); }
   if (victim !== hero) {
     if (victim.quiet <= 0) say(victim, victim.bandit ? 'bandit' : victim.armed ? 'fight' : 'hit', true);
-    if (victim.fiend) victim.call = 0;
     if (!victim.armed) gesture(victim, 'flinch', 1); else victim.act = null;
     if (victim.mourn) { victim.mourn = null; victim.weeping = false; }
-    if (victim.fiend) { if (victim.state !== 'chase') { victim.state = 'chase'; victim.hunt = 0; victim.prey = from; } }
     if (victim.onHurt) return victim.onHurt(from, heavy);              // hook: beasts (Grendel)
     leaveTask(victim);
     victim.angry = victim.armed; victim.scared = victim.armed ? 0 : 7; victim.calm = 0;

@@ -177,7 +177,7 @@ function thinkGrendel(g, dt) {
   if (g.freeze > 0) { if (!g.group.visible) g.freeze -= dt; return; }
   if (g.dead) {
     g.vx = g.vz = g.speed = 0; if (g.dead.t < 1) slide(g, dt); if (day.dark > .75) g.night = true;
-    if (g.night && day.dark < .05 && (g.gone || !g.group.visible)) { revive(g); g.night = g.gone = false; g.hp = g.max; g.poise = 100; g.inside = true; g.cave = true; grendelHome(Object.assign(g, { x: 0, z: 0 })); }      // back in his den by morning
+    g.deadFor = (g.deadFor || 0) + dt; if ((g.night && day.dark < .05 || g.deadFor > 180) && (g.gone || !g.group.visible) && !deepCompany(g).some(a => a.cave)) { g.deadFor = 0; revive(g); g.night = g.gone = false; g.hp = g.max; g.poise = 100; g.inside = true; g.cave = true; grendelHome(Object.assign(g, { x: 0, z: 0 })); }      // back in his den by morning
     return;
   }
   g.gone = false; g.st += dt; g.cool -= dt; g.poise = Math.min(100, g.poise + dt * 4);
@@ -190,9 +190,12 @@ function thinkGrendel(g, dt) {
   }
   if (alone) {
     g.inside = true; g.hp = Math.min(g.max, g.hp + dt * 25); g.wary = 0; g.prey = null; g.vx = g.vz = g.speed = 0; g.angry = false;
-    if (g.cave === dark && !near.length) { g.away = (g.away || 0) + dt; if (g.away > 8) { g.away = 0; g.st = 9; g.state = 'dive'; } }
-    else if (g.cave && !near.length && g.state !== 'sleep') { g.x = BED[0]; g.z = BED[1]; g.rest = 25 + Math.random() * 40; go(g, 'sleep'); }
-    else if (g.cave && !near.length) g.rest -= dt * (g.rest > 5 ? 1 : 0);
+    // Unseen, he is asleep in his bed: whoever comes down into the cave finds him there. Only by night, with somebody about by the lake and nobody below, does he go up.
+    const all = company(), abroad = dark && !all.some(a => a.cave) && all.some(a => !a.dead && !a.tower && Math.hypot(a.x - LAKE.x, a.z - LAKE.z) < 170);
+    g.away = abroad && g.cave ? (g.away || 0) + dt : 0;
+    if (g.away > 8) { g.away = 0; g.st = 9; g.state = 'dive'; }
+    else if (!abroad && !(g.cave && g.state === 'sleep')) { g.cave = true; g.base = CAVE.y; g.x = BED[0]; g.z = BED[1]; g.heading = .6; g.goal = null; g.stop = 0; go(g, 'sleep'); }
+    if (g.state === 'sleep') g.rest = Math.max(g.rest, 240);
     return;
   }
   g.inside = false;
@@ -215,7 +218,7 @@ function grendelActs(g, dt, near, dark) {
   g.angry = g.rampage || engaged(g) && s !== 'sleep';
   const attack = () => { g.prey = g.prey || g.who; g.lost = 0; g.stop = 0; go(g, 'roar'); };
   if (s === 'sleep') {
-    g.rest -= dt; if (g.wary > .7) go(g, 'wake'); else if (g.rest <= 0 || dark) { g.wary *= .3; go(g, 'wake'); }
+    g.rest -= dt; if (g.wary > .7) go(g, 'wake'); else if (g.rest <= 0) { g.wary *= .3; go(g, 'wake'); }
     if (!mine.dead && g.cave && mine.cave && !g.told && Math.hypot(mine.x - g.x, mine.z - g.z) < 34) { g.told = true; note('Something is breathing down here. Go softly'); }
   } else if (s === 'wake' || s === 'climb') { if (g.st > 1.8) go(g, g.wary > .5 ? 'listen' : 'prowl'); }
   else if (s === 'prowl') {
@@ -224,7 +227,7 @@ function grendelActs(g, dt, near, dark) {
       if (!g.goal || Math.hypot(g.goal[0] - g.x, g.goal[1] - g.z) < 1.4) {
         if (g.goal && Math.random() < .45 && g.st > 3) { g.goal = null; go(g, 'listen'); }
         else if (g.cave && dark) { if (roomGap(0, g.x, g.z) < -11) { go(g, 'dive'); g.goal = null; } else g.goal = [CAVE.rooms[0].x, CAVE.rooms[0].z]; }
-        else if (g.cave) { g.stop = (g.stop + 1) % ROUND.length; const q = CAVE.rooms[ROUND[g.stop]], a = Math.random() * 6.3; if (g.stop === 0) { g.goal = null; g.rest = 45 + Math.random() * 40; if (Math.hypot(BED[0] - g.x, BED[1] - g.z) > 2.2) { g.goal = [...BED]; g.stop = ROUND.length - 1; g.tired = true; } } else g.goal = [q.x + Math.sin(a) * q.r * .55, q.z + Math.cos(a) * q.r * .55]; if (g.tired && Math.hypot(BED[0] - g.x, BED[1] - g.z) < 2.2) { g.tired = false; g.stop = 0; g.goal = null; go(g, 'sleep'); } }
+        else if (g.cave) { g.stop = (g.stop + 1) % ROUND.length; const q = CAVE.rooms[ROUND[g.stop]], a = Math.random() * 6.3; if (g.stop === 0) { g.goal = null; g.rest = 90 + Math.random() * 60; if (Math.hypot(BED[0] - g.x, BED[1] - g.z) > 2.2) { g.goal = [...BED]; g.stop = ROUND.length - 1; g.tired = true; } } else g.goal = [q.x + Math.sin(a) * q.r * .55, q.z + Math.cos(a) * q.r * .55]; if (g.tired && Math.hypot(BED[0] - g.x, BED[1] - g.z) < 2.2) { g.tired = false; g.stop = 0; g.goal = null; go(g, 'sleep'); } }
         else if (day.dark < .5) { if (lakeGap(g.x, g.z) < 1.8) { go(g, 'dive'); g.goal = null; } else g.goal = bankPoint(Math.atan2(g.x - LAKE.x, g.z - LAKE.z), 1.1); }      // dawn: back into the water
         else { const now = Math.atan2(g.x - LAKE.x, g.z - LAKE.z), wide = Math.random() < .3 ? 14 + Math.random() * 10 : 2.5 + Math.random() * 4; g.way = g.way || 1; g.goal = bankPoint(now + g.way * (.2 + Math.random() * .4), wide); if (g.goal[0] > -186 || g.balked) { g.balked = false; g.way = -g.way; g.goal = bankPoint(now + g.way * .5, wide); } }
       }

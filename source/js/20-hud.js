@@ -77,7 +77,7 @@ function updateBars() {
   for (let i = 0; i < npcs.length; i++) {
     const n = npcs[i], show = (n.angry || n.hp < n.max) && n.group.visible && !n.inside && !n.dead && !n.boss;
     const b = bubbles[i], talks = n.talk > 0 && !n.boss && n.group.visible, foot = (n.base || 0) + n.y;
-    const p = show && onScreen(spotAt.set(n.x, foot + (n.tall || (n.fiend ? 2.75 : 2.05)), n.z)), bar = show && p.z <= 1; show2(bars[i], 'hidden', !bar);
+    const p = show && !(n.fiend && (seizing(n) || n.state === 'peek')) && onScreen(spotAt.set(n.x, foot + (n.tall || 2.05), n.z)), bar = show && p.z <= 1; show2(bars[i], 'hidden', !bar);
     if (bar) {
       show2(bars[i], 'transform', `translate(${Math.round((p.x + 1) / 2 * innerWidth - 25)}px,${Math.round((1 - p.y) / 2 * innerHeight)}px)`);
       show2(bars[i].firstElementChild, 'width', share(n.hp / n.max));

@@ -212,7 +212,7 @@ function animate(a, dt, time) {
       if (next) start(a, next);
     }
   } else if (a.dead) { pose = a.dead.t < 0 ? ONKNEES : a.dead.knelt ? blendPose(ONKNEES, LIMP, smooth(a.dead.t, .3, 1.1)) : LIMP; source = a.dead.t < 0 ? 'dying' : 'dead'; }
-  else if (a.down > 0) { pose = { ...KNEEL, arm: 1, body: 1, leg: 1 }; source = 'down'; }
+  else if (a.down > 0 || a.slain > 0) { pose = a.slain > 0 ? LIMP : { ...KNEEL, arm: 1, body: 1, leg: 1 }; source = 'down'; }
   else if (a.guard) { pose = { ...GUARD, arm: 1, body: 1, leg: 1 }; source = 'guard'; }
   else if (a.drawn) { pose = { ...STAND, r: mixTo(READY.r, [-.37, -.13, -.1], run), blade: mixTo(READY.blade, [-.16, -.34, -.93], run), arm: 1 - run * .12, body: .2 * (1 - run), leg: 0 }; source = 'ready'; }   // carried low and trailing at a run
   // Every change of move starts from exactly where the body already is.

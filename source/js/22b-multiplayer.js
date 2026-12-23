@@ -2,7 +2,7 @@
 // Players connect to each other directly (WebRTC). A public meeting server (PeerJS) only introduces them, by room code.
 // Everything that arrives is checked before use: numbers must be numbers, and names must be ones this game knows.
 const PEER_LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', PEER_HASH = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
-const LETTERS_OK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAME_VERSION = 5, MOST = 4, near2 = v => Math.round(v * 100) / 100;
+const LETTERS_OK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAME_VERSION = 6, MOST = 4, near2 = v => Math.round(v * 100) / 100;
 const roomInLink = (location.hash.match(/room=([A-Za-z0-9]{5})\b/) || [])[1]?.toUpperCase() || '';
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => typeof v === 'number' && Number.isFinite(v);
 const cleanName = s => String(s ?? '').replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 14) || 'Traveller';
@@ -86,7 +86,8 @@ function heardNpc(m) {
   const n = Array.isArray(m) && npcs[m[0]], s = n && m.slice(1); if (!n || !goodBody(s) || !num(s[14])) return;
   const F = s[14];
   if (n.dead) { if (n.bandit && F & 16) return; raise(n); }      // the host only sends the living, so this one is alive after all
-  heardBody(n, s); n.angry = !!(F & 1); n.scared = F & 2 ? 1 : 0; n.weeping = !!(F & 4); n.gone = !!(F & 16); n.grief = F & 32 ? 1 : 0; n.rage = !!(F & 64);
+  heardBody(n, s); if (n.grendel && n.cave !== s[13] < -20) { n.cave = !n.cave; n.x = n.to.x; n.z = n.to.z; n.base = n.to.base; }      // above or below: the picture of him follows at once
+  n.angry = !!(F & 1); n.scared = F & 2 ? 1 : 0; n.weeping = !!(F & 4); n.gone = !!(F & 16); n.grief = F & 32 ? 1 : 0; n.rage = !!(F & 64);
   const h = HOUSES[s[12]], spot = s[19];
   if (F & 8 && h?.room && h.room.nooks[spot]) { const k = h.room.nooks[spot]; n.inside = false; n.house = h; [n.x, n.z] = toWorld(h, k[0], k[1]); Object.assign(n.to, { x: n.x, z: n.z, h: h.turn + k[2], speed: 0, vx: 0, vz: 0, base: SILL }); s[15] = 'inside'; } else n.inside = !!(F & 8);
   const task = own(TASKS, s[15]) ? s[15] : null, carry = own(n.tools, s[16]) ? s[16] : null;

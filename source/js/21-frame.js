@@ -19,7 +19,7 @@ function cullOutdoors() {
   for (const c of chunks) if (c.visible) { const at = middle(c), r = c.boundingSphere.radius; c.away = away(c); if ((at.x - eye.x) * ahead.x + (at.z - eye.z) * ahead.z > -r) c.visible = !hidden(at.x, at.z, r, .9); }
   // Draw plants nearest first, so whatever they cover is never painted.
   for (const list of [far, chunks]) for (const m of list) if (m.visible) m.renderOrder = 1 + Math.floor(Math.max(0, m.away - m.boundingSphere.radius * .6) / 5);
-  for (const list of [npcs, friends]) for (const n of list) if (n.group.visible) n.group.visible = n.house ? n.house === indoors || n.house.door.open > .01 : !hidden(n.x, n.z, .7, 2.1);
+  for (const list of [npcs, friends]) for (const n of list) if (n.group.visible) n.group.visible = n.house ? n.house === indoors || n.house.door.open > .01 : !hidden(n.x, n.z, .7, n.tall || 2.1);
 }
 let zoomed = 4.8;                                    // camera distance, eased when going in or out
 // Who a blow is meant for. With the view held it is whoever stands nearest the line you look along; otherwise the closest
@@ -40,7 +40,7 @@ const inWall = q => mine.tower ? towerSolid(q) : mine.x < -80 && groundAt(q.x, q
 // Is the thing in the wood really after somebody? If it is far off, or has not stirred for a while, the player gets their own view back.
 const trail = { x: 0, z: 0, still: 0 };
 function lostInterest(f, dt) {
-  if (Math.hypot(f.x - trail.x, f.z - trail.z) > .3 || f.swipe > 0 || !hunting(f)) { trail.x = f.x; trail.z = f.z; trail.still = 0; } else trail.still += dt;
+  if (Math.hypot(f.x - trail.x, f.z - trail.z) > .3 || !hunting(f)) { trail.x = f.x; trail.z = f.z; trail.still = 0; } else trail.still += dt;
   return f.gone || trail.still > 3.5 || Math.hypot(f.x - mine.x, f.z - mine.z) > 28;
 }
 function update(dt, time) {
@@ -129,7 +129,7 @@ function update(dt, time) {
   }
   if (fiend.state !== 'gone' && !fiend.dead) fiend.gone = false;
   if (!net.guest && hunting(fiend) && !fiend.rampage) fiend.prey = nearestPlayer(fiend);      // whoever it is really after, so only they see it through their own eyes
-  updateFriends(dt, time); updateNet(dt);
+  updateFriends(dt, time); fiendGrip(dt); updateNet(dt);
   updateHonour(dt, time); updateCourt(dt);
   updateSmears(hero.freeze > 0 ? 0 : dt);
   updateDeer(dt, time);
@@ -171,6 +171,7 @@ function update(dt, time) {
     camera.position.x += Math.sin(time * 71) * shake * .05; camera.position.y += Math.sin(time * 93) * shake * .045;
     camera.rotateZ(Math.sin(time * 83) * shake * .012); shake *= Math.exp(-9 * dt);
   }
+  if (scare.roll) camera.rotateZ(scare.roll);
   sight.value = camera.position.distanceTo(look);
   updateRoom(time); if (!mine.cave) cullOutdoors();    // hook: mere
   const up = ground < -5 ? ground : ground + rise(p.x, p.z);                             // hook: land

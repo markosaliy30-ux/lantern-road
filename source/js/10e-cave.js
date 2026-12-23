@@ -141,6 +141,7 @@ function* buildCave() {
       const main = i === 0, out = Math.sqrt(i / count), s = main ? size : size * (.95 - out * .62) * between(.6, 1.1), lean = main ? between(0, .15) : .2 + out * .95 + between(-.12, .12), a = i * 2.4 + between(-.4, .4), t = R() < .2 ? pale : R() < .05 ? violet : tone;
       side.set(Math.cos(a), .001, Math.sin(a)).cross(up).normalize(); const way = up.clone().applyAxisAngle(side, lean); q.setFromUnitVectors(UP, way);
       const wide = s * between(.075, .115) * (s < size * .5 ? 1.35 : 1), foot = V(x, y, z).addScaledVector(side.clone().cross(up), main ? 0 : -size * .17 * out).addScaledVector(way, -s * .2).addScaledVector(up, -size * .06);
+      for (let k = 0; k < 24 && caveField(foot.x, foot.y, foot.z) < .04 && foot.y > caveFloor(foot.x, foot.z) - .04; k++) foot.addScaledVector(up, -.05);      // every one of them rooted
       grown.push({ m: new THREE.Matrix4().compose(foot, q, V(wide, s, wide)), tone: t.map(v => v * between(.85, 1.1)), size: [wide, s] });
     }
     lights.push([x + up.x * size * .6, y + up.y * size * .6, z + up.z * size * .6, tone, power]);
@@ -148,7 +149,8 @@ function* buildCave() {
   const grow = c => Math.round(c * 1.9);
   const onWall = (room, a, h, size, count, tone, power) => {       // out from the room's middle until there is rock
     const c = Math.cos(a), s = Math.sin(a), y = CAVE.y + h; let r = .5; while (r < room.r + 9 && caveField(room.x + c * r, y, room.z + s * r) < -.12) r += .12;
-    const x = room.x + c * r, z = room.z + s * r, up = slopeAt(x, y, z).clone(); up.y += h < 3 ? .75 : -.05; cluster(x, y, z, up.normalize(), size, grow(count), tone, power);
+    let x = room.x + c * r, z = room.z + s * r, Y = y; for (let k = 0; k < 90 && caveField(x, Y, z) < -.12 && Y > caveFloor(x, z); k++) { const u = slopeAt(x, Y, z); x -= u.x * .1; Y -= u.y * .1; z -= u.z * .1; }      // looking down a passage there is no rock ahead: go to the nearest
+    const up = slopeAt(x, Y, z).clone(); up.y += h < 3 ? .75 : -.05; cluster(x, Y, z, up.normalize(), size, grow(count), tone, power);
   };
   const onFloor = (x, z, size, count, tone, power, solid = 0) => { cluster(x, caveFloor(x, z), z, V(between(-.12, .12), 1, between(-.12, .12)).normalize(), size, grow(count), tone, power); if (solid) caveSolids.push([x, z, solid]); };
   const onRoof = (x, z, size, count, tone, power) => { let y = CAVE.y + 3; while (caveField(x, y, z) < -.12 && y < CAVE.y + 30) y += .15; cluster(x, y, z, slopeAt(x, y, z).clone(), size, grow(count), tone, power); };
