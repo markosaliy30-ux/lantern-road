@@ -209,11 +209,23 @@ function steer(n, x, z, speed) {
   return [vx / l * speed, vz / l * speed];
 }
 
+// A monster on the loose close by (n.rampage, see 19d). Guards and robbers turn on it, everyone else runs from it.
+function dread(n) {
+  let best = null, least = n.armed ? 17 : 14;
+  for (const m of npcs) if (m.rampage && !m.dead && !m.inside && !m.cave) { const d = Math.hypot(m.x - n.x, m.z - n.z); if (d < least) { least = d; best = m; } }
+  if (!best && n.foe) { n.foe = null; n.angry = false; n.scared = Math.min(n.scared, 1.2); }
+  if (!best || n.inside) return null;
+  if (n.foe !== best) { n.foe = best; n.mourn = null; n.weeping = false; leaveTask(n); if (!n.armed && n.quiet <= 0) say(n, 'flee'); }
+  if (n.armed) { n.angry = true; n.calm = 0; } else n.scared = Math.max(n.scared, 2.6);
+  return best;
+}
 function think(n, dt) {
   if (n.fiend && (n.inside || n.dead)) n.freeze = 0;
+  if (n.grendel) return thinkGrendel(n, dt);
   if (n.freeze > 0) return;
   if (n.fiend) return thinkFiend(n, dt);
   if (n.boss && !n.dead) return thinkBoss(n, dt);
+  if (!n.dead && !n.rampage && !hero.rampage) { const m = dread(n); if (m) return asPlayer(m, () => think(n, dt)); }      // for a moment the monster is who they are minding
   if (n.dead) { n.talk -= dt; n.vx = n.vz = n.speed = 0; if (n.dead.t < 1) { slide(n, dt); collide(n); } return; }
   n.talk -= dt; n.quiet -= dt; n.stare -= dt; n.stun -= dt; n.moodFor -= dt; n.grief -= dt;
   const apart = !together(n, hero), dx = hero.x - n.x, dz = hero.z - n.z, d = (Math.hypot(dx, dz) || .01) + (apart ? 4.5 : 0), toHero = Math.atan2(dx, dz);
@@ -289,7 +301,7 @@ function think(n, dt) {
   n.gaze += (notice - n.gaze) * Math.min(1, dt * 3.5);
   fall(n, dt); slide(n, dt);
   if (!(n.task && TASKS[n.task.name].free)) collide(n);
-  strikes(n, [hero]);
+  if (n.foe) asPlayer(mine, () => strikes(n, [n.foe])); else strikes(n, [hero]);
 }
 // Go from stop to stop, doing the job at each.
 function routine(n, dt, go, face) {

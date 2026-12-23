@@ -6,11 +6,11 @@ let pixel = 0, worldTarget, charTarget;
 let sharp = 1;                                       // share of full resolution the world is drawn at
 const composite = new THREE.ShaderMaterial({
   uniforms: { tWorld: { value: null }, dWorld: { value: null }, tChar: { value: null }, dChar: { value: null }, texel: { value: new THREE.Vector2() },
-    uPhase: { value: 0 }, uHit: { value: new THREE.Vector3() }, uInk: { value: new THREE.Color() }, uSorrow: { value: 0 }, aspect: { value: 1 } },
+    uPhase: { value: 0 }, uHit: { value: new THREE.Vector3() }, uInk: { value: new THREE.Color() }, uSorrow: { value: 0 }, aspect: { value: 1 }, uBack: { value: new THREE.Matrix4() }, uPool: { value: -999 } },      // uBack, uPool: hook: mere
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
     uniform sampler2D tWorld, dWorld, tChar, dChar; uniform vec2 texel; varying vec2 vUv;
-    uniform float uPhase, aspect, uSorrow; uniform vec3 uHit, uInk;
+    uniform float uPhase, aspect, uSorrow; uniform vec3 uHit, uInk; uniform mat4 uBack; uniform float uPool;
     float hash(float n){ return fract(sin(n * 78.23) * 4358.5); }
     void main(){
       vec3 world = texture2D(tWorld, vUv).rgb;
@@ -23,6 +23,9 @@ const composite = new THREE.ShaderMaterial({
           vec3 s = pow(plant ? c.rgb : c.rgb / c.a, vec3(1.0/2.2));
           s = floor(s * 14.0 + .5) / 14.0;               // limited pixel-art palette
           col = pow(s, vec3(2.2)); figure = plant ? 0.0 : 1.0;
+        } else if (uPool > -900.0 && !plant) {         // hook: mere (a body under water shows through it, fainter the deeper it is)
+          vec4 a = uBack * vec4(vUv * 2.0 - 1.0, wd * 2.0 - 1.0, 1.0), b = uBack * vec4(vUv * 2.0 - 1.0, texture2D(dChar, vUv).r * 2.0 - 1.0, 1.0); a.xyz /= a.w; b.xyz /= b.w;
+          if (a.y < uPool + .3) { vec3 s = pow(c.rgb / c.a, vec3(1.0/2.2)); s = floor(s * 14.0 + .5) / 14.0; col = mix(world, pow(s, vec3(2.2)) * vec3(.42, .78, .86), .62 * exp(-distance(a.xyz, b.xyz) * 1.5)); }
         }
       }
       if (c.a <= .5 || plant) {                        // the outline goes around people, not plants
@@ -88,8 +91,10 @@ const updateShadow = sun.shadow.updateMatrices;
 sun.shadow.updateMatrices = function (light) { camera.layers.enable(1); updateShadow.call(this, light); };
 let frame = 0;
 function draw() {
+  if (vision.on) return drawVision();                  // hook: gatehouse (the view from above)
   // World pass, including everyone's shadows.
-  camera.layers.set(0);
+  mereDraw();                                          // hook: mere (what the cave's ponds reflect)
+  camera.layers.set(mine.cave ? 2 : 0);                // hook: mere (the cave is on a layer of its own)
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = (frame++ & 1) === 0;
   const far = [...npcs, ...friends].filter(n => n.group.visible && Math.hypot(n.x - hero.x, n.z - hero.z) > 9);

@@ -1,9 +1,9 @@
 // ---------- The menu ----------
 // It lies over the living road. On the title page the camera wanders; when paused alone, the world waits.
 const CONTROLS = {
-  keys: [['WASD', 'Walk (arrow keys work too)'], ['Shift', 'Run'], ['Space', 'Jump'], ['Drag', 'Look around; scroll to zoom'], ['Click or F', 'Slash. Press again for combos'], ['V', 'Stab: long reach, narrow aim'], ['G', 'Jump slash'], ['Q', 'Guard (or the right mouse button)'],
-    ['C or E', 'Roll. Nothing can hit you'], ['R', 'Draw the sword or put it away'], ['X or L', 'Light the torch or put it out'], ['T', 'Greet, kneel, sit, or look out from the tower'], ['M', 'Map'], ['Esc', 'This menu']],
-  touch: [['Left thumb', 'Touch and slide to walk. Push all the way to run'], ['Drag', 'Look around; pinch to zoom'], ['Red button', 'Slash. Tap again for combos'], ['Small ring', 'Stab, roll, guard (hold) and jump'], ['Top corner', 'Torch, sword, map and this menu']]
+  keys: [['WASD', 'Walk (arrow keys work too)'], ['Shift', 'Run'], ['Space', 'Jump'], ['Right mouse', 'Hold and drag to look around; scroll to zoom'], ['Z', 'Hold the view: the mouse turns you, you side-step, and blows go where you look'], ['Click or F', 'Slash. Press again for combos'], ['V', 'Stab: long reach, narrow aim'], ['G', 'Jump slash'], ['Q', 'Guard, while held'],
+    ['C or E', 'Roll. Nothing can hit you'], ['R', 'Draw the sword or put it away'], ['X or L', 'Light the torch or put it out'], ['T', 'Greet, kneel, sit, or look out from the tower'], ['M', 'Map'], ['Esc', 'Let go of the view, or open this menu']],
+  touch: [['Left thumb', 'Touch and slide to walk. Push all the way to run'], ['Drag', 'Look around; pinch to zoom'], ['Red button', 'Slash. Tap again for combos'], ['Small ring', 'Stab, roll, guard (hold) and jump'], ['Top corner', 'Hold the view (you face where you look), torch, sword, map and this menu']]
 };
 function drawControls() {
   const list = document.createElement('dl');
@@ -12,22 +12,22 @@ function drawControls() {
   $('p-controls').firstElementChild.after(list);
 }
 function showPage(name) {
-  for (const p of ['friends', 'settings', 'controls']) $('p-' + p).hidden = p !== name;
+  for (const p of ['friends', 'settings', 'controls', 'cheats']) $('p-' + p).hidden = p !== name;
   $('mainmenu').hidden = !!name; $('menu').classList.toggle('open-sheet', !!name);
-  if (name === 'controls') drawControls(); if (name === 'friends') drawFriends();
+  if (name === 'controls') drawControls(); if (name === 'friends') drawFriends(); if (name === 'cheats') drawCheats();
   $('menu').page = name;
 }
 let intro = 0;                                       // the camera's glide from the title view down to the player
 function openMenu(kind = 'pause', page = null) {
   if (menu === kind && $('menu').page === page) return;
-  menu = kind; keys.clear(); holdGuard = false; dropStick(); if (MAP.open) toggleMap(false);
+  menu = kind; keys.clear(); holdGuard = false; dropStick(); if (MAP.open) toggleMap(false); mindView(); if (mouseHeld()) holdMouse(false);
   $('play').textContent = kind === 'title' ? 'Start' : 'Continue'; document.body.classList.add('menu'); $('menu').classList.remove('away'); showPage(page);
 }
 function closeMenu() {
   if (menu === 'title') { intro = 1; tell(touching ? 'Follow the road' : 'Follow the road. Esc opens the menu'); }
-  menu = null; document.body.classList.remove('menu'); $('menu').classList.add('away'); document.activeElement?.blur();
+  menu = null; aim.on = !!SAVE.lock; document.body.classList.remove('menu'); $('menu').classList.add('away'); document.activeElement?.blur(); mindView();
 }
-function escapeMenu() { if (!menu) openMenu('pause'); else if ($('menu').page) showPage(null); else if (menu === 'pause') closeMenu(); }
+function escapeMenu() { if (!menu) openMenu('pause'); else if ($('menu').page) showPage($('menu').page === 'cheats' ? 'settings' : null); else if (menu === 'pause') closeMenu(); }
 $('play').onclick = () => {
   if (touching && menu === 'title') document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => { /* not allowed here: play in the page */ });
   closeMenu();

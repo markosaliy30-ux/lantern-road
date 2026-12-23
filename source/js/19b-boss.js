@@ -35,6 +35,7 @@ function staggerBoss(b, amount) {
   b.poise = 100; b.state = 'reel'; b.clock = 2.6; b.move = null; b.plan = null; b.queued = false; shake = Math.max(shake, .7); shout('He is on one knee: strike!');
 }
 function bossFalls(from) {
+  if (boss.rampage) return wardenFalls(from);
   portcullis.shut = false; waves.length = 0; boss.state = 'dead'; $('note').classList.remove('show');
   die(boss, from, 'leap'); boss.angry = false; hero.hp = hero.max;
   mine.hp = mine.max; herald('The Ashen Warden has fallen', 'The road is open'); bossSay(3); deed(30, 'You freed the road');
@@ -45,11 +46,12 @@ function resetBoss() {
   portcullis.shut = false; waves.length = 0;
 }
 function thinkBoss(b, dt) {
-  const dx = hero.x - b.x, dz = hero.z - b.z, d = Math.hypot(dx, dz) || .01, toHero = Math.atan2(dx, dz), inCourt = hero.z < ARENA.near - 3.5 && Math.abs(hero.x) < ARENA.half;
+  if (b.rampage) return thinkLoose(b, dt);
+  const dx = hero.x - b.x, dz = hero.z - b.z, d = Math.hypot(dx, dz) || .01, toHero = Math.atan2(dx, dz), inCourt = hero.y < 5 && hero.z < ARENA.near - 3.5 && Math.abs(hero.x) < ARENA.half;
   const pace = b.rage ? 1.22 : 1; let vx = 0, vz = 0;
   b.clock -= dt; b.down = b.state === 'wait' || b.state === 'reel' ? 1 : 0;      // kneeling is drawn like being down, though he can be hit
   if (b.state === 'wait') {
-    b.angry = false; if (inCourt && hero.down <= 0) { b.state = 'rise'; b.clock = 2.4; portcullis.shut = !net.on;     // with friends the gate stays open, so nobody is locked out
+    b.angry = false; if (inCourt && hero.down <= 0) { b.state = 'rise'; b.clock = 2.4;
       b.angry = true; herald('The Ashen Warden', 'Keeper of the Last Gate'); bossSay(0); setTimeout(() => tell('Press C to roll out of the way'), 4300); }
   } else if (b.state === 'rise' || b.state === 'roar') {
     turnTo(b, toHero, dt * 3);
@@ -100,6 +102,38 @@ function thinkBoss(b, dt) {
   b.x = clamp(b.x, -ARENA.half + 1, ARENA.half - 1); b.z = clamp(b.z, ARENA.far + 3.2, ARENA.near - 1.2);
   strikes(b, [hero]);
 }
+// ----- Let loose by a cheat -----
+// Out of his court he goes for the nearest person, villager or player, with the same blows. Guards fight him, the rest run.
+const loosePrey = (b, a) => a !== b && !a.rampage && !a.boss && !a.fiend && !a.grendel && !a.inside && !a.gone && !a.dead && !(a.down > 0) && !a.house && !a.tower && !a.cave && !a.swim && !(a.y > 3);
+function thinkLoose(b, dt) {
+  b.clock -= dt; b.stun = 0; b.down = 0; b.choice = (b.choice || 0) - dt; b.angry = true; let vx = 0, vz = 0;
+  if (!b.quarry || !loosePrey(b, b.quarry) || b.choice <= 0) { let least = 70; b.quarry = null; b.choice = 3; for (const list of [company(), npcs]) for (const a of list) if (loosePrey(b, a)) { const d = Math.hypot(a.x - b.x, a.z - b.z) - (list === npcs ? 0 : 2); if (d < least) { least = d; b.quarry = a; } } }
+  const q = b.quarry, dx = q ? q.x - b.x : 0, dz = q ? q.z - b.z : 1, d = Math.hypot(dx, dz) || .01, way = Math.atan2(dx, dz);
+  if (b.state !== 'fight') { b.state = 'fight'; b.poise = 100; } if (!b.drawn && !b.move) start(b, 'draw', 1.6);
+  if (b.clock <= 0 && q) {
+    const m = b.move && MOVES[b.move];
+    if (m) {
+      if (b.t < (m.hit?.[0] ?? 0) - .12) { turnTo(b, way, dt * 5); if (d > 2.2) { vx = dx / d * 3; vz = dz / d * 3; } }
+      if (b.move === 'bossRush' && b.t > .85 && b.t < 2.05) { vx = Math.sin(b.heading) * 9; vz = Math.cos(b.heading) * 9; if (d < 1.3) b.t = Math.max(b.t, 1.95); }
+      if (b.move === 'bossSlam') { if (b.t > .28 && !b.sprung) { b.sprung = true; b.vy = 5.6; const go = clamp(d - 1.6, 0, 6.5); b.fly = null; b.leap = [dx / d * go / .82, dz / d * go / .82]; } if (b.y > 0 && b.leap) [vx, vz] = b.leap; if (b.t > 1.05 && !b.landedHit) { b.landedHit = true; shockwave(b.x + Math.sin(b.heading) * 1.4, b.z + Math.cos(b.heading) * 1.4, 8); } }
+    } else {
+      turnTo(b, way, dt * 5); b.cool -= dt; if (d > 2.9) [vx, vz] = steer(b, q.x, q.z, d > 7 ? 4.6 : 3);
+      if (b.cool <= 0 && b.drawn && (d < 3.4 || d > 5 && d < 11)) { const pick = d > 5 ? (Math.random() < .5 ? 'bossRush' : 'bossSlam') : ['bossCut', 'bossChop', 'bossCut', 'bossSlam'][Math.floor(Math.random() * 4)]; start(b, pick, 1.2); b.queued = pick === 'bossCut'; b.sprung = b.landedHit = false; b.leap = null; b.cool = .5 + Math.random() * .7; }
+    }
+  }
+  const k = Math.min(1, dt * (b.move ? 12 : 6)); b.vx += (vx - b.vx) * k; b.vz += (vz - b.vz) * k; b.x += b.vx * dt; b.z += b.vz * dt; const v = Math.hypot(b.vx, b.vz); b.speed = v / 1.42;
+  if (v > .1) { const s = Math.sin(b.heading), c = Math.cos(b.heading); b.along = [(b.vx * c - b.vz * s) / v, (b.vx * s + b.vz * c) / v]; }
+  fall(b, dt); slide(b, dt); collide(b);
+  const m = b.move && MOVES[b.move]; if (m?.hit && b.t >= m.hit[0] && b.t <= m.hit[1]) for (const list of [company(), npcs]) for (const a of list) if (loosePrey(b, a) && Math.hypot(a.x - b.x, a.z - b.z) < 5) asPlayer(list === npcs ? mine : a, () => strikes(b, [a]));
+}
+function wardenLoose(x, z) {
+  if (boss.dead) raise(boss); burst(V(boss.x, 1, boss.z), 0xff7a24, 20, 3);
+  Object.assign(boss, { x, z, y: 0, vy: 0, vx: 0, vz: 0, kx: 0, kz: 0, base: groundAt(x, z), hp: BOSS_HP, poise: 100, state: 'fight', move: null, rampage: true, angry: true, rage: true, quarry: null, choice: 0, clock: 1.2, cool: .6, drawn: true, gone: false, inside: false }); collide(boss);
+  burst(V(x, boss.base + .6, z), 0xff7a24, 40, 5); bossSay(0);
+}
+function wardenHome() { if (!boss.rampage) return; burst(V(boss.x, (boss.base || 0) + 1, boss.z), 0xff7a24, 30, 3); boss.rampage = false; boss.quarry = null; boss.base = 0; raise(boss); }
+function wardenFalls(from) { boss.rampage = boss.angry = false; boss.state = 'dead'; die(boss, from, 'leap'); banner('The Ashen Warden has fallen', ''); }
+
 // ----- The player's armour -----
 hero.armour = 0; hero.plated = false;
 const suitStand = (() => {
@@ -115,11 +149,33 @@ function wearArmour() {
   }
   hero.armour = 100; hero.hp = hero.max; tell('Armour on. It takes most of each blow until it breaks'); burst(V(hero.x, 1.2, hero.z), 0xdfe6ee, 12, 1.8);
 }
-let wearWait = 0;
+// The gate drops once every living player near the court is inside. It lifts for one who comes late or comes back,
+// and drops again behind them. It stands open when nobody inside is on their feet.
+let left = 0, gateFor = 0;                                       // how long this fight has lasted
+const throughGate = a => a.z < ARENA.gate - .5 && Math.abs(a.x) < ARENA.half;
+function mindGate(dt) {
+  if (net.guest) return;                               // the host's gate is the one that counts
+  if (boss.rampage) { portcullis.shut = portcullis.dropped = false; return; }
+  gateFor = boss.angry && !boss.dead ? gateFor + dt : 0;
+  if (!gateFor) { portcullis.shut = portcullis.dropped = false; left = 0; return; }
+  left = company().some(inCourtyard) ? 0 : left + dt; if (left > 6 && !net.on) return resetBoss();      // flown away over the wall: he goes back to his post
+  let inside = false, waiting = false; const near = !portcullis.dropped && gateFor < 12 ? 15 : 5;      // at first it waits for stragglers; later only for somebody right at the bars
+  for (const a of company()) if (!(a.down > 0) && !a.cave) { if (throughGate(a)) inside = true; else if (Math.abs(a.x) < 5 + near / 2 && a.z < ARENA.gate + near) waiting = true; }
+  portcullis.shut = inside && !waiting; if (portcullis.shut) portcullis.dropped = true;
+}
+// Beaten in the court, a player wakes outside it, whatever the Warden is doing by then.
+function wakeOutside() {
+  const alone = !company().some(a => a !== mine && !(a.down > 0) && throughGate(a));
+  if (!net.on && boss.angry) resetBoss();
+  Object.assign(mine, { x: 0, z: -89, base: 0, y: 0, vy: 0, kx: 0, kz: 0 }); mine.heading = heading = Math.PI; yaw = 0;
+  if (mine.plated) mine.armour = 100;
+  banner('You were beaten', alone || boss.dead ? 'The gate is open again' : 'Go back to the gate and it will lift for you');
+}
+let wearWait = 0; const bossBar = $('boss').lastElementChild.firstElementChild, armourBar = $('armour').firstElementChild;
 function updateCourt(dt) {
-  updateGate(dt); updateWaves(dt); wearWait -= dt;
+  mindGate(dt); updateGate(dt); updateWaves(dt); wearWait -= dt;
   suitStand.visible = Math.abs(hero.z - STAND_AT[1]) < 60 && Math.abs(hero.x) < 60;
   if (hero.armour < 100 && wearWait <= 0 && !boss.angry && Math.hypot(hero.x - STAND_AT[0], hero.z - STAND_AT[1]) < 1.15) { wearWait = 3; wearArmour(); }
-  $('boss').hidden = !boss.angry; $('boss').lastElementChild.firstElementChild.style.width = boss.hp / boss.max * 100 + '%';
-  $('armour').hidden = !hero.plated; $('armour').firstElementChild.style.width = hero.armour + '%';
+  show2($('boss'), 'hidden', !boss.angry); show2(bossBar, 'width', share(boss.hp / boss.max));
+  show2($('armour'), 'hidden', !hero.plated); show2(armourBar, 'width', share(hero.armour / 100));
 }

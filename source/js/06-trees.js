@@ -1,4 +1,5 @@
 // ---------- Trees ----------
+const forest = [];                                    // the kinds of tree and where each one stands; drawn by 09b-forest.js
 function leafTexture(hues, shape) {
   return canvasTexture(256, g => {
     g.translate(128, 128);
@@ -78,16 +79,15 @@ function limb(a, b, r0, r1, sides = r0 > .1 ? 10 : 5) {
 const shaded = (p, centre, reach) => between(.86, 1.12) * (.5 + .5 * smooth(p.distanceTo(centre) + (p.y - centre.y) * .55, reach * .2, reach));
 // Each tree also has a simple version for the distance: main limbs only, fewer and larger leaf cards.
 class Tree {
-  wood = []; leaves = []; plainWood = []; plainLeaves = []; farWood = []; farLeaves = []; count = 0;
+  wood = []; leaves = []; plainWood = []; plainLeaves = []; count = 0;
   constructor(centre, reach) { this.centre = centre; this.reach = reach; }
-  branch(a, b, r0, r1, main) { const g = limb(a, b, r0, r1); this.wood.push(g); if (main) this.plainWood.push(g.clone()); if (main && r0 > .045) this.farWood.push(limb(a, b, r0, r1, 4)); }
+  branch(a, b, r0, r1, main) { const g = limb(a, b, r0, r1); this.wood.push(g); if (main) this.plainWood.push(g.clone()); }
   leaf(p, size, tilt = 1.4) {
     const l = shaded(p, this.centre, this.reach), c = new THREE.Color(l, l, l * .92), e = new THREE.Euler(between(-tilt, tilt), between(0, 6.3), between(-1, 1));
     this.leaves.push(card(p, size, this.centre, c, e));
-    if (this.count % 11 === 0) this.farLeaves.push(card(p, size * 2.7, this.centre, c, e));
     if (this.count++ % 3 === 0) this.plainLeaves.push(card(p, size * 1.65, this.centre, c, e));
   }
-  done(radius) { return { wood: merge(this.wood), leaves: merge(this.leaves), plainWood: merge(this.plainWood), plainLeaves: merge(this.plainLeaves), farWood: merge(this.farWood), farLeaves: merge(this.farLeaves), radius }; }
+  done(radius) { return { wood: merge(this.wood), leaves: merge(this.leaves), plainWood: merge(this.plainWood), plainLeaves: merge(this.plainLeaves), middle: this.centre.y, radius }; }
 }
 function roots(tree, r, n = 6) {
   for (let i = 0; i < n; i++) {                       // roots flaring into the soil
@@ -142,11 +142,10 @@ function pine(old = false) {                          // old: a forest pine, bar
         for (let k = 0; k < nm.count; k++) nm.setXYZ(k, out.x, out.y, out.z);
         paint(g, (x, yy, z) => new THREE.Color().setScalar(l * (.42 + .68 * smooth(local.set(x, 0, z).length() / (reach + .01), .05, .8))));   // dark near the trunk
         (plain ? t.plainLeaves : t.leaves).push(g);
-        if (plain && i % 7 < 5) t.farLeaves.push(g.clone().scale(1.4, 1, 1.4));
       }
     }
   }
-  const tip = card(V(0, tall - .05, 0), .6, t.centre, 0xffffff, new THREE.Euler(0, 0, Math.PI / 2)); t.leaves.push(tip); t.plainLeaves.push(tip.clone()); t.farLeaves.push(tip.clone());
+  const tip = card(V(0, tall - .05, 0), .6, t.centre, 0xffffff, new THREE.Euler(0, 0, Math.PI / 2)); t.leaves.push(tip); t.plainLeaves.push(tip.clone());
   return t.done(.32);
 }
 // A weeping willow: arching limbs hung with long curtains of narrow leaves.
@@ -160,7 +159,7 @@ function willow() {
     g.rotateY(a).translate(p.x, p.y, p.z);
     const nm = g.attributes.normal; for (let k = 0; k < nm.count; k++) nm.setXYZ(k, out.x * .8, .6, out.z * .8);
     const l = between(.78, 1.12); paint(g, (x, y) => new THREE.Color().setScalar(l * (.68 + .36 * smooth(y, 1.4, 4.6))));
-    t.leaves.push(g); if (t.count % 4 === 0) t.farLeaves.push(g.clone()); if (t.count++ % 2 === 0) t.plainLeaves.push(g.clone());
+    t.leaves.push(g); if (t.count++ % 2 === 0) t.plainLeaves.push(g.clone());
   };
   for (let i = 0; i < 9; i++) {
     const a = i / 9 * 6.28 + rand() * .5, far = between(1.5, 2.5), top = between(3.6, 5), out = V(Math.cos(a), 0, Math.sin(a));
@@ -229,14 +228,14 @@ const willowTexture = canvasTexture(256, g => {
   aside(1313, () => {
     const near = new Map(), key = (x, z) => Math.floor(x / 4) * 1000 + Math.floor(z / 4);
     for (const [x, z] of taken) (near.get(key(x, z)) || near.set(key(x, z), []).get(key(x, z))).push([x, z]);
-    for (let i = 0; i < 9000; i++) {
-      const x = between(NOOK.x0 + 1, NOOK.x1), z = between(NOOK.z0 + 1, NOOK.z1);
-      if (oldShire(x, z) || !openGround(x, z, 1.1) || rand() > .25 + gloom(x, z)) continue;
-      let ok = true; for (let a = -1; a <= 1 && ok; a++) for (let b = -1; b <= 1 && ok; b++) for (const [p, q] of near.get(key(x + a * 4, z + b * 4)) || []) if (Math.hypot(p - x, q - z) < 3.9) { ok = false; break; }
+    for (let i = 0; i < 26000; i++) {
+      const x = between(NOOK.x0 + 1, NOOK.x1), z = between(NOOK.z0 + 1, NOOK.z1), deep = gloom(x, z);
+      if (oldShire(x, z) || !openGround(x, z, 1.1) || rand() > .16 + deep) continue;
+      let ok = true; for (let a = -1; a <= 1 && ok; a++) for (let b = -1; b <= 1 && ok; b++) for (const [p, q] of near.get(key(x + a * 4, z + b * 4)) || []) if (Math.hypot(p - x, q - z) < 3.9 - deep * 1.15) { ok = false; break; }
       if (!ok) continue;
       (near.get(key(x, z)) || near.set(key(x, z), []).get(key(x, z))).push([x, z]);
       const k = rand() < .7 ? 5 : rand() < .7 ? i % 2 : rand() < .5 ? 2 : 3, s = k === 5 ? between(.9, 1.4) : between(.95, 1.4), r = kinds[k][0].radius * s;
-      lists[k].push(matrix(V(x, 0, z), rand() * 6.3, s)); solids.push([x, z, r]); if (k !== 2) darkTrees.push([x, z, r]);
+      lists[k].push(matrix(V(x, 0, z), rand() * 6.3, s)); solids.push([x, z, r]); if (k !== 2) darkTrees.push([x, z, r, k]);   // hook: beasts (k: the thing in the wood prefers old pines)
     }
     for (let i = 0; i < 520; i++) {                    // pines clinging to the mountain, off the path
       const q = rand() * TURN, r = between(14, 52), x = PEAK.x + Math.cos(q) * r, z = PEAK.z + Math.sin(q) * r, f = peakTurn(x - PEAK.x, z - PEAK.z), s = slice(f), h = peakHeight(r, f);
@@ -244,12 +243,21 @@ const willowTexture = canvasTexture(256, g => {
       lists[3].push(matrix(V(x, h - .35, z), rand() * 6, between(.5, .95)));
     }
   });
-  kinds.forEach(([tree, bark, leaf], k) => {
-    if (!lists[k].length) return;
-    scattered(tree.wood, bark, lists[k], true, tree.plainWood, null, 14, tree.farWood);
-    // No two trees are quite the same green.
-    scattered(tree.leaves, leaf, lists[k], true, tree.plainLeaves, (x, z) => { const n = Math.sin(x * 12.9 + z * 78.2), m = Math.sin(x * 39.3 - z * 11.1); return new THREE.Color(1 + n * .16, 1 + m * .08, .95 + n * .08); }, 14, tree.farLeaves);
+  // The lake's corner: willows leaning over the shore, alders and birches behind them, and small copses in the meadow.
+  aside(6060, () => {
+    const free = (x, z, m) => openGround(x, z, m) && !(x > -204 && Math.abs(z - 27) < 6);      // the way down to the water stays open
+    for (let i = 0; i < 900; i++) {
+      const x = between(MERE.x0 + 1, MERE.x1 + 7), z = between(MERE.z0 + 1, MERE.z1 - 1), gap = lakeGap(x, z), copse = Math.sin(x * .11 + 1) * Math.cos(z * .09 + 2) + Math.sin(x * .05 - z * .07) * .6;
+      if (!within(MERE, x, z) && z > SHIRE.z1 || !free(x, z, .9)) continue;
+      if (gap < 7) { if (rand() < .3) plant(x, z, rand() < .62 ? 4 : 2, between(.85, 1.3), 8.5); }
+      else if (rand() < (copse > .62 ? .9 : .035) + (gap > 34 ? .2 : 0)) plant(x, z, rand() < .4 ? 2 : i % 3 ? i % 2 : 4, between(.75, 1.3), copse > .62 ? 3.6 : 7);
+    }
+    // A few trees shelter the rocks outside Brackenford.
+    for (const [a, r, k] of [[.4, 7.4, 2], [1.7, 6.6, 1], [3.9, 7.8, 0], [5.3, 6.9, 2]]) plant(CAVE.exit.x + Math.cos(a) * r, CAVE.exit.z + Math.sin(a) * r, k, .8 + r * .02, 3);
   });
+  // No two trees are quite the same green.
+  const greens = (x, z) => { const n = Math.sin(x * 12.9 + z * 78.2), m = Math.sin(x * 39.3 - z * 11.1); return new THREE.Color(1 + n * .16, 1 + m * .08, .95 + n * .08); };
+  kinds.forEach(([tree, bark, leaf], k) => forest.push({ near: [[tree.wood, bark], [tree.leaves, leaf, true]], plain: [[tree.plainWood, bark], [tree.plainLeaves, leaf, true]], list: lists[k], tint: greens, tone: [0x6f7a48, 0x6f7a48, 0x8b9450, 0x4f6a4c, 0x8a9658, 0x4f6a4c][k], middle: tree.middle }));
 
   // Bushes: low mounds of the same leaves.
   const bush = [];
@@ -269,7 +277,12 @@ const willowTexture = canvasTexture(256, g => {
     for (const [x0, z0, x1, z1, kind] of FIELDS) if (kind !== 'pasture') for (const x of [x0, x1]) for (let z = z0 + 1; z < z1; z += 1.35) if (Math.abs(x - 112) > 5 && x < LAND.x1 && rand() < .8) bushes.push(matrix(V(x + between(-.3, .3), 0, z), rand() * 6.3, between(.8, 1.25)));
     for (let i = 0; i < 260; i++) { const x = between(SHIRE.x0, -26), z = between(SHIRE.z0, -HALF); if (openGround(x, z, .8) && oldShire(x, z)) bushes.push(matrix(V(x, 0, z), rand() * 6.3, between(.55, 1.15))); }
   });
-  aside(77, () => { for (let i = 0; i < 1500; i++) { const x = between(NOOK.x0, NOOK.x1), z = between(NOOK.z0, NOOK.z1); if (!oldShire(x, z) && openGround(x, z, .7) && rand() < .45) bushes.push(matrix(V(x, 0, z), rand() * 6.3, between(.6, 1.3))); } });
-  scattered(merge(bush), leafMat(oakLeaf, .03), bushes);
+  aside(77, () => { for (let i = 0; i < 4200; i++) { const x = between(NOOK.x0, NOOK.x1), z = between(NOOK.z0, NOOK.z1); if (!oldShire(x, z) && openGround(x, z, .7) && rand() < .2 + gloom(x, z) * .5) bushes.push(matrix(V(x, 0, z), rand() * 6.3, between(.6, 1.3) + gloom(x, z) * .35)); } });
+  aside(606, () => {
+    for (let i = 0; i < 420; i++) { const x = between(MERE.x0, MERE.x1), z = between(MERE.z0, MERE.z1); if (openGround(x, z, .7) && rand() < (lakeGap(x, z) > 24 ? .45 : .14) && !(x > -206 && Math.abs(z - 27) < 5)) bushes.push(matrix(V(x, 0, z), rand() * 6.3, between(.6, 1.3))); }
+    for (let i = 0; i < 17; i++) { const a = i / 17 * 6.283, r = between(4.3, 6.2); if (Math.abs(a - 5.4) < .5) continue; bushes.push(matrix(V(CAVE.exit.x + Math.cos(a) * r, 0, CAVE.exit.z + Math.sin(a) * r), rand() * 6.3, between(1.1, 1.8))); }     // a thicket round the rocks, with one gap
+  });
+  const thinBush = bush.filter((_, i) => i % 3 === 0).map(g => { const p = g.attributes.position, c = V(0, 0, 0), v = V(0, 0, 0); for (let i = 0; i < p.count; i++) c.add(v.fromBufferAttribute(p, i)); c.divideScalar(p.count); return g.clone().translate(-c.x, -c.y, -c.z).scale(1.6, 1.6, 1.6).translate(c.x, c.y, c.z); });
+  const mound = leafMat(oakLeaf, .03); forest.push({ near: [[merge(bush), mound]], plain: [[merge(thinBush), mound]], list: bushes, tint: () => new THREE.Color(1, 1, 1), tone: 0x6f7a48, middle: .1, low: true });
 }
 

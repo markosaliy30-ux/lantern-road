@@ -14,14 +14,14 @@ function startSound() {                                // browsers need a key pr
     });
   }
 }
-function play(name, volume, rate = 1, loop = false) {
+function play(name, volume, rate = 1, loop = false, from = 0) {
   const clip = sound.clips[name];
   if (!clip || (!loop && volume < .01)) return null;
   const source = sound.ctx.createBufferSource(), gain = sound.ctx.createGain();
   source.buffer = clip.buffer; source.loop = loop; source.playbackRate.value = rate;
   gain.gain.value = volume * clip.level;
   source.connect(gain).connect(sound.master);
-  source.start();
+  source.start(0, from);
   return { gain, source, level: clip.level };
 }
 const nearness = (x, z, reach = 16) => Math.max(0, 1 - Math.hypot(x - mine.x, z - mine.z) / reach) ** 2;
@@ -45,8 +45,8 @@ function updateAudio() {
   sound.last = clock;
   const set = (name, volume) => { const l = sound.loops[name]; if (l) l.gain.gain.setTargetAtTime(volume * l.level, sound.ctx.currentTime, .6); };
   const fighting = hero.down <= 0 && npcs.some(n => n.angry && Math.hypot(n.x - hero.x, n.z - hero.z) < 16);
-  set('wind', indoors ? .04 : .12);
-  set('birds', (1 - day.dark) * (inTown(hero.x, hero.z) ? .07 : .2) * (fighting ? .3 : 1) * (indoors ? .2 : 1));
+  set('wind', indoors ? .04 : mine.cave ? .015 : .12);      // hook: mere
+  set('birds', (mine.cave ? 0 : 1) * (1 - day.dark) * (inTown(hero.x, hero.z) ? .07 : .2) * (fighting ? .3 : 1) * (indoors ? .2 : 1));
   set('candle', .3 * Math.max(...(indoors?.room ? indoors.room.lights : lanterns).map(l => nearness(l.at.x, l.at.z, 5))));
   set('battle', fighting ? .35 : 0);
   set('tune', (fighting ? 0 : inTown(hero.x, hero.z) ? .22 : .1) * (1 - Math.min(1, sorrow * 1.6)));      // the music stops when someone dies
@@ -56,7 +56,7 @@ function updateAudio() {
     const was = sound.seen.get(a) || now;
     sound.seen.set(a, now);
     const near = nearness(a.x, a.z), me = a === hero ? 1 : .6, rate = .92 + Math.random() * .16;
-    if (now.stride !== was.stride && (!a.fiend || hunting(a)) && a.speed > .4 && !now.air) play('step', near * (a === hero ? .28 : .12), rate);
+    if (now.stride !== was.stride && (!a.fiend || hunting(a)) && !a.grendel && a.speed > .4 && !now.air && !a.swim) play('step', near * (a === hero ? .28 : .12), rate);
     if (now.air && !was.air) play('cloth', near * .5 * me, rate);
     if (was.air && !now.air) play('land', near * .5 * me, rate);
     if (now.clash > was.clash) play('ring', near * .5, 1.25 + Math.random() * .15);   // blades meet
@@ -73,8 +73,8 @@ function updateAudio() {
     const hit = MOVES[a.move]?.hit;
     if (hit && passed(hit[0])) play(MOVES[a.move].heavy ? 'heavy' : 'swing', near * .7 * me, rate);
   }
-  fiendVoice(elapsed);
-  for (const d of ducks) {
+  fiendVoice(elapsed); grendelVoice(elapsed);
+  if (!mine.cave) for (const d of ducks) {
     if (d.act === 'dabble' && sound.seen.get(d) !== 'dabble') play('splash', nearness(d.x, d.z) * .5, .9 + Math.random() * .2);
     sound.seen.set(d, d.act);
     if (d.mother) continue;                            // ducklings stay quiet

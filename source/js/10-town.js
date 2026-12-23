@@ -306,7 +306,7 @@ let houseTag = 0;
     const mesh = new THREE.Mesh(mergeGeometries(list), M[material]);
     mesh.castShadow = material !== 'glass' && material !== 'leaf';
     mesh.geometry.computeBoundingSphere(); mesh.receiveShadow = true;
-    mesh.boundingSphere = mesh.geometry.boundingSphere; mesh.userData.range = 116; far.push(mesh);     // beyond the haze there is nothing to see
+    mesh.boundingSphere = mesh.geometry.boundingSphere; mesh.userData.range = 130; far.push(mesh);     // beyond the haze there is nothing to see
     scene.add(mesh);
   }
 
@@ -315,10 +315,11 @@ let houseTag = 0;
   for (const c of chimneys) for (let i = 0; i < PUFFS; i++) { at.push(c.x, c.y, c.z); ages.push(i / PUFFS + rand() * .05); }
   smokeGeo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); smokeGeo.setAttribute('age', new THREE.Float32BufferAttribute(ages, 1));
   const smoke = new THREE.Points(smokeGeo, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { uTime: wind, uLight: daylight },
-    vertexShader: `attribute float age; uniform float uTime; varying float t; varying float far;
+    transparent: true, depthWrite: false, uniforms: { ...HILLS, uTime: wind, uLight: daylight },
+    vertexShader: `#include <hills>
+      attribute float age; uniform float uTime; varying float t; varying float far;
       void main(){ t = fract(age + uTime*.085); vec3 p = position; p.y += t*4.2; p.x += t*t*1.7 + sin(uTime*.7 + age*20.0)*.25*t; p.z += sin(uTime*.5 + age*31.0)*.3*t;
-        vec4 m = viewMatrix*vec4(p,1.0); far = -m.z; gl_Position = projectionMatrix*m; gl_PointSize = min((.35 + t*1.5) * 620.0 / far, 160.0); }`,
+        p.y += hillAt(position).x; vec4 m = viewMatrix*vec4(p,1.0); far = -m.z; gl_Position = projectionMatrix*m; gl_PointSize = min((.35 + t*1.5) * 620.0 / far, 160.0); }`,
     fragmentShader: `uniform vec3 uLight; varying float t; varying float far; void main(){ float d = length(gl_PointCoord - .5)*2.0; float a = (1.0-smoothstep(.1,1.0,d)) * smoothstep(0.0,.08,t) * (1.0-t) * .3 * (1.0-smoothstep(45.0,80.0,far)); if(a<.004) discard; gl_FragColor = vec4(vec3(.62,.54,.47) * uLight, a);\n#include <colorspace_fragment>\n}`
   }));
   smoke.geometry.computeBoundingSphere(); smoke.geometry.boundingSphere.radius += 5; scene.add(smoke);
@@ -336,7 +337,7 @@ let houseTag = 0;
   {                                                    // cart tracks to the farmland, with a green ridge between the ruts
     const strips = [];
     for (const [x0, z0, x1, z1] of LANES) {
-      const l = Math.hypot(x1 - x0, z1 - z0), n = Math.round(l / 2), g = new THREE.PlaneGeometry(l, 2.5, n, 1).rotateX(-R), q = g.attributes.position, uv = g.attributes.uv;
+      const l = Math.hypot(x1 - x0, z1 - z0), n = Math.round(l), g = new THREE.PlaneGeometry(l, 2.5, n, 2).rotateX(-R), q = g.attributes.position, uv = g.attributes.uv;
       for (let i = 0; i < q.count; i++) { const x = q.getX(i); uv.setXY(i, x * .022, q.getZ(i) * .03); q.setZ(i, q.getZ(i) * (1 + .14 * Math.sin(x * .9) + .1 * Math.sin(x * 2.3))); }
       strips.push(g.rotateY(-Math.atan2(z1 - z0, x1 - x0)).translate((x0 + x1) / 2, .009, (z0 + z1) / 2));
     }

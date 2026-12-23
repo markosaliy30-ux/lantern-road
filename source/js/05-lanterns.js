@@ -67,10 +67,11 @@ function updateLanterns(time, p) {
   nearLamps.sort((a, b) => a.gap - b.gap);
   // Torches share the same three lights, so carrying one costs nothing extra.
   const torches = [mine, ...friends].filter(a => a.torchUp > .05 && !a.dead && Math.hypot(a.x - p.x, a.z - p.z) < 26).slice(0, 2);
-  candleLights.forEach((light, i) => {
+  candleLights.forEach((light, i) => {                 // lamps hang where they are drawn, up on the hills
     const a = torches[i], l = nearLamps[i - torches.length];
     if (a) { light.position.copy(torchLight(a)); light.distance = 23; light.decay = .72; light.intensity = a.torchUp * (4 + 3.6 * day.dark) * (1 + Math.sin(time * 13) * .05 + Math.sin(time * 29) * .04) * (indoors ? .5 : 1); }
     else if (l) { light.position.copy(l.at); light.distance = l.tower ? 11 : 8; light.decay = 1.6; light.intensity = (l.big ? 9 : l.room ? 13 : l.tower ? 7 : 4.5) * l.flicker * (l.tower ? 1 : Math.min(1.6, day.lamp)); }
     else light.intensity = 0;
+    if (a || l) light.position.y += riseAt(light.position);
   });
 }

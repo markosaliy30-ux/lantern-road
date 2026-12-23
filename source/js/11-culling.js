@@ -1,6 +1,7 @@
 // ---------- Skipping what cannot be seen ----------
 // Is a thing (at x,z, this wide and tall) completely hidden behind one house?
 function hidden(x, z, radius, height) {
+  height += rise(x, z);
   const c = camera.position, dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz);
   if (d < radius + 1) return false;
   const sx = -dz / d * radius, sz = dx / d * radius;
@@ -13,8 +14,25 @@ function hidden(x, z, radius, height) {
       t0 = Math.max(t0, Math.min(a, e)); t1 = Math.min(t1, Math.max(a, e));
       if (t0 > t1) return false;
     }
-    return Math.min(c.y + (height - c.y) * t0, c.y + (height - c.y) * t1) < b.h;
+    return Math.min(c.y + (height - c.y) * t0, c.y + (height - c.y) * t1) < b.h + rise((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
   };
   return blocks.some(b => (!indoors || b.house !== indoors) && behind(b, x + sx, z + sz) && behind(b, x - sx, z - sz) && behind(b, x, z));
 }
 
+// How far things are drawn right now. It depends on the quality, and on the haze: past the end of that there is nothing to see.
+function setReach() {
+  const S = SEEN[quality], end = scene.fog.far * 1.04;
+  reachOf.set(Math.min(S.small, end) + day.view * 60, Math.min(S.large, end) + day.view * 900);
+  grassLook.value.set(QUALITY[quality].blades * thin, S.grass + day.view * 60, Math.min(S.crop, end) + day.view * 900, 0);
+}
+const rangeOf = m => m.userData.reach ? reachOf[m.userData.reach] : Math.min(m.userData.range, scene.fog.far * (m.isInstancedMesh ? 1.04 : .96)) + day.view * 900;
+// Distant patches of grass, flowers and crops draw fewer plants. The shader does the same sum blade by blade (see windy).
+function thinGrass(p) {
+  setReach(); const g = grassLook.value;
+  for (const c of chunks) {
+    const m = middle(c), d = Math.max(0, Math.hypot(m.x - p.x, m.z - p.z) - (c.boundingSphere?.radius || 6)), crop = c.userData.crop;
+    const whole = c.geometry.userData.whole || c.geometry; if (whole.userData.thin) c.geometry = d > (whole.userData.away || 8) ? whole.userData.thin : whole;
+    c.visible = d < (indoors ? 24 : crop ? g.z : g.y); if (!c.visible) continue;
+    c.count = Math.ceil(c.userData.total * Math.min(1, g.x * 1.1 * (crop ? 1 - .88 * smooth(d, 14, 52) : 1 - .8 * smooth(d, 8, 30))));
+  }
+}

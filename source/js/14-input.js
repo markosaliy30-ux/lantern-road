@@ -7,22 +7,26 @@ let menu = 'title';                                  // 'title', 'pause', or nul
 let seat = null;                                     // the barber's chair, while the player is in it
 const idleHands = () => menu || seat;
 addEventListener('keydown', e => {
+  if (vision.on) { e.preventDefault(); if (!e.repeat) endVision(); return; }          // any key skips the view from above
   if (e.target.matches?.('input')) { if (e.code === 'Escape') e.target.blur(); return; }
   if (menu && ['Space', 'Enter'].includes(e.code)) return;                    // let the menu's own buttons have them
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-  if (e.code === 'Escape' && !e.repeat) return MAP.open ? toggleMap(false) : glass.on ? lookOut() : seat ? standUp() : escapeMenu();
+  if (e.code === 'Escape' && !e.repeat) return MAP.open ? toggleMap(false) : glass.on ? lookOut() : seat ? standUp() : aiming() ? letGo() : performance.now() - aim.freed < 400 ? undefined : escapeMenu();
   if (menu) return;
   if (seat) { if (!e.repeat && (e.code === 'KeyT' || e.code === 'KeyE')) standUp(); return; }
   keys.add(e.code);
   if (e.repeat) return;
-  if (e.code === 'Space') jump();
-  if (e.code === 'KeyF' || e.code === 'KeyJ') attack();
-  if (e.code === 'KeyV') stab();
-  if (e.code === 'KeyR') toggleSword();
-  if (e.code === 'KeyG') leapSlash();
-  if (e.code === 'KeyC' || e.code === 'KeyE') roll();
+  typeDigit(e.code);
+  if (e.code === 'Space') spring();
+  if (e.code === 'KeyF' || e.code === 'KeyJ') hit3();
+  if (e.code === 'KeyV') mine.might ? hit3() : stab();
+  if (e.code === 'KeyB') nextWeapon();
+  if (e.code === 'KeyR' && !mine.might) toggleSword();
+  if (e.code === 'KeyG') mine.might ? hit3() : leapSlash();
+  if ((e.code === 'KeyC' || e.code === 'KeyE') && !mine.fly) roll();
   if (e.code === 'KeyT') useOrGreet();
   if (e.code === 'KeyX' || e.code === 'KeyL') toggleTorch();
+  if (e.code === 'KeyZ') toggleAim();
   if (e.code === 'KeyM') toggleMap();
   if (e.code === 'KeyH') openMenu('pause', 'controls');
 });
@@ -37,17 +41,65 @@ let pinch = 0;
 const stick = { x: 0, y: 0, id: null };
 const canvas = renderer.domElement;
 
+// ----- The held view -----
+// Z holds the view: the mouse turns it with no button down, and the character always faces where you look.
+// `on` is whether it is wanted now; the choice itself is kept in SAVE.lock and comes back after the menu.
+const aim = { on: !!SAVE.lock, k: 0, side: 1, was: false, held: false, asked: false, freed: -9e9, x: .5, moved: -9e9 };
+const aiming = () => aim.on && !menu && !seat && !MAP.open;
+const mouseHeld = () => document.pointerLockElement === canvas;
+function holdMouse(yes) {
+  if (yes === mouseHeld() || touching) return;
+  if (!yes) { aim.asked = true; return document.exitPointerLock(); }
+  try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* not allowed here: the free mouse turns the view instead */ }
+}
+function mindView() {                                  // take or give back the mouse as menus, the map and the barber's chair come and go
+  const now = aiming(); if (now === aim.was) return;
+  aim.was = now; document.body.classList.toggle('aiming', now); pads.lock.classList.toggle('lit', aim.on); if (now || !eyes.on || menu) holdMouse(now);
+}
+function toggleAim() {
+  if (idleHands()) return;
+  aim.on = !aim.on; save('lock', aim.on); mindView(); play('sheathe', .05, 2.4);
+  tell(touching ? aim.on ? 'View held: you face where you look' : 'View let go' : aim.on ? 'View held. The mouse turns you; Z lets go' : 'View let go');
+}
+function letGo() { aim.on = false; aim.freed = performance.now(); mindView(); tell('View let go. Z holds it again, Esc opens the menu'); }
+document.addEventListener('pointerlockchange', () => {
+  const has = mouseHeld(); if (!has && aim.held && !aim.asked && aiming() && document.hasFocus()) letGo();      // Esc: the browser takes the mouse back by itself
+  aim.held = has; aim.asked = false; if (has && !aiming() && !eyes.on) holdMouse(false);
+});
+function updateAim(dt) {
+  mindView(); aim.k = clamp(aim.k + (aim.was ? 4 : -4) * dt, 0, 1);
+  if (aim.was && !touching && !mouseHeld() && performance.now() - aim.moved < 1500) {      // no hold on the mouse: pushed against the edge of the window, the view keeps turning
+    const push = Math.max(0, aim.x - .93) - Math.max(0, .07 - aim.x); if (push) yaw -= push / .07 * 2.6 * dt;
+  }
+  if (!SAVE.toldView && hero.drawn && npcs.some(n => n.angry) && !aim.was && !menu) { save('toldView', 1); tell(touching ? 'Tap the ring at the top to keep facing your enemy' : 'Press Z to hold the view while you fight'); }
+  if (aim.was) { const lit = hero.drawn && !!foeFor(2.6); if (lit !== aim.lit) $('aim').classList.toggle('on', aim.lit = lit); }
+}
+
+// Buttons of the mouse, whether pressed alone or while another is already down (then they arrive as a movement).
+let press = null;
+const mouse = e => e.pointerType === 'mouse' && !touching;
+function buttonDown(e) {
+  if (e.button !== 0) return;
+  if (mouse(e) && (aiming() || mouseHeld() || e.buttons & 2)) { press = null; return hit3(); }      // the view is already in hand, so a press can only be a blow
+  press = { x: e.clientX, y: e.clientY, at: performance.now() };
+}
+function buttonUp(e) {                                 // a quick click without dragging attacks
+  if (e.button === 0 && press && performance.now() - press.at < 300 && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 7 && !touching && !idleHands()) hit3();
+  if (e.button === 0) press = null;
+}
 canvas.addEventListener('pointerdown', e => {
   if (idleHands()) return;
-  if (eyes.on && !touching && document.pointerLockElement !== canvas) { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* look by dragging instead */ } }
+  buttonDown(e); if (pointers.size) press = null;
+  if (mouseHeld()) return;
+  if (mouse(e) && (eyes.on || aiming())) holdMouse(true);
   canvas.setPointerCapture(e.pointerId);
-  if (e.button === 2) { holdGuard = true; return; }
-  press = pointers.size ? null : { x: e.clientX, y: e.clientY, at: performance.now() };
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   pinch = 0;
 });
 canvas.addEventListener('pointermove', e => {
-  if (document.pointerLockElement === canvas) return turnView(e.movementX, e.movementY);
+  if (e.button === 0 && !idleHands()) e.buttons & 1 ? buttonDown(e) : buttonUp(e);
+  const held = mouseHeld(); if (!held) { aim.x = e.clientX / innerWidth; aim.moved = performance.now(); }
+  if (held || (aiming() && mouse(e))) return turnView(clamp(e.movementX, -250, 250) * .55, clamp(e.movementY, -250, 250) * .65);
   const p = pointers.get(e.pointerId);
   if (!p) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y;
@@ -62,11 +114,7 @@ canvas.addEventListener('pointermove', e => {
   }
 });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
-canvas.addEventListener('pointerup', e => {             // a quick click without dragging attacks
-  if (e.button === 2) { holdGuard = false; return; }
-  if (press && performance.now() - press.at < 300 && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 7 && !touching && !idleHands()) attack();
-});
-let press = null;
+canvas.addEventListener('pointerup', buttonUp);
 for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => { pointers.delete(e.pointerId); pinch = 0; });
 const zoom = d => glass.on ? glass.zoom = clamp(glass.zoom + d * 9, 20, 68) : dist = THREE.MathUtils.clamp(dist + d, 2.2, 11);
 addEventListener('wheel', e => zoom(e.deltaY * .004), { passive: true });
@@ -98,7 +146,9 @@ zone.addEventListener('pointerdown', e => { if (stick.id !== null || idleHands()
 zone.addEventListener('pointermove', e => { if (e.pointerId === stick.id) moveStick(e); });
 const dropStick = () => { stick.x = stick.y = 0; stick.id = null; knob.style.transform = ''; stickEl.classList.remove('on', 'run'); stickEl.style.left = stickEl.style.top = stickEl.style.bottom = ''; };
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(type, e => { if (e.pointerId === stick.id) dropStick(); });
-const DO = { attack: () => attack(), stab: () => stab(), roll: () => roll(), jump: () => jump(), sword: () => toggleSword(), torch: () => toggleTorch(), map: () => toggleMap(), menu: () => openMenu('pause') };
+const hit3 = () => mine.might ? unleash() : attack();      // with a great weapon in hand every blow is its own
+const spring = () => { if (aloft(mine)) return; const was = mine.vy; jump(); if (mine.moon && mine.vy > was) mine.vy = 8.2; };
+const DO = { attack: () => hit3(), stab: () => mine.might ? hit3() : stab(), roll: () => { if (!mine.fly) roll(); }, jump: () => spring(), sword: () => { if (!mine.might) toggleSword(); }, might: () => nextWeapon(), torch: () => toggleTorch(), lock: () => toggleAim(), map: () => toggleMap(), menu: () => openMenu('pause') };
 const pads = Object.fromEntries([...document.querySelectorAll('#touch [data-do]')].map(b => [b.dataset.do, b]));
 for (const [name, b] of Object.entries(pads)) {
   let at = null;

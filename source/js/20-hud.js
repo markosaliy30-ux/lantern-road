@@ -14,7 +14,7 @@ function burst(at, color, count, force) {
   bits.instanceColor.needsUpdate = true;
 }
 // How high the surface is here: cobbles stand a little above the earth.
-const floorAt = (x, z) => Math.abs(x) < STREET ? .07 : Math.abs(x) < 12.3 && z > -52.3 && z < -29.8 ? .05 : .014;
+const floorAt = (x, z) => mine.cave ? caveFloor(x, z) + .014 : lakeGap(x, z) < 0 ? LAKE.y : Math.abs(x) < STREET ? .07 : Math.abs(x) < 12.3 && z > -52.3 && z < -29.8 ? .05 : .014;
 // Blood: small drops thrown the way the blow was going. Where they land they leave pixel spots that dry up.
 const SPOTS = 90, spotGeo = merge([[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [2, 0], [-1, -2], [0, 3]].map(([x, z]) => new THREE.PlaneGeometry(1.02, 1.02).rotateX(-Math.PI / 2).translate(x, 0, z)));
 const spots = new THREE.InstancedMesh(spotGeo, new THREE.MeshLambertMaterial({ color: 0x5e0a08, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), SPOTS);
@@ -46,7 +46,8 @@ function updateBits(dt) {
       if (b.blood === 'spot') { Object.assign(stains[nextStain], { turn: Math.random() * 6, size: .012 + Math.random() * .014, age: 0 }).p.set(b.p.x, b.floor ?? floorAt(b.p.x, b.p.z), b.p.z); nextStain = (nextStain + 1) % SPOTS; }
       b.life = 0; b.blood = false;
     }
-    if (b.p.y < .03) { b.p.y = .03; b.v.multiplyScalar(.4); }
+    const low = mine.cave || b.p.y < 0 ? floorAt(b.p.x, b.p.z) + .016 : .03;    // hook: mere
+    if (b.p.y < low) { b.p.y = low; b.v.multiplyScalar(.4); }
     bits.setMatrixAt(i, matrix(b.p, 0, b.life > 0 ? b.size * Math.min(1, b.life * 6) : 0));
   });
   bits.instanceMatrix.needsUpdate = true;
@@ -63,24 +64,30 @@ const bubbles = npcs.map(() => {
   document.body.appendChild(el);
   return el;
 });
+// Change something on the page only when it really changed: every write makes the browser look at its layout again.
+const shown = new WeakMap();
+function show2(el, key, value) {
+  let was = shown.get(el); if (!was) shown.set(el, was = {}); if (was[key] === value) return; was[key] = value;
+  if (key === 'hidden') el.hidden = value; else if (key === 'text') el.textContent = value; else el.style[key] = value;
+}
+const healthBar = $('health').firstElementChild, spotAt = V(0, 0, 0), share = v => Math.round(v * 200) / 2 + '%';
 function updateBars() {
   updateTags(); updatePrompt();
-  $('health').firstElementChild.style.width = hero.hp / hero.max * 100 + '%';
-  npcs.forEach((n, i) => {
-    const show = (n.angry || n.hp < n.max) && n.group.visible && !n.inside && !n.dead && !n.boss;
-    const p = V(n.x, (n.base || 0) + n.y + (n.fiend ? 2.75 : 2.05), n.z).project(camera);
-    bars[i].hidden = !show || p.z > 1;
-    const q = V(n.x, (n.base || 0) + n.y + 2.2, n.z).project(camera), b = bubbles[i];
-    b.hidden = n.talk <= 0 || n.boss || q.z > 1 || !n.group.visible;
-    if (!b.hidden) {
-      b.textContent = n.words;
+  show2(healthBar, 'width', share(hero.hp / hero.max));
+  for (let i = 0; i < npcs.length; i++) {
+    const n = npcs[i], show = (n.angry || n.hp < n.max) && n.group.visible && !n.inside && !n.dead && !n.boss;
+    const b = bubbles[i], talks = n.talk > 0 && !n.boss && n.group.visible, foot = (n.base || 0) + n.y;
+    const p = show && onScreen(spotAt.set(n.x, foot + (n.tall || (n.fiend ? 2.75 : 2.05)), n.z)), bar = show && p.z <= 1; show2(bars[i], 'hidden', !bar);
+    if (bar) {
+      show2(bars[i], 'transform', `translate(${Math.round((p.x + 1) / 2 * innerWidth - 25)}px,${Math.round((1 - p.y) / 2 * innerHeight)}px)`);
+      show2(bars[i].firstElementChild, 'width', share(n.hp / n.max));
+    }
+    const q = talks && onScreen(spotAt.set(n.x, foot + 2.2, n.z)), speaks = talks && q.z <= 1; show2(b, 'hidden', !speaks);
+    if (speaks) {
+      show2(b, 'text', n.words);
       const bx = clamp((q.x + 1) / 2 * innerWidth, 140, innerWidth - 140), by = Math.max(bx > innerWidth - 290 ? 176 : 40, (1 - q.y) / 2 * innerHeight);   // on screen, and clear of the honour panel
-      b.style.transform = `translate(-50%,-100%) translate(${bx}px,${by}px)`;
+      show2(b, 'transform', `translate(-50%,-100%) translate(${Math.round(bx)}px,${Math.round(by)}px)`);
     }
-    if (!bars[i].hidden) {
-      bars[i].style.transform = `translate(${(p.x + 1) / 2 * innerWidth - 25}px,${(1 - p.y) / 2 * innerHeight}px)`;
-      bars[i].firstElementChild.style.width = n.hp / n.max * 100 + '%';
-    }
-  });
+  }
 }
 

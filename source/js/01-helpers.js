@@ -13,13 +13,14 @@ const solids = [];                                   // circles nobody can enter
 const road = { meshes: [], near: null, far: null };
 const blocks = [];                                   // houses, as boxes
 const far = [];                                      // scenery hidden when too distant
-// The land is two rectangles that overlap. Is a place on it, and if not, where is the nearest place that is?
+// The land is three rectangles that overlap or touch. Is a place on it, and if not, where is the nearest place that is?
 const within = (b, x, z, m = 0) => x > b.x0 + m && x < b.x1 - m && z > b.z0 + m && z < b.z1 - m;
-const inLand = (x, z, m = 0) => within(SHIRE, x, z, m) || within(NOOK, x, z, m);
+const inLand = (x, z, m = 0) => within(SHIRE, x, z, m) || within(NOOK, x, z, m) || within(MERE, x, z, m);
 function keepOnLand(x, z, m) {
   if (inLand(x, z, m)) return [x, z];
-  const [a, b] = [SHIRE, NOOK].map(b => [clamp(x, b.x0 + m, b.x1 - m), clamp(z, b.z0 + m, b.z1 - m)]);
-  return Math.hypot(a[0] - x, a[1] - z) < Math.hypot(b[0] - x, b[1] - z) ? a : b;
+  let best = null, gap = Infinity;
+  for (const b of [SHIRE, NOOK, MERE]) { const X = clamp(x, b.x0 + m, b.x1 - m), Z = clamp(z, b.z0 + m, b.z1 - m), d = Math.hypot(X - x, Z - z); if (d < gap) { gap = d; best = [X, Z]; } }
+  return best;
 }
 const inTown = (x, z, m = 0) => Math.abs(x) < 23 + m && z > -61 - m && z < -26 + m;
 
@@ -57,15 +58,27 @@ function instanced(geo, material, matrices, shadows = false) {
   m.computeBoundingSphere();
   geo.computeBoundingBox();
   const size = geo.boundingBox.getSize(V(0, 0, 0));
-  m.userData.range = Math.max(size.x, size.y, size.z) < 1.3 && geo.boundingBox.max.y < 1.3 ? 44 : 72;
+  m.userData.reach = Math.max(size.x, size.y, size.z) < 1.3 && geo.boundingBox.max.y < 1.3 ? 'x' : 'y'; if (!material.userData.patchy) material.defines = { ...material.defines, REACH: m.userData.reach === 'x' ? 0 : 1 };
   if (material.userData.pixel) m.layers.set(1);
   scene.add(m);
   far.push(m);
   return m;
 }
+// A lighter shape for something small and far away: corners that share a little cube of space become one.
+function coarse(geo, cube) {
+  const p = geo.attributes.position, skin = geo.attributes.skinIndex, at = new Map(), ids = [], keep = [], out = new THREE.BufferGeometry();
+  for (let i = 0; i < p.count; i++) {
+    const id = [p.getX(i), p.getY(i), p.getZ(i)].map(v => Math.round(v / cube)).join() + ',' + (skin ? skin.getX(i) : 0), c = at.get(id) || at.set(id, V(0, 0, 0)).get(id);
+    c.x += p.getX(i); c.y += p.getY(i); c.z += p.getZ(i); c.n = (c.n || 0) + 1; ids.push(c);
+  }
+  for (let i = 0; i < p.count; i += 3) if (ids[i] !== ids[i + 1] && ids[i + 1] !== ids[i + 2] && ids[i] !== ids[i + 2]) keep.push(i, i + 1, i + 2);
+  for (const [name, a] of Object.entries(geo.attributes)) { const n = a.itemSize, to = new a.array.constructor(keep.length * n); keep.forEach((i, k) => { for (let j = 0; j < n; j++) to[k * n + j] = a.array[i * n + j]; }); out.setAttribute(name, new THREE.BufferAttribute(to, n, a.normalized)); }
+  keep.forEach((i, k) => out.attributes.position.setXYZ(k, ids[i].x / ids[i].n, ids[i].y / ids[i].n, ids[i].z / ids[i].n));
+  return out;
+}
 // Plants spread over the map, grouped in squares so unseen ones are skipped.
 // `simple` is a lighter shape used for squares that are far away.
-function scattered(geo, material, matrices, shadows = false, simple = null, tint = null, size = 32, distant = null) {
+function scattered(geo, material, matrices, shadows = false, simple = null, tint = null, size = 36) {
   const cells = new Map(), v = V(0, 0, 0);
   for (const m of matrices) {
     v.setFromMatrixPosition(m);
@@ -75,7 +88,7 @@ function scattered(geo, material, matrices, shadows = false, simple = null, tint
   for (const list of cells.values()) {
     const m = instanced(geo, material, list, shadows);
     if (tint) list.forEach((x, i) => { v.setFromMatrixPosition(x); m.setColorAt(i, tint(v.x, v.z)); });
-    if (simple) { m.userData.near = geo; m.userData.simple = simple; m.userData.distant = distant || simple; }
+    if (simple) { m.userData.near = geo; m.userData.simple = simple; }
   }
 }
 const matrix = (pos, ry = 0, scale = 1, rx = 0, rz = 0) => new THREE.Matrix4().compose(pos,
@@ -85,12 +98,15 @@ const matrix = (pos, ry = 0, scale = 1, rx = 0, rz = 0) => new THREE.Matrix4().c
 const sight = { value: 5 };
 function seeThrough(s) {
   s.uniforms.uSight = sight;
-  s.fragmentShader = 'uniform float uSight;\n' + s.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
-    float away = length(vViewPosition);
+  // Trees also dissolve from one shape into the next (aFade, see 09b-forest.js; 0 is whole).
+  s.vertexShader = 'attribute float aFade; varying float vFade;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = aFade;');
+  s.fragmentShader = 'uniform float uSight; varying float vFade;\n' + s.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+    float away = length(vViewPosition), speck = fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584))));
+    if (vFade > 0.0 ? speck < vFade : speck >= 1.0 + vFade) discard;
     if (away < uSight + 2.0) {
       float keep = max(smoothstep(.16, .5, length(vViewPosition.xy) / max(vViewPosition.z, .01)), smoothstep(uSight - .9, uSight - .1, away));
       keep = min(keep, smoothstep(.9, 2.4, away));
-      if (fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) >= keep) discard;
+      if (speck >= keep) discard;
     }`);
 }
 // Makes leaves, grass and flowers sway; taller parts move more.
@@ -101,12 +117,22 @@ const BANDS = {
   blade: ['.030, .085, .017', '.066, .185, .032', '.145, .32, .055', '.36, .55, .115'],
   wheat: ['.10, .075, .02', '.30, .20, .05', '.50, .34, .085', '.80, .55, .16']
 };
+const grassLook = { value: new THREE.Vector4(1, 42, 60, 0) };           // share of blades kept, how far grass and crops are drawn
 function windy(material, height, strength, bend = false, clear = false, pixel = '') {
   material.userData.pixel = pixel;
   material.onBeforeCompile = s => {
-    s.uniforms.uTime = wind; s.uniforms.uPlayer = playerPos;
-    s.vertexShader = 'uniform float uTime; uniform vec3 uPlayer;\n' + s.vertexShader.replace('#include <project_vertex>', `
-      vec4 world = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+    s.uniforms.uTime = wind; s.uniforms.uPlayer = playerPos; s.uniforms.uGrass = grassLook;
+    s.vertexShader = 'uniform float uTime; uniform vec3 uPlayer; uniform vec4 uGrass;\n' + s.vertexShader.replace('#include <project_vertex>', `
+      float up = 1.0; vec3 foot = (modelMatrix * instanceMatrix[3]).xyz;
+      #ifdef REACH
+        up = standing(uReach[REACH], foot);
+      #endif
+      float whole = modelMatrix[2][3] * 1e9;           // a patch of grass or crops: each blade has its own distance at which it sinks away
+      if (abs(whole) > .5) {
+        float d = distance(uPlayer.xz, foot.xz), share = whole > 0.0 ? 1.0 - .8 * smoothstep(8.0, 30.0, d) : 1.0 - .88 * smoothstep(14.0, 52.0, d), end = whole > 0.0 ? uGrass.y : uGrass.z;
+        up = clamp((share * uGrass.x * 1.1 - float(gl_InstanceID) / abs(whole)) / .1, 0.0, 1.0) * (1.0 - smoothstep(end - 13.0, end, d));
+      }
+      vec4 world = modelMatrix * instanceMatrix * vec4(transformed * up, 1.0); world.w = 1.0; hill = hillAt(world.xyz);
       float tip = clamp(transformed.y / ${height.toFixed(2)}, 0.0, 1.0);
       float gust = sin(uTime*0.6 + world.x*0.12 + world.z*0.09)*0.5 + 0.8;
       float sway = (sin(uTime*1.7 + world.x*0.45 + world.z*0.3) + sin(uTime*3.9 + world.x*1.7 + world.y*2.0)*0.3) * ${strength.toFixed(3)} * gust;
@@ -115,7 +141,7 @@ function windy(material, height, strength, bend = false, clear = false, pixel = 
       ${bend ? `vec2 away = world.xz - uPlayer.xz; float d = length(away);
       float push = smoothstep(0.85, 0.0, d) * step(uPlayer.y, 0.5) * tip;
       world.xz += away / max(d, 0.001) * push * 0.35; world.y -= push * 0.24;` : ''}
-      vec4 mvPosition = viewMatrix * world;
+      world.y += hill.x; vec4 mvPosition = viewMatrix * world; ${BANDS[pixel] ? LEAN : ''}
       gl_Position = projectionMatrix * mvPosition;`);
     // Keep both faces of a leaf lit the same way.
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>',

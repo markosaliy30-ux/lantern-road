@@ -18,7 +18,7 @@ const HOURS = [
 ].map(([t, haze, top, near, far, up, down, sky, sunColor, sunny, at, lamp, stars]) => ({ t, haze: new THREE.Color(haze), top: new THREE.Color(top), near, far, up: new THREE.Color(up), down: new THREE.Color(down), sky, sun: new THREE.Color(sunColor), sunny, at: V(...at), lamp, stars }));
 const windowPanes = [], sunAt = V(13, 12, 7), daylight = { value: new THREE.Color(1, 1, 1) };   // daylight: how bright unlit things (water, smoke) should look
 const skyLook = { top: { value: new THREE.Color() }, haze: { value: scene.fog.color }, stars: { value: 0 }, sun: { value: V(0, 1, 0) }, glow: { value: new THREE.Color() }, moon: { value: V(0, 1, 0) } };
-sky.scale.setScalar(3.6); sky.frustumCulled = false; sky.renderOrder = -1;
+sky.scale.setScalar(3.6); sky.frustumCulled = false; sky.renderOrder = 60;     // after everything solid, so only the sky you can see is painted
 sky.material = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { ...skyLook, uTime: wind },
   vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
@@ -80,7 +80,7 @@ function carryTorch(a, u, dt, time, busyArms) {        // made the first time it
   u.fire.scale.set(1 + Math.sin(time * 17) * .1, 1 + Math.sin(time * 23) * .16 + Math.sin(time * 9) * .1, 1 + Math.cos(time * 19) * .1);
 }
 function toggleTorch() {
-  if (menu || seat || hero.down > 0) return;
+  if (menu || seat || hero.down > 0 || hero.swim) return;                   // hook: mere
   hero.torch = !hero.torch; if (sound.ctx && sound.on) play(hero.torch ? 'blow' : 'cloth', hero.torch ? .12 : .2, hero.torch ? 1.9 : 1.2);
 }
 const torchLight = a => { const s = Math.sin(a.heading), c = Math.cos(a.heading); return V(a.x + s * .75 + c * .3, (a.base || 0) + a.y + 1.75, a.z + c * .75 - s * .3); };

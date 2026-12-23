@@ -177,6 +177,7 @@ const REST = { ...STAND, arm: 0, body: 0, leg: 0, two: 0 };
 
 function animate(a, dt, time) {
   if (a.fiend) return fiendPose(a, dt, time);
+  if (a.pose) return a.pose(a, dt, time);              // hook: beasts (a body with its own way of moving)
   if (a.freeze > 0) { a.freeze -= dt; dt = 0; }        // both fighters stop for an instant on impact
   const u = a.model.userData, rolling = a.move === 'roll';
   a.gait = (a.gait ?? 1) + ((rolling ? 0 : 1) - (a.gait ?? 1)) * Math.min(1, dt * 14);
@@ -346,9 +347,49 @@ function animate(a, dt, time) {
     a.group.updateMatrixWorld(true); let low = Infinity;
     for (const [bone, x, y, z, r] of [[u.head, 0, .15, 0, .1], [u.torso, 0, .4, -.05, .13], [u.torso, 0, .16, -.05, .12], [u.hips, 0, 0, -.03, .13], [u.legs[0].knee, 0, 0, .02, .06], [u.legs[1].knee, 0, 0, .02, .06], [u.legs[0].foot, 0, -.05, .06, .035], [u.legs[1].foot, 0, -.05, .06, .035]]) low = Math.min(low, aimAt.set(x, y, z).applyMatrix4(bone.matrixWorld).y - r);
     a.group.position.y += ((a.base || 0) + a.y - low) * smooth(a.t, 0, .1) * (1 - smooth(a.t, .7, .9));
-  } else { a.group.rotation.x = 0; a.group.rotation.y = a.heading; }
+  } else { a.group.rotation.x = 0; a.group.rotation.y = a.heading; if (a.swim || a.swimK > .01) swimPose(a, u, dt, time); }
   const swinging = m?.hit && a.t > m.hit[0] - .12 && a.t < m.hit[1] + .1;
   smearLimbs(a, dt, swinging ? 1 : 0);             // only sword swings smear
+}
+
+// ----- Swimming -----
+// Laid over the finished pose: treading water when still, breast-stroke at an easy pace, front crawl when pushing hard,
+// and arms and legs everywhere while falling. The whole body tips forward about the chest.
+const SWIM_BONES = u => [u.hips, u.torso, u.head, ...u.arms.flatMap(m => [m.shoulder, m.elbow, m.wrist]), ...u.legs.flatMap(l => [l.hip, l.knee, l.foot])];
+const swimWas = Array.from({ length: 15 }, Q), swimHips = V(0, 0, 0), swimUp = V(0, 0, 0), swimTurn = Q(), swimEuler = new THREE.Euler();
+// A smooth loop through poses given as [when, ...numbers].
+function loopThrough(k, t) { t = ((t % 1) + 1) % 1; let i = 0; while (i < k.length - 1 && t >= k[i + 1][0]) i++; const p = k[i], q = k[i + 1] || [1, ...k[0].slice(1)], f = smooth(t, p[0], q[0]); return p.slice(1).map((v, j) => v + (q[j + 1] - v) * f); }
+const BREAST_ARM = [[0, .05, 1.06, .1], [.16, .1, 1.04, .1], [.4, .56, .72, .2], [.56, .3, .3, .36], [.68, .07, .36, .34], [.84, .05, .8, .24]];      // out to the side, along the body, in front of the chest
+const BREAST_LEG = [[0, .06, .09, -.05, 1.35], [.45, .07, .1, -.04, 1.3], [.68, .17, .5, .3, 1.1], [.8, .4, .42, .02, .2], [.92, .3, .14, -.05, .9]];      // out, up, forward, toes
+const CRAWL_ARM = [[0, .1, 1.08, .02], [.12, .1, 1.02, .2], [.32, .13, .62, .56], [.52, .19, .1, .42], [.6, .27, -.1, .04], [.71, .42, .18, -.34], [.83, .4, .66, -.44], [.93, .2, 1, -.24]];
+function swimPose(a, u, dt, time) {
+  a.swimK = clamp((a.swimK || 0) + (a.swim ? 4.5 : -4) * dt, 0, 1); const k = smooth(a.swimK, 0, 1); if (k <= 0) return;
+  const air = a.swim && (a.y > .4 || a.fall && a.fall.stage !== 'swirl' && a.fall.stage !== 'under' || !a.cave && whirlGap(a.x, a.z) < 2.6), ease = 1 - Math.exp(-dt * 6);
+  a.crawls = (a.crawls || 0) + (smooth(a.speed, 1.65, 2.2) - (a.crawls || 0)) * ease; a.glides = (a.glides || 0) + ((air ? 0 : smooth(a.speed, .15, .85)) - (a.glides || 0)) * ease; a.flails = (a.flails || 0) + ((air ? 1 : 0) - (a.flails || 0)) * ease * 1.6;
+  const go = a.glides, crawl = a.crawls * go, still = 1 - go, wild = Math.min(1, a.flails); a.stroke = (a.stroke || 0) + dt * (go * (.62 + crawl * .28 + a.speed * .06)); const c = a.stroke, two = Math.PI * 2, roll = Math.sin(c * two) * .5 * crawl, pull = smooth(c % 1, .3, .55) * (1 - smooth(c % 1, .62, .85)) * go * (1 - crawl);
+  const bones = SWIM_BONES(u); bones.forEach((b, i) => swimWas[i].copy(b.quaternion)); swimHips.copy(u.hips.position);
+  u.hips.position.set(0, .945, 0); u.hips.rotation.set(0, roll * .55, Math.sin(time * 1.3) * .03 * still); u.torso.rotation.set(-.12 * go - pull * .2 + .1 * still, roll * .5 + Math.sin(time * 1.1) * .08 * still, 0);
+  u.head.rotation.set(-.85 * go + crawl * .25 - pull * .22 - .1 * still - wild * .5, crawl * (-.25 + Math.max(0, Math.sin(c * two + .4)) * -.9) + Math.sin(time * .6) * .2 * still, crawl * -.2 * Math.max(0, Math.sin(c * two)));
+  u.arms.forEach((arm, i) => {
+    const s = i ? 1 : -1, q = loopThrough(BREAST_ARM, c), w = loopThrough(CRAWL_ARM, c + i * .5), scull = time * 3.1 + i * .4;
+    let x = q[0] + (w[0] - q[0]) * crawl, y = q[1] + (w[1] - q[1]) * crawl, z = q[2] + (w[2] - q[2]) * crawl; const lift = crawl * smooth((c + i * .5) % 1, .55, .75) * (1 - smooth((c + i * .5) % 1, .85, 1));
+    x += (.5 + Math.sin(scull) * .13 - x) * still; y += (.2 + Math.cos(scull * 2) * .03 - y) * still; z += (.24 + Math.cos(scull) * .13 - z) * still;
+    if (wild) { const f = time * 7 + i * 2.6; x += (.42 + Math.sin(f) * .2 - x) * wild; y += (.75 + Math.cos(f * .8) * .3 - y) * wild; z += (Math.sin(f * 1.3) * .34 - z) * wild; }
+    arm.shoulder.quaternion.identity(); arm.elbow.quaternion.identity(); reach(arm, s, V(s * x, y, z), 1, .9 + lift * 1.4); grip(arm, s, null, .05);
+  });
+  u.legs.forEach((leg, i) => {
+    const s = i ? 1 : -1, f = loopThrough(BREAST_LEG, c + .08), kick = Math.sin(c * two * 3 + i * Math.PI), egg = time * 3.4 + i * Math.PI;
+    let x = f[0] + (.09 - f[0]) * crawl, y = f[1] + (.12 - f[1]) * crawl, z = f[2] + (.07 + kick * .14 - f[2]) * crawl, p = f[3] + (1.25 - f[3]) * crawl;
+    x += (.2 + Math.cos(egg) * .12 - x) * still; y += (.3 + Math.sin(egg) * .06 - y) * still; z += (.06 + Math.sin(egg) * .22 - z) * still; p += (.5 - p) * still;
+    if (wild) { const g = time * 6 + i * 2.9; z += (Math.sin(g) * .34 - z) * wild; y += (.34 + Math.cos(g) * .16 - y) * wild; }
+    solveLeg(u.hips, leg, [s * x, y, z, p]);
+  });
+  bones.forEach((b, i) => b.quaternion.slerp(swimWas[i], 1 - k)); u.hips.position.lerpVectors(swimHips, u.hips.position, k);
+  if (u.cape) { const f = Math.sin(time * 2.1) * .05; u.cape[0].rotation.set(-.06 * go + .3 * still + wild * 1.4 + f, 0, roll * .3); u.cape[1].rotation.set(-f * 1.5 + .1, 0, 0); }
+  const tip = (.1 * still + go * (1.32 + crawl * .06 - pull * .16)) * (1 - wild) + wild * (a.fall?.stage === 'drop' || a.y > .4 ? time * 2.6 % 6.283 : .5), chest = 1.27, sink = .2 * still + .1 * go;
+  swimTurn.setFromEuler(swimEuler.set(tip * k, a.heading, Math.sin(time * 1.2) * .04 * k, 'YXZ')); a.group.rotation.copy(swimEuler);
+  const top = (a.base || 0) + a.y + SWIM_DEEP; swimUp.set(0, chest, 0).applyQuaternion(swimTurn);
+  a.group.position.set(a.x - swimUp.x * k, (a.base || 0) + a.y + (SWIM_DEEP - sink + pull * .09 + Math.sin(time * 1.9) * .025 - swimUp.y) * k, a.z - swimUp.z * k);
 }
 
 // Trunks, posts and other round obstacles, sorted into 4 m squares so only nearby ones are checked.
@@ -366,6 +407,7 @@ function solidsNear(x, z) {
 
 function collide(a) {
   if (a.house) return collideIndoors(a);
+  if (a.cave) return walkCave(a);
   a.onStep = false;
   if (portcullis.y < 1.7 && Math.abs(a.x) < 3 && Math.abs(a.z - ARENA.gate) < .55) a.z = ARENA.gate + (a.z < ARENA.gate ? -.55 : .55);
   if (a.x < -80) { if (walkTower(a)) return; }
@@ -380,6 +422,7 @@ function collide(a) {
     if (m === l) a.x -= l; else if (m === r) a.x += r; else if (m === n) a.z -= n; else a.z += f;
   }
   if (a.x < -80 && walkPeak(a)) return;
+  if (a.x < MERE.x1 && a.z > MERE.z0 && enterLake(a)) return;
   const pond = pondAt(a.x, a.z, .25);                  // stay on the bank
   if (pond) {
     const q = Math.atan2(a.z - pond.z, a.x - pond.x), r = rim(pond, q) + .25;
@@ -394,6 +437,7 @@ function fall(a, dt) {
 function slide(a, dt) {                               // knockback dies away quickly
   a.x += a.kx * dt; a.z += a.kz * dt;
   const k = Math.exp(-7 * dt); a.kx *= k; a.kz *= k;
+  if (a === mine) drift(a, dt);                        // the pull of the mere
 }
 const turnTo = (a, want, rate) => a.heading += Math.atan2(Math.sin(want - a.heading), Math.cos(want - a.heading)) * Math.min(1, rate);
 const busy = a => a.move || a.down > 0;

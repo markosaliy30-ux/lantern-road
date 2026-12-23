@@ -71,6 +71,8 @@
   body.seated #health,body.seated #armour,body.seated #rank,body.seated #touch,body.seated #prompt{visibility:hidden}
   #prompt{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:3;padding:9px 18px;font:20px Fell,Georgia,serif;color:#f3e6c6;background:rgba(24,14,7,.78);border:1px solid rgba(224,180,90,.55);border-radius:3px} #prompt b{color:#ffcf73;font-weight:400;margin-right:8px}
   .tag{position:fixed;left:0;top:0;font:18px Fell,Georgia,serif;color:#ffe7ae;text-shadow:0 1px 3px #000,0 0 8px #000;pointer-events:none;white-space:nowrap} .tag i{display:block;width:60px;height:4px;margin:1px auto 0;background:rgba(0,0,0,.6)} .tag i::after{content:'';display:block;height:100%;width:var(--hp,100%);background:#c0392b}
+  #aim{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:#f6e6be;box-shadow:0 0 0 1px rgba(20,10,4,.75);transform:rotate(45deg);opacity:0;pointer-events:none;transition:opacity .2s,transform .14s,background .14s} body.aiming:not(.menu) #aim{opacity:.85} #aim.on{background:#ffb347;transform:rotate(45deg) scale(1.7)}
+  body.aiming canvas{cursor:none} body.aiming .panel,body.aiming #prompt{pointer-events:none} body.touch.aiming #prompt{pointer-events:auto} #touch button.lit{border-color:#ffdf96;color:#ffdf96;box-shadow:0 0 12px 2px rgba(255,190,90,.6),inset 0 0 0 2px rgba(0,0,0,.35)}
   #party{left:12px;top:12px;font:17px/1.35 Fell,Georgia,serif} #party b{font-weight:400;color:#ffcf73;letter-spacing:.12em}
   /* Phones and tablets */
   #touch{position:fixed;inset:0;z-index:2;pointer-events:none;--r:max(14px,env(safe-area-inset-right));--b:max(14px,env(safe-area-inset-bottom));--k:clamp(.74,calc(100vh / 420px),1.15)}
@@ -87,6 +89,16 @@
   body.touch #map{pointer-events:auto} #turn{display:none;position:fixed;inset:0;z-index:9;background:#1a0f07;color:#f3e6c6;font:26px Fell,Georgia,serif;text-align:center;place-items:center;align-content:center;padding:30px}
   @media (orientation:portrait) and (max-width:600px){body.touch #turn{display:grid}} @media (max-height:480px){#menu .sheet{max-height:86vh;font-size:17px} .sheet h2{font-size:25px} #barber{width:min(400px,50vw);padding:12px 18px} #menu.open-sheet h1,#menu.open-sheet .rule{display:none}}
   @media (prefers-reduced-motion:reduce){#menu,#menu *{transition:none!important}}
+  /* Cheats */
+  #decree,#typed{position:fixed;left:50%;transform:translateX(-50%);pointer-events:none;opacity:0;font-family:Fell,Georgia,serif;text-align:center}
+  #decree{top:max(16px,env(safe-area-inset-top));max-width:min(460px,60vw);padding:9px 30px 11px;color:#3b2614;z-index:3;background:radial-gradient(120% 90% at 50% 40%,transparent 60%,rgba(110,68,24,.38)),#e6d3a6;box-shadow:0 8px 22px rgba(0,0,0,.45),inset 0 0 0 4px #e6d3a6,inset 0 0 0 5px rgba(90,56,20,.5);clip-path:polygon(0 0,100% 0,calc(100% - 12px) 50%,100% 100%,0 100%,12px 50%)}
+  #decree b{display:block;font-size:23px;font-weight:400;line-height:1.1;color:#8c2f16} #decree span{font-size:17px;line-height:1.2} #decree.show{animation:decree 3.4s both} @keyframes decree{0%{opacity:0;transform:translate(-50%,-14px) scaleX(.6)}8%{opacity:1;transform:translate(-50%,0)}86%{opacity:1}100%{opacity:0;transform:translate(-50%,-6px)}}
+  #typed{bottom:150px;font-size:30px;color:#ffe7ae;text-shadow:0 1px 3px #000,0 0 10px #000} #typed.show{animation:typed 1.8s both} @keyframes typed{0%,60%{opacity:.95}100%{opacity:0}}
+  #glare{position:fixed;inset:0;background:radial-gradient(circle at 50% 45%,#fff 30%,#cfe0ff);opacity:0;pointer-events:none}
+  #cut{position:fixed;inset:0;z-index:4;display:none;flex-direction:column;justify-content:space-between;cursor:pointer} body.vision #cut{display:flex} #cut i{height:9vh;background:#000} #cut span{position:absolute;right:28px;bottom:calc(9vh + 12px);font:18px Fell,Georgia,serif;color:rgba(243,230,198,.75);opacity:0} #cut.full span{opacity:1}
+  body.vision .hud,body.vision #health,body.vision #armour,body.vision #boss,body.vision #fps,body.vision .bar,body.vision .say,body.vision .tag,body.vision #touch,body.vision #prompt,body.vision #party,body.vision #rank,body.vision #aim,body.vision #note,body.vision #decree,body.vision #glare,body.vision #typed,body.menu #decree,body.menu #typed,body.menu #glare{visibility:hidden}
+  #touch [data-do=might]{display:none} body.mighty #touch [data-do=might]{display:grid;color:#ffdf96;border-color:#ffdf96}
+  .sheet .code{gap:14px;text-align:left} .sheet .code i{flex:0 0 58px;font-style:normal;font-size:22px;letter-spacing:.06em;color:#8c2f16} .sheet .code span{flex:1} .sheet .code strong{display:block;font-weight:400} .sheet .code small{display:block;font-size:15.500px;line-height:1.15} .sheet .code.on{background:rgba(224,170,70,.28)} #cheatsays{min-height:22px;color:#8c2f16;margin:4px 0}
 </style>
 </head>
 <body>
@@ -99,9 +111,14 @@
 <div id="banner"></div><div id="epitaph"></div><div id="note"></div>
 <div class="panel" id="party" hidden></div>
 <div id="prompt" hidden></div>
+<div id="aim"></div>
+<div id="typed" aria-hidden="true"></div><div id="decree" role="status"></div><div id="glare"></div>
+<div id="cut"><i></i><span>Skip</span><i></i></div>
 <div id="touch" hidden>
   <div id="zone"><div id="stick"><div id="knob"></div></div></div>
   <div id="tops">
+    <button data-do="might" aria-label="Next great weapon"><svg viewBox="0 0 24 24"><path d="M12 2.500l2.300 6.700 7 .200-5.600 4.300 2 6.800-5.700-4-5.700 4 2-6.800L2.700 9.400l7-.200z"/></svg></button>
+    <button data-do="lock" aria-label="Hold the view, so you face where you look"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.500"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/><circle cx="12" cy="12" r=".8"/></svg></button>
     <button data-do="torch" aria-label="Light the torch or put it out"><svg viewBox="0 0 24 24"><path d="M12 2.5c3 3 4 4.600 4 6.800a4 4 0 0 1-8 0c0-1.600.8-2.600 1.800-3.600.4 1.200 1 1.700 1.600 1.900.3-1.800.2-3.400.6-5.100zM9.500 15h5M12 15v6.500"/></svg></button>
     <button data-do="sword" aria-label="Draw or put away the sword"><svg viewBox="0 0 24 24"><path d="M8 3l-1 15 3 3 3-3-1-15zM5 6h10"/><path d="M18 9v9M15 15l3 3 3-3"/></svg></button>
     <button data-do="map" aria-label="Map"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button>
@@ -128,12 +145,17 @@
     <button class="row" id="favour"><span>When it runs slowly</span><b>Speed first</b></button>
     <button class="row" id="pixel"><span>Pixels</span><b>Fine</b></button>
     <button class="row" id="flash"><span>Impact flashes</span><b>Full</b></button>
+    <button class="row" id="limit"><span>Frame limit</span><b>60 FPS</b></button>
     <button class="row" id="showfps"><span>Frame counter</span><b>On</b></button>
+    <button class="row" id="speedtest"><span>Speed test</span><b>Start</b></button>
+    <p id="speedsays" role="status" hidden></p>
+    <button class="row" data-page="cheats"><span>Cheats</span><b>All codes</b></button>
     <button class="row" id="hands"><span>On-screen buttons</span><b>Automatic</b></button>
     <p><small>If the game feels slow, lower Quality first. A laptop on battery may hold Chrome to 30 frames a second: plug it in, or turn off Energy Saver in Chrome's Performance settings.</small></p>
     <button class="seal plain back">Back</button>
   </section>
   <section class="sheet" id="p-controls" hidden></section>
+  <section class="sheet" id="p-cheats" hidden></section>
 </div>
 <div id="turn">Turn your phone sideways to walk the road</div>
 <div id="msg">Loading…</div>

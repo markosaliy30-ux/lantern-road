@@ -37,20 +37,21 @@ aside(2024, () => {
   const patch = []; for (let x = -3.6; x < 4; x += .8) for (let z = -3.7; z < 4; z += .62) if (rand() < .93) patch.push([x, z + between(-.06, .06), between(.8, 1.2), .08]);
   fieldKits.cabbage = [kit([cabbage, plantMat], patch, c => c.setScalar(between(.8, 1.1)))];
 
-  for (let x = LAND.x0 + 4; x < LAND.x1; x += 8) for (let z = LAND.z0 + 4; z < LAND.z1; z += 8) {
-    if (oldLand(x, z) || !inLand(x, z) || nearPeak(x, z, -8)) continue;
+  const grow = (x0, x1, z0, z1, lakeside) => { for (let x = x0 + 4; x < x1; x += 8) for (let z = z0 + 4; z < z1; z += 8) {
+    if (lakeside === (within(SHIRE, x, z) || within(NOOK, x, z)) || oldLand(x, z) || !inLand(x, z) || nearPeak(x, z, -8)) continue;
     const f = inField(x, z), kind = f && f[4], n = Math.floor(rand() * 4), spin = Math.floor(rand() * 4);
     if (f && fieldKits[kind]) { const k = fieldKits[kind]; lay(k[n % k.length], x, z, rand() < .5 ? 0 : 2); chunks[chunks.length - 1].userData.crop = true; continue; }
     if (kind === 'plough' || (inArena(x, z, -4) && z < ARENA.near)) continue;
     let whole = true; for (const a of [-4, -2, 0, 2, 4]) for (const b of [-4, -2, 0, 2, 4]) if (!openGround(x + a * .99, z + b * .99, .2) && !(kind === 'pasture')) whole = false;
-    if (whole && !oldShire(x, z)) {                     // thin, straggling grass under the dark trees
+    if (whole && !oldShire(x, z) && !lakeside) {                     // thin, straggling grass under the dark trees
       lay(grass[n % 3], x, z, spin); chunks[chunks.length - 1].userData.total = Math.floor(2000 * (.55 - .33 * gloom(x, z))); continue;
     }
     if (whole) { lay(grass[n % 3], x, z, spin); lay(flowers[Math.floor(rand() * 5)], x, z, spin); if (rand() < .5) lay(flowers[Math.floor(rand() * 5)], x, z, (spin + 1) % 4); continue; }
     // Beside a track or a building: only the blades that stand clear of it.
     const left = clumps(2000, 14, .17).filter(([a, b]) => openGround(x + a, z + b, .1) && !inField(x + a, z + b));
     if (left.length) lay(kit(tileKit.grass, left, green), x, z);
-  }
+  } };
+  grow(NOOK.x0, SHIRE.x1, NOOK.z0, SHIRE.z1, false); aside(717, () => grow(MERE.x0, MERE.x1, MERE.z0, MERE.z1, true));
 
   // Bare soil under the crops, ridged where it has been ploughed.
   const soil = canvasTexture(128, g => {
@@ -61,15 +62,16 @@ aside(2024, () => {
   const tone = { wheat: 0x7d5d30, barley: 0x77663a, stubble: 0xa88a4c, cabbage: 0x5e4229, plough: 0x5a3d27 }, ground = [];
   for (const [x0, z0, x1, z1, kind] of FIELDS) {
     if (!tone[kind]) continue;
-    const w = x1 - x0, d = z1 - z0, g = new THREE.PlaneGeometry(w - .6, d - .6).rotateX(-Math.PI / 2), uv = g.attributes.uv;
-    for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * w / 3.2, uv.getY(i) * d / 3.2);
+    const w = x1 - x0, d = z1 - z0, g = new THREE.PlaneGeometry(w - .6, d - .6, Math.round(w / 2), Math.round(d / 2)).rotateX(-Math.PI / 2), uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 3.2, uv.getY(i) * d / 3.2);
     ground.push(paint(g.translate((x0 + x1) / 2, .014, (z0 + z1) / 2), tone[kind]));
     if (kind === 'plough' || kind === 'cabbage') for (let x = x0 + .4; x < x1; x += .8) {
-      const r = new THREE.CylinderGeometry(.3, .3, d - 1, 6, 1).rotateX(Math.PI / 2).scale(1, .5, 1); const q = r.attributes.uv; for (let i = 0; i < q.count; i++) q.setXY(i, .3 + q.getX(i) * .2, q.getY(i) * d / 3.2);
+      const r = new THREE.CylinderGeometry(.3, .3, d - 1, 6, Math.round(d / 4), true).rotateX(Math.PI / 2).scale(1, .5, 1); const q = r.attributes.uv; for (let i = 0; i < q.count; i++) q.setXY(i, .3 + q.getX(i) * .2, q.getY(i) * d / 3.2);
       ground.push(paint(r.translate(x, .0, (z0 + z1) / 2), kind === 'plough' ? 0x6d4a2f : 0x65472c));
     }
   }
-  const fields = new THREE.Mesh(merge(ground), new THREE.MeshLambertMaterial({ map: soil, vertexColors: true })); fields.receiveShadow = true; scene.add(fields);
+  const earth = new THREE.MeshLambertMaterial({ map: soil, vertexColors: true });
+  for (const west of [true, false]) { const some = ground.filter(g => { g.computeBoundingSphere(); return g.boundingSphere.center.x < 0 === west; }); if (!some.length) continue; const m = new THREE.Mesh(merge(some), earth); m.receiveShadow = true; m.geometry.computeBoundingSphere(); scene.add(m); lands.push(m); }
 
   // Sheaves stood up in stooks, haystacks, and rail fences along the tracks.
   const straw = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), stooks = [], stacks = [], rails = [];

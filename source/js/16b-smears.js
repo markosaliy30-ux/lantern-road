@@ -21,8 +21,8 @@ function smearLimbs(a, dt, amount) {
 }
 const SLICES = 28;
 const smearMaterial = new THREE.ShaderMaterial({
-  side: THREE.DoubleSide,
-  vertexShader: 'varying vec2 vS; void main(){ vS = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  side: THREE.DoubleSide, uniforms: { ...HILLS },         // hook: land. The streak rises with whoever swings (userData.foot)
+  vertexShader: '#include <hills>\nvarying vec2 vS; void main(){ vS = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position + vec3(0.0, hillAt(position).x, 0.0), 1.0); }',
   fragmentShader: `varying vec2 vS;
     float hash(float n){ return fract(sin(n * 91.7) * 4375.5); }
     void main(){                                       // x: age, 0 at the blade. y: 0 near the hand, 1 at the tip
@@ -68,7 +68,7 @@ function updateSmears(dt) {
       lo.lerp(hi, Math.pow(k, 1.4) * .8);              // narrows to a point at the tail
       q.setXYZ(i * 2, lo.x, lo.y, lo.z); q.setXYZ(i * 2 + 1, hi.x, hi.y, hi.z);
     }
-    q.needsUpdate = true; mesh.visible = true;
+    q.needsUpdate = true; mesh.visible = true; mesh.userData.foot = a;       // hook: land
   }
   for (let i = used; i < arcs.length; i++) arcs[i].visible = false;
 }
@@ -95,7 +95,7 @@ function updateImpact(dt) {
   for (const [p, length] of impact.frames) { if (t < length) { phase = p; break; } t -= length; }
   const u = composite.uniforms; u.uPhase.value = phase;
   if (!phase) return;
-  const p = impact.at.clone().project(camera);
+  const p = onScreen(impact.at.clone());
   u.uHit.value.set(clamp(p.x * .5 + .5, .05, .95), clamp(p.y * .5 + .5, .05, .95), impact.seed + phase * 7);
   u.aspect.value = camera.aspect;
 }

@@ -79,6 +79,7 @@ npcs.forEach((n, i) => {
 // ----- After a death -----
 let sorrow = 0;                                        // how heavy it feels, 0 to 1
 function mourn(n) {                                    // an innocent has been struck down
+  if (charmed()) return;                               // hook: gatehouse
   sorrow = 1; $('epitaph').innerHTML = ''; const b = document.createElement('b'), s = document.createElement('span'); b.textContent = n.name; s.textContent = n.life; $('epitaph').append(b, s);
   $('epitaph').classList.remove('show'); void $('epitaph').offsetWidth; $('epitaph').classList.add('show');
   if (net.guest) return;                               // the host's villagers do the rest

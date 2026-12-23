@@ -67,7 +67,7 @@ aside(1313, () => {
   for (let i = 0; i < 11; i++) { const x = between(-17, 17), z = between(-134, -102), a = rand() * 6, g = merge([paint(new THREE.BoxGeometry(.06, .9, .02).translate(0, .4, 0), 0x8a8e94), paint(new THREE.BoxGeometry(.26, .04, .04).translate(0, .86, 0), 0x5a4a34), paint(new THREE.BoxGeometry(.035, .18, .035).translate(0, .96, 0), 0x3a2618)]); if (Math.hypot(x, z + 117) < 8) continue; put('plain', g.rotateX(between(-.35, .35)).rotateZ(between(-.4, .4)).rotateY(a).translate(x, 0, z)); }
   for (const [m, list] of Object.entries(piles)) if (list.length) {
     const mesh = new THREE.Mesh(mergeGeometries(list), m === 'plain' ? M.plain : M[m]); mesh.castShadow = mesh.receiveShadow = true;
-    mesh.geometry.computeBoundingSphere(); mesh.boundingSphere = mesh.geometry.boundingSphere; mesh.userData.range = 85; scene.add(mesh); far.push(mesh);
+    mesh.geometry.computeBoundingSphere(); mesh.boundingSphere = mesh.geometry.boundingSphere; mesh.userData.range = 130; scene.add(mesh); far.push(mesh);
   }
 });
 // The portcullis, raised until somebody goes in.

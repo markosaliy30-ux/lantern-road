@@ -25,11 +25,14 @@ hero.group = player;
 let heading = Math.PI;
 const npcs = [];
 // Can these two reach each other, or is there a wall or a floor between them?
-const together = (a, b) => ((a.house || null) === (b.house || null) || Math.hypot(a.x - b.x, a.z - b.z) < 1.3) && Math.abs((a.base || 0) + a.y - (b.base || 0) - b.y) < 1;
+const together = (a, b) => !a.cave === !b.cave && ((a.house || null) === (b.house || null) || Math.hypot(a.x - b.x, a.z - b.z) < 1.3) && Math.abs((a.base || 0) + a.y - (b.base || 0) - b.y) < 1;
+// Somebody above ground pays no heed to a player in the cave below them, nor the other way round.
+function apart(n, fn) { if (!n.cave === !hero.cave) return fn(); const h = hero; h.x += 2000; try { fn(); } finally { h.x -= 2000; } }
+const afloat = () => hero.swim || hero.fall || hero.wet > .8;       // no hand free for anything else
 let holdGuard = false;                              // is the guard key held?
 
 function attack() {
-  if (hero.down > 0) return;
+  if (hero.down > 0 || afloat()) return;
   const m = hero.move && MOVES[hero.move];
   if (m) { if (m.next && hero.t > m.length * .25) hero.queued = true; return; }
   if (!hero.drawn) return start(hero, 'draw');
@@ -42,26 +45,26 @@ function attack() {
   if (hero.y > 0) hero.t = .36;
 }
 function leapSlash() {
-  if (hero.down > 0 || hero.move) return;
+  if (hero.down > 0 || afloat() || hero.move) return;
   if (!hero.drawn) return start(hero, 'draw');
   start(hero, 'leap');
 }
 function stab() {                                     // a long, narrow thrust
-  if (hero.down > 0 || hero.move || hero.y > 0) return;
+  if (hero.down > 0 || hero.move || hero.y > 0 || afloat()) return;
   if (!hero.drawn) return start(hero, 'draw');
   holdGuard = false; let best = null, near = 3.8;
   for (const n of npcs) { const d = Math.hypot(n.x - hero.x, n.z - hero.z); if (d < near && !(n.down > 0) && !n.inside && together(n, hero)) { near = d; best = n; } }
   if (best) hero.heading = Math.atan2(best.x - hero.x, best.z - hero.z);
   start(hero, 'stab');
 }
-function toggleSword() { if (!busy(hero)) start(hero, hero.drawn ? 'sheathe' : 'draw'); }
-const jump = () => { if (hero.y === 0 && !busy(hero)) hero.vy = 4.6; };
+function toggleSword() { if (!busy(hero) && !afloat()) start(hero, hero.drawn ? 'sheathe' : 'draw'); }
+const jump = () => { if (hero.y === 0 && !busy(hero) && !hero.swim && !hero.fall) hero.vy = 4.6; };
 
 // Roll the way the stick or keys point, or straight ahead. Nothing can touch you for most of it.
 let rollAsked = false;
 function roll() {
   const m = hero.move && MOVES[hero.move];
-  if (hero.down > 0 || hero.y > 0 || hero.rollWait > 0 || (m && !m.hit) || (m && hero.t > m.hit[0] - .06 && hero.t < m.hit[1])) return;
+  if (afloat() || hero.down > 0 || hero.y > 0 || hero.rollWait > 0 || (m && !m.hit) || (m && hero.t > m.hit[0] - .06 && hero.t < m.hit[1])) return;
   rollAsked = true;
 }
 const slippery = () => hero.move === 'roll' && hero.t > .04 && hero.t < .58;
@@ -91,6 +94,7 @@ function push(o, from, force, bend) {
 function hurt(victim, from, damage, move = {}) {
   if (victim.friend) return hurtFriend(victim, from, damage, move);
   if (net.guest && victim !== mine) return from === mine ? claimHit(victim, from, damage) : undefined;
+  if (guarded(victim)) return;                         // hook: gatehouse (cheats)
   if (victim === hero && slippery()) { hero.dodged = 1; return; }         // rolled clear
   const heavy = damage >= 30, front = Math.abs(facing(victim, from)) < 1.2;
   if (victim === mine && seat) standUp();
@@ -127,6 +131,7 @@ function hurt(victim, from, damage, move = {}) {
     if (!victim.armed) gesture(victim, 'flinch', 1); else victim.act = null;
     if (victim.mourn) { victim.mourn = null; victim.weeping = false; }
     if (victim.fiend) { if (victim.state !== 'chase') { victim.state = 'chase'; victim.hunt = 0; victim.prey = from; } }
+    if (victim.onHurt) return victim.onHurt(from, heavy);              // hook: beasts (Grendel)
     leaveTask(victim);
     victim.angry = victim.armed; victim.scared = victim.armed ? 0 : 7; victim.calm = 0;
     if (victim.move && victim.move !== 'draw' && (heavy || !MOVES[victim.move].hit || victim.t < MOVES[victim.move].hit[0])) victim.move = null;
@@ -140,9 +145,9 @@ function strikes(a, others) {
   if (!m?.hit || a.t < m.hit[0] || a.t > m.hit[1]) return;
   for (const o of others) {
     const dx = o.x - a.x, dz = o.z - a.z, d = Math.hypot(dx, dz);
-    if (a.struck.has(o) || (o.down > 0 && o.state !== 'reel') || o.inside || d > (m.reach || 1.95) + (o.girth || .55) - .55 || !together(a, o)) continue;
+    if (a.struck.has(o) || (o.down > 0 && o.state !== 'reel') || o.inside || d > (m.reach || 1.95) * (a.size || 1) + (o.girth || .55) - .55 || !together(a, o)) continue;
     if ((Math.sin(a.heading) * dx + Math.cos(a.heading) * dz) / (d || 1) < (m.narrow || .25)) continue;   // must be in front
     a.struck.add(o);
-    hurt(o, a, a === hero || a.boss || a.friend ? m.damage : a.move === 'slash1' ? 9 : 15, m);
+    hurt(o, a, a === hero || a.boss || a.friend ? m.damage * heft(a) : a.move === 'slash1' ? 9 : 15, m);      // hook: gatehouse (size, heft)
   }
 }

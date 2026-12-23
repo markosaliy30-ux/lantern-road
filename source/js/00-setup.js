@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const HALF = 84;                       // half the width of the first part of the map: road, town and woods
 const SHIRE = { x0: -180, x1: 132, z0: -148, z1: 84 };  // farmland to the east and north, and Brackenford to the west
 const NOOK = { x0: -276, x1: -84, z0: -260, z1: -68 };   // the north-west corner: the dark wood, the mountain and the wizard's tower
-const LAND = { x0: NOOK.x0, x1: SHIRE.x1, z0: NOOK.z0, z1: SHIRE.z1 };   // a box round the whole map
+const LAND = { x0: -300, x1: SHIRE.x1, z0: NOOK.z0, z1: 116 };   // a box round the whole map, with the lake's corner (MERE, in 02c-mere.js)
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;

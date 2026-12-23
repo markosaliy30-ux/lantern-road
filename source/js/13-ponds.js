@@ -3,9 +3,10 @@ const WATER = -.14;
 const ripples = { value: Array.from({ length: 12 }, () => new THREE.Vector4(999, 999, 0, 0)) };
 const waterMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false,
-  uniforms: { uTime: wind, uDucks: ripples, uLight: daylight, uTop: skyLook.top, fogColor: { value: scene.fog.color } },
-  vertexShader: `attribute float edge; varying vec3 w; varying float vEdge;
-    void main(){ vEdge = edge; vec4 p = modelMatrix*vec4(position,1.0); w = p.xyz; gl_Position = projectionMatrix*viewMatrix*p; }`,
+  uniforms: { ...HILLS, uTime: wind, uDucks: ripples, uLight: daylight, uTop: skyLook.top, fogColor: { value: scene.fog.color } },
+  vertexShader: `#include <hills>
+    attribute float edge; varying vec3 w; varying float vEdge;
+    void main(){ vEdge = edge; vec4 p = modelMatrix*vec4(position,1.0); p.y += hillAt(p.xyz).x; w = p.xyz; gl_Position = projectionMatrix*viewMatrix*p; }`,
   fragmentShader: `
     uniform float uTime; uniform vec4 uDucks[12]; uniform vec3 fogColor, uLight, uTop; varying vec3 w; varying float vEdge;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
@@ -109,13 +110,23 @@ const waterMat = new THREE.ShaderMaterial({
       for (let i = 0; i < 9; i++) reeds.push(matrix(V(x + between(-.3, .3), -.3, z + between(-.3, .3)), rand() * 6.3, between(.7, 1.25)));
     }
   }
+  // Round the great lake: beds of reeds with gaps between them, boulders, and shingle where the grass stops.
+  aside(828, () => {
+    for (let i = 0; i < 2600; i++) {
+      const x = between(-278, -194), z = between(-32, 88), gap = lakeGap(x, z); if (gap < -3 || gap > 2) continue;
+      const landing = x > -210 && Math.abs(z - 27) < 7, bed = Math.sin(x * .13 + z * .19) + Math.sin(z * .31 - x * .07) * .6, y = lakeBed(x, z);
+      if (!landing && gap < .8 && bed > -.25 && rand() < .75) for (let k = 0; k < 8; k++) { const X = x + between(-.45, .45), Z = z + between(-.45, .45); reeds.push(matrix(V(X, lakeBed(X, Z) - .05, Z), rand() * 6.3, between(1, 1.7))); }
+      else if (rand() < .16) { const s = between(.12, .5); rocks.push(matrix(V(x, y - s * .12, z), rand() * 6, V(s * 1.3, s * .7, s), between(-.2, .2), between(-.2, .2))); if (s > .4 && gap > 0) solids.push([x, z, s]); }
+      else for (let k = 0; k < 5; k++) { const X = x + between(-.6, .6), Z = z + between(-.6, .6), s = between(.04, .11); pebbles.push(matrix(V(X, lakeBed(X, Z), Z), rand() * 6, V(s * 1.3, s * .6, s))); }
+    }
+  });
   scattered(rockGeo, new THREE.MeshLambertMaterial({ color: 0x76746a, flatShading: true }), rocks, true);
   scattered(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0x7d776a, flatShading: true }), pebbles);
   const pad = new THREE.CircleGeometry(1, 18, .25, Math.PI * 2 - .5).rotateX(-Math.PI / 2);
   instanced(pad, new THREE.MeshLambertMaterial({ color: 0x3f7a30, side: THREE.DoubleSide }), pads).renderOrder = 3;
   const bloom = [paint(new THREE.SphereGeometry(.025, 8, 6).translate(0, .04, 0), 0xf5c518)];
   for (const [n, len, lift, color] of [[9, .12, .03, 0xf6d9e4], [7, .09, .07, 0xfbeef3]]) for (let i = 0; i < n; i++)
-    bloom.push(paint(new THREE.SphereGeometry(1, 8, 5).scale(.025, .008, len / 2).translate(0, 0, len / 2)
+    bloom.push(paint(new THREE.SphereGeometry(1, 5, 3).scale(.028, .009, len / 2).translate(0, 0, len / 2)
       .rotateX(-Math.atan(lift / len) * 1.6).rotateY(i / n * 6.283), color));
   instanced(merge(bloom), new THREE.MeshLambertMaterial({ vertexColors: true }), lilies);
   const reed = [];
@@ -197,11 +208,12 @@ function makeDuck(drake, baby) {
   });
   duck.updateMatrixWorld(true);
   const mesh = new THREE.SkinnedMesh(mergeGeometries(pieces), duckMat);
+  const whole = mesh.geometry, plain = coarse(whole, .05); mesh.onAway = d => { mesh.visible = d < 80; mesh.geometry = d < 22 ? whole : plain; };
   duck.add(mesh); mesh.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
   mesh.boundingSphere = new THREE.Sphere(V(0, .1, 0), .55); mesh.castShadow = true;
   if (baby) head.scale.setScalar(1.25);                // ducklings have big heads
   scene.add(duck);
-  return { duck, body, neck, head, feet, wings };
+  return { duck, mesh, body, neck, head, feet, wings };
 }
 const ducks = [];
 function addDuck(pond, drake, mother) {
@@ -225,6 +237,7 @@ const inside = (pond, x, z, margin) => Math.hypot(x - pond.x, z - pond.z) < rim(
 function updateDucks(dt, time, player) {
   let follow = 0;
   ducks.forEach((d, i) => {
+    d.mesh.onAway(Math.hypot(d.x - camera.position.x, d.z - camera.position.z));
     const p = d.pond, scared = Math.hypot(player.x - d.x, player.z - d.z) < rim(p, 0) * .45 + 1.6 && !d.mother;
     d.think -= dt;
     if (d.mother) {                                    // ducklings trail their mother in a line

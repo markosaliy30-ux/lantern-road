@@ -2,7 +2,7 @@
 // Players connect to each other directly (WebRTC). A public meeting server (PeerJS) only introduces them, by room code.
 // Everything that arrives is checked before use: numbers must be numbers, and names must be ones this game knows.
 const PEER_LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', PEER_HASH = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
-const LETTERS_OK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAME_VERSION = 2, MOST = 4, near2 = v => Math.round(v * 100) / 100;
+const LETTERS_OK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAME_VERSION = 5, MOST = 4, near2 = v => Math.round(v * 100) / 100;
 const roomInLink = (location.hash.match(/room=([A-Za-z0-9]{5})\b/) || [])[1]?.toUpperCase() || '';
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => typeof v === 'number' && Number.isFinite(v);
 const cleanName = s => String(s ?? '').replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 14) || 'Traveller';
@@ -12,11 +12,15 @@ const toHost = m => { if (net.guest) send(net.conns.get(0), m); };
 const byId = id => id === net.id ? mine : friends.find(f => f.id === id);
 // Do something as if another player were the one at the keys.
 function asPlayer(a, fn) { if (a === hero) return fn(); const was = hero, faced = heading; hero = a; try { return fn(); } finally { hero = was; if (a !== mine) heading = faced; } }
+const company = () => { party.length = 1; party[0] = mine; for (const f of friends) party.push(f); return party; }, party = [];      // everybody playing, without making a new list each time
 const inCourtyard = a => a.z < ARENA.near + .5 && Math.abs(a.x) < ARENA.half;
 function nearestPlayer(n) {                            // who a villager, robber or the Warden is minding
   if (!friends.length) return mine;
   let best = null, gap = Infinity;
-  for (const a of [mine, ...friends]) { const d = Math.hypot(a.x - n.x, a.z - n.z) + (a.down > 0 ? 200 : 0) + (n.boss && !inCourtyard(a) ? 400 : 0); if (d < gap) { gap = d; best = a; } }
+  for (const a of company()) {                         // it keeps after the one it is hunting unless somebody else is clearly nearer
+    const d = Math.hypot(a.x - n.x, a.z - n.z) + (a.down > 0 ? 200 : 0) + (n.boss && !inCourtyard(a) ? 400 : 0) + (!!a.cave !== !!n.cave ? 400 : 0) + (n.fiend && !reachable(a) ? 300 : 0) - (n.prey === a ? 3 : 0);
+    if (d < gap) { gap = d; best = a; }
+  }
   return best;
 }
 
@@ -30,12 +34,13 @@ function addFriend(id, name, look) {
 function dropFriend(a) { if (!a) return; undress(a); scene.remove(a.group); a.tag.remove(); friends.splice(friends.indexOf(a), 1); drawParty(); }
 function redress(a, look, plated = a.plated) { a.look = cleanLook(look); a.plated = plated; undress(a); a.model = makeCharacter(dressed(a.look, { npc: true, plated })); a.group.add(a.model); }
 const packBody = a => [near2(a.x), near2(a.z), near2(a.y), near2(a.heading), near2(a.speed), near2(a.along[0]), near2(a.along[1]), a.move || '', a.seq || 0, near2(a.t), (a.drawn ? 1 : 0) | (a.guard ? 2 : 0) | (a.down > 0 ? 4 : 0) | (a.armed && a.disarmed ? 8 : 0), Math.round(a.hp), a.house ? a.house.id : -1, near2(a.base || 0)];
-const packHero = a => [...packBody(a), a.storey === 'upper' ? 2 : a.storey === 'stairs' ? 1 : 0, a.plated ? 1 : 0, a.task?.name === 'chair' ? 1 : 0, a.act?.name || '', a.torch ? 1 : 0];
+const packHero = a => [...packBody(a), a.storey === 'upper' ? 2 : a.storey === 'stairs' ? 1 : 0, a.plated ? 1 : 0, a.task?.name === 'chair' ? 1 : 0, a.act?.name || '', a.torch ? 1 : 0, (a.cave ? 1 : 0) | (a.swim ? 2 : 0) | (a.fly ? 4 : 0) | packCharms(a), near2(a.size || 1), near2(a === mine ? yaw : a.view ?? a.heading + Math.PI)];      // hook: beasts (which way the camera looks)
 const goodBody = s => Array.isArray(s) && s.length >= 14 && [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13].every(i => num(s[i])) && (s[7] === '' || own(MOVES, s[7]));
 function heardBody(a, s) {
-  const [x, z] = keepOnLand(s[0], s[1], 0), p = a.to, now = performance.now() / 1000, gap = p ? clamp(now - p.at, .03, 1.2) : 1;
-  const vx = p ? clamp((x - p.x) / gap, -9, 9) : 0, vz = p ? clamp((z - p.z) / gap, -9, 9) : 0;
-  a.to = { x, z, y: clamp(s[2], 0, 6), h: s[3], speed: clamp(s[4], 0, 9), along: [clamp(s[5], -1, 1), clamp(s[6], -1, 1)], base: clamp(s[13], 0, 90), vx, vz, at: now, age: 0 };
+  const [x, z] = s[13] < -20 ? [s[0], s[1]] : keepOnLand(s[0], s[1], 0), p = a.to, now = performance.now() / 1000, gap = p ? clamp(now - p.at, .03, 1.2) : 1;
+  if (p && Math.hypot(x - p.x, z - p.z) > 14 && Math.hypot(x - p.x, z - p.z) > 32 * gap) p.x = x, p.z = z;      // put somewhere else, not running
+  const vx = p ? clamp((x - p.x) / gap, -30, 30) : 0, vz = p ? clamp((z - p.z) / gap, -30, 30) : 0;
+  a.to = { x, z, y: clamp(s[2], 0, s[13] < -20 ? 40 : 60), h: s[3], speed: clamp(s[4], 0, 9), along: [clamp(s[5], -1, 1), clamp(s[6], -1, 1)], base: clamp(s[13], -60, 90), vx, vz, at: now, age: 0 };
   if (!p || Math.hypot(a.x - x, a.z - z) > 5) { a.x = x; a.z = z; a.heading = s[3]; a.base = a.to.base; }
   if (s[8] !== a.heard) { a.heard = s[8]; if (s[7]) { start(a, s[7]); a.t = clamp(s[9], 0, MOVES[s[7]].length); a.wasAir = false; } else a.move = null; }
   else if (!s[7] && a.move && a.t < MOVES[a.move].length - .3) a.move = null;       // they were interrupted
@@ -51,15 +56,16 @@ function follow(a, dt) {                               // glide toward where the
 }
 function updateFriends(dt, time) {
   for (const a of friends) {
-    follow(a, dt); a.group.visible = !!a.to && (!a.house || !!a.house.room) && Math.hypot(a.x - mine.x, a.z - mine.z) < 60;
-    if (a.group.visible) animate(a, dt, time);
+    follow(a, dt); a.group.visible = !!a.to && !a.cave === !mine.cave && (!a.house || !!a.house.room) && Math.hypot(a.x - mine.x, a.z - mine.z) < 60;
+    if (a.group.visible) { animate(a, dt, time); charmPose(a, dt, time); } else if (a.freeze > 0) a.freeze -= dt;
   }
 }
 function updateTags() {
   for (const a of friends) {
-    const p = V(a.x, (a.base || 0) + a.y + 2.12, a.z).project(camera), d = Math.hypot(a.x - mine.x, a.z - mine.z); a.tag.hidden = p.z > 1 || !a.to || d > 90;
-    if (a.tag.hidden) continue;
-    a.tag.style.transform = `translate(-50%,-100%) translate(${(p.x + 1) / 2 * innerWidth}px,${(1 - p.y) / 2 * innerHeight}px)`; a.tag.style.opacity = d > 45 ? .6 : 1; a.tag.lastChild.style.setProperty('--hp', a.hp / a.max * 100 + '%');
+    const p = onScreen(spotAt.set(a.x, (a.base || 0) + a.y + 2.12 * (a.size || 1), a.z)), d = Math.hypot(a.x - mine.x, a.z - mine.z), out = p.z > 1 || !a.cave !== !mine.cave || !a.to || d > 90; show2(a.tag, 'hidden', out);
+    if (out) continue;
+    show2(a.tag, 'transform', `translate(-50%,-100%) translate(${Math.round((p.x + 1) / 2 * innerWidth)}px,${Math.round((1 - p.y) / 2 * innerHeight)}px)`); show2(a.tag, 'opacity', d > 45 ? .6 : 1);
+    if (a.tag.life !== a.hp) { a.tag.life = a.hp; a.tag.lastChild.style.setProperty('--hp', share(a.hp / a.max)); }
   }
 }
 
@@ -69,10 +75,17 @@ const packNpc = n => {
   const b = packBody(n); b[12] = h ? h.id : -1; return [npcs.indexOf(n), ...b, F, n.task?.name || '', n.carry || '', n.moodFor > 0 ? n.mood : '', near2(n.gaze || 0), n.visit?.spot ?? -1, ...(n.act ? [n.act.name, near2(n.act.length), near2(n.act.t)] : [])];
 };
 function revive(n) { for (const [bone, stump] of n.cuts || []) { bone.scale.setScalar(1); stump.parent?.remove(stump); } n.cuts = []; n.dead = null; n.down = 0; n.group.rotation.set(0, 0, 0); }
+// Back from the dead for good, whole and as good as new: the revived one keeps no trace of the fight.
+function raise(n) {
+  if (n.dead) revive(n); unchar(n);
+  Object.assign(n, { gone: false, hp: n.max, down: 0, stun: 0, freeze: 0, move: null, act: null, angry: false, scared: 0, grief: 0, mourn: null, weeping: false, wince: null, talk: 0, kx: 0, kz: 0, y: 0, vy: 0, jolt: 0, joltV: 0 });
+  if (!n.fiend) n.disarmed = false;
+  if (n.boss) resetBoss(); else if (n.fiend) fiendVanish(n, 8);
+}
 function heardNpc(m) {
   const n = Array.isArray(m) && npcs[m[0]], s = n && m.slice(1); if (!n || !goodBody(s) || !num(s[14])) return;
   const F = s[14];
-  if (n.dead) { if (!n.bandit || F & 16) return; revive(n); }
+  if (n.dead) { if (n.bandit && F & 16) return; raise(n); }      // the host only sends the living, so this one is alive after all
   heardBody(n, s); n.angry = !!(F & 1); n.scared = F & 2 ? 1 : 0; n.weeping = !!(F & 4); n.gone = !!(F & 16); n.grief = F & 32 ? 1 : 0; n.rage = !!(F & 64);
   const h = HOUSES[s[12]], spot = s[19];
   if (F & 8 && h?.room && h.room.nooks[spot]) { const k = h.room.nooks[spot]; n.inside = false; n.house = h; [n.x, n.z] = toWorld(h, k[0], k[1]); Object.assign(n.to, { x: n.x, z: n.z, h: h.turn + k[2], speed: 0, vx: 0, vz: 0, base: SILL }); s[15] = 'inside'; } else n.inside = !!(F & 8);
@@ -92,7 +105,7 @@ function sendWorld() {
   for (const [id, c] of net.conns) {
     const a = byId(id); if (!a?.to || !c.open || c.dataChannel?.bufferedAmount > 200000) continue;                  // a slow line: skip one rather than pile up
     const list = npcs.filter((n, i) => !n.dead && (Math.hypot(n.x - a.x, n.z - a.z) < 48 ? !n.gone || net.tick % 12 === i % 12 : net.tick % 12 === i % 12)).map(packNpc);
-    send(c, { k: 'world', p: [mine, ...friends].filter(f => f.id !== id).map(f => [f === mine ? 0 : f.id, packHero(f)]), n: list, b: [boss.state, Math.round(boss.hp), portcullis.shut ? 1 : 0], h: honour.score, r: robbery.state === 'robbing' ? npcs.indexOf(robbery.victim) : -1, d: net.duel ? 1 : 0, c: Math.round(day.t * 1e4) / 1e4, f: [fiend.state, fiend.prey ? (fiend.prey === mine ? 0 : fiend.prey.id) : -1, near2(fiend.out || 0)] });
+    send(c, { k: 'world', p: [mine, ...friends].filter(f => f.id !== id).map(f => [f === mine ? 0 : f.id, packHero(f)]), n: list, b: [boss.state, Math.round(boss.hp), portcullis.shut ? 1 : 0], h: honour.score, r: robbery.state === 'robbing' ? npcs.indexOf(robbery.victim) : -1, d: net.duel ? 1 : 0, x: net.charms ? 1 : 0, l: cheat.loose ? 1 : 0, c: Math.round(day.t * 1e4) / 1e4, f: [fiend.state, fiend.prey ? (fiend.prey === mine ? 0 : fiend.prey.id) : -1, near2(fiend.out || 0)], g: packGrendel() });      // hook: beasts (g)
   }
 }
 function heardWorld(m) {
@@ -102,13 +115,15 @@ function heardWorld(m) {
   if (Array.isArray(m.b) && num(m.b[1])) { boss.state = ['wait', 'rise', 'roar', 'fight', 'reel', 'dead'].includes(m.b[0]) ? m.b[0] : 'wait'; if (!boss.dead) boss.hp = clamp(m.b[1], 0, boss.max); portcullis.shut = !!m.b[2]; }
   if (num(m.c)) { const off = ((m.c - day.t + 1.5) % 1 + 1) % 1 - .5; day.t = (day.t + (Math.abs(off) > .004 ? off : off * .1) + 1) % 1; }
   if (Array.isArray(m.f) && FIEND_STATES.includes(m.f[0])) { fiend.state = m.f[0]; fiend.prey = m.f[1] < 0 ? null : byId(m.f[1]) || null; fiend.out = num(m.f[2]) ? clamp(m.f[2], -1, 1) : 0; }
+  heardGrendel(m.g);                                   // hook: beasts
   if (num(m.h) && m.h !== honour.score) { honour.score = clamp(m.h, -100, 100); showRank(); }
-  robbery.victim = npcs[m.r] || null; robbery.state = robbery.victim ? 'robbing' : 'none'; net.duel = !!m.d;
+  robbery.victim = npcs[m.r] || null; robbery.state = robbery.victim ? 'robbing' : 'none'; net.duel = !!m.d; net.charms = !!m.x; cheat.loose = !!m.l;
 }
 function heardHero(a, s) {
   if (!a || a === mine || !goodBody(s)) return;
   const act = own(ACTS, s[17]) ? s[17] : null, sits = !!s[16];
-  heardBody(a, s); a.torch = !!s[18]; a.storey = ['lower', 'stairs', 'upper'][s[14]] || 'lower'; if (!!s[15] !== !!a.plated) redress(a, a.look, !!s[15]);
+  const deep = a.cave; heardBody(a, s); a.torch = !!s[18]; a.cave = !!(s[19] & 1); if (!!deep !== a.cave) { a.base = a.to.base; a.y = a.to.y; }      // hook: mere
+   a.swim = !!(s[19] & 2); heardCharms(a, s[19], s[20]); if (num(s[21])) a.view = s[21]; a.storey = ['lower', 'stairs', 'upper'][s[14]] || 'lower'; if (!!s[15] !== !!a.plated) redress(a, a.look, !!s[15]);
   if (sits !== !!a.task) { a.task = sits ? { name: 'chair' } : null; a.taskFor = 0; }
   if (act && a.act?.name !== act) a.act = { name: act, length: act === 'pray' ? 5 : 1.6, t: 0 }; else if (!act) a.act = null;
 }
@@ -133,8 +148,8 @@ const fromGuest = {                                    // what the host accepts 
   look(a, m) { redress(a, m.l); toAll({ k: 'look', id: a.id, l: a.look }, a.id); },
   hit(a, m) {
     const n = npcs[m.i], v = own(MOVES, m.m) && !m.m.startsWith('boss') && MOVES[m.m], now = performance.now() / 1000;
-    if (!n || !v?.hit || n.inside || n.dead || a.down > 0 || Math.hypot(n.x - a.x, n.z - a.z) > 6 || a.hits[m.i] > now) return;
-    a.hits[m.i] = now + .25; if (a.move !== m.m) start(a, m.m); a.t = Math.max(a.t, v.hit[0]); asPlayer(a, () => hurt(n, a, v.damage, v));
+    if (!n || !v?.hit || n.inside || n.dead || a.down > 0 || Math.hypot(n.x - a.x, n.z - a.z) > 6 * Math.max(1, a.size || 1) || a.hits[m.i] > now) return;
+    a.hits[m.i] = now + .25; if (a.move !== m.m) start(a, m.m); a.t = Math.max(a.t, v.hit[0]); asPlayer(a, () => hurt(n, a, v.damage * heft(a), v));
   },
   parry(a, m) { const n = npcs[m.i]; if (!n || n.dead || Math.hypot(n.x - a.x, n.z - a.z) > 7) return; if (n.boss) staggerBoss(n, 45); else { n.move = null; n.stun = 1.1; } },
   greet(a) { if (!(a.greets > performance.now())) { a.greets = performance.now() + 900; asPlayer(a, greet); } },
@@ -180,7 +195,7 @@ function updateNet(dt) {
   }
   if (net.clock <= 0) { net.clock = 1 / 12; sendWorld(); }
   for (const a of [...friends]) if ((a.silent = (a.silent || 0) + dt) > 90) hangUp(a.id);
-  courtEmpty = boss.angry && ![mine, ...friends].some(a => a.down <= 0 && inCourtyard(a)) ? courtEmpty + dt : 0;
+  courtEmpty = boss.angry && !boss.rampage && ![mine, ...friends].some(a => a.down <= 0 && inCourtyard(a)) ? courtEmpty + dt : 0;
   if (courtEmpty > 5) { courtEmpty = 0; resetBoss(); shout('The Warden goes back to his post'); }
 }
 
@@ -198,7 +213,7 @@ async function hostRoad(tries = 0) {
   const turn = ++attempt; say2('Lighting the lanterns…'); try { await loadPeer(); } catch { return say2(trouble('library')); }
   if (net.on || turn !== attempt) return; dropAttempt();
   const code = newCode(), peer = net.peer = makePeer('lantern-road-' + code);
-  peer.on('open', () => { if (net.peer !== peer) return; Object.assign(net, { on: true, host: true, guest: false, code, id: 0, duel: false, busy: '' }); mine.id = 0; drawFriends(); drawParty(); });
+  peer.on('open', () => { if (net.peer !== peer) return; Object.assign(net, { on: true, host: true, guest: false, code, id: 0, duel: false, charms: false, busy: '' }); mine.id = 0; drawFriends(); drawParty(); });
   peer.on('connection', c => c.on('open', () => c.on('data', m => welcome(c, m))));
   peer.on('disconnected', () => { if (net.peer === peer && !peer.destroyed) setTimeout(() => { if (net.peer === peer && peer.disconnected && !peer.destroyed) peer.reconnect(); }, 2500); });    // friends already here stay connected
   peer.on('error', e => { if (net.peer !== peer || net.on) return; peer.destroy(); net.peer = null; if (e.type === 'unavailable-id' && tries < 4) return hostRoad(tries + 1); say2(trouble(e.type)); });
@@ -211,7 +226,7 @@ function welcome(c, m) {                               // the host hears from a 
   const id = [1, 2, 3].find(i => !net.conns.has(i)), a = c.friend = addFriend(id, m.name, m.l); net.conns.set(id, c); c.on('close', () => { if (net.conns.get(id) === c) hangUp(id); });
   const [x, z] = mine.house ? toWorld(mine.house, 0, mine.house.d / 2 + 1.6) : inCourtyard(mine) ? [0, -89] : [mine.x, mine.z];
   a.x = x; a.z = z;
-  send(c, { k: 'welcome', id, x: near2(x), z: near2(z), h: honour.score, players: [[0, mine.name, LOOK], ...friends.filter(f => f !== a).map(f => [f.id, f.name, f.look])], dead: npcs.map((n, i) => n.dead && !n.bandit ? i : -1).filter(i => i >= 0), graves: graves.map(g => [near2(g.x), near2(g.z), near2(g.turn || 0), g.name]) });
+  send(c, { k: 'welcome', id, x: near2(x), z: near2(z), h: honour.score, players: [[0, mine.name, LOOK], ...friends.filter(f => f !== a).map(f => [f.id, f.name, f.look])], dead: npcs.map((n, i) => n.dead && !n.bandit ? i : -1).filter(i => i >= 0), scars: armoury ? armoury.scars() : [], graves: graves.map(g => [near2(g.x), near2(g.z), near2(g.turn || 0), g.name]) });
   toAll({ k: 'join', id, name: a.name, l: a.look }, id); note(a.name + ' has joined'); drawFriends();
 }
 function hangUp(id) { const c = net.conns.get(id), a = byId(id); net.conns.delete(id); try { c?.close(); } catch { /* already gone */ } if (a && a !== mine) { note(a.name + ' has left'); dropFriend(a); } toAll({ k: 'bye', id }); drawFriends(); }
@@ -240,15 +255,18 @@ function arrive(m, c, code) {
   GANG.forEach(b => { if (!b.dead) b.gone = true; }); robbery.state = 'none'; robbery.victim = null;
   for (const p of m.players.slice(0, MOST)) if (Array.isArray(p) && num(p[0]) && p[0] !== m.id) addFriend(p[0], p[1], p[2]);
   for (const n of npcs) { n.mourn = n.robbed = null; n.visit = null; n.heard = -1; n.to = null; }
-  for (const i of Array.isArray(m.dead) ? m.dead : []) { const n = npcs[i]; if (n && !n.dead) { n.dead = { t: 999, back: 1, pool: true }; n.gone = true; n.down = Infinity; n.inside = false; if (n.boss) { n.state = 'dead'; n.angry = false; } } }
+  const dead = Array.isArray(m.dead) ? m.dead : []; for (const n of npcs) if (n.fiend || n.dead && !n.bandit && !dead.includes(npcs.indexOf(n))) raise(n);      // alive there, so alive here
+  if (!boss.dead) resetBoss(); graves.length = 0; graveMesh.count = 0; for (const i of dead) { const n = npcs[i]; if (n && !n.dead) { n.dead = { t: 999, back: 1, pool: true }; n.gone = true; n.down = Infinity; n.inside = false; if (n.boss) { n.state = 'dead'; n.angry = false; } } }
   for (const g of Array.isArray(m.graves) ? m.graves.slice(0, 24) : []) if (Array.isArray(g) && g.slice(0, 3).every(num) && !graves.some(o => Math.hypot(o.x - g[0], o.z - g[1]) < .4)) dig(g[0], g[1], g[2], String(g[3]).slice(0, 40));
+  dropOwn(); if (cheat.dance > 0) stopDance(); restoreAll(); if (Array.isArray(m.scars) && m.scars.length) { openArmoury(); for (const l of m.scars.slice(0, 6)) if (Array.isArray(l) && l.length === 6 && l.every(num)) armoury.scar(l); }      // the land as it looks there
   if (num(m.x) && num(m.z)) { if (hero.house) leave(); hero.x = m.x + 1.2; hero.z = m.z + 1.2; collide(hero); }
   drawFriends(); drawParty(); closeMenu(); note('You are on the road with ' + (friends[0]?.name || 'a friend'));
 }
 function leaveRoad() {
-  const guest = net.guest; Object.assign(net, { on: false, host: false, guest: false, code: '', id: 0, duel: false, busy: '', lost: false }); net.conns.clear(); const p = net.peer; net.peer = null; p?.destroy();
+  const guest = net.guest; Object.assign(net, { on: false, host: false, guest: false, code: '', id: 0, duel: false, charms: false, busy: '', lost: false }); net.conns.clear(); const p = net.peer; net.peer = null; p?.destroy();
   while (friends.length) dropFriend(friends[0]);
-  if (guest) { honour.score = net.own; showRank(); if (!boss.dead) resetBoss(); for (const n of npcs) { if (n.dead) continue; n.angry = false; n.vx = n.vz = n.stun = 0; n.act = null; if (n.task || n.carry) leaveTask(n); if (n.inside || n.house) { n.inside = false; if (n.house) [n.x, n.z] = toWorld(n.house, 0, n.house.d / 2 + 1); n.house = null; } n.base = 0; n.visit = null; if (n.bandit) n.gone = true; } }
+  if (guest) { dropOwn(); cheat.loose = false; restoreAll(); }
+  if (guest) { honour.score = net.own; showRank(); if (!boss.dead) resetBoss(); for (const n of npcs) { if (n.dead) continue; n.angry = false; n.vx = n.vz = n.stun = 0; n.act = null; if (n.task || n.carry) leaveTask(n); if (n.inside || n.house) { n.inside = false; if (n.house) [n.x, n.z] = toWorld(n.house, 0, n.house.d / 2 + 1); n.house = null; } n.base = 0; n.visit = null; if (n.fiend) fiendVanish(n, 8); else if (n.bandit) n.gone = true; } }
   drawFriends(); drawParty();
 }
 addEventListener('pagehide', () => net.peer?.destroy());
@@ -277,7 +295,7 @@ function drawFriends() {
     s.append(el('p', 'Tell your friends this code. They press Multiplayer and type it in.')); const tiles = el('div'); tiles.id = 'roomcode'; tiles.setAttribute('aria-label', 'Room code ' + [...net.code].join(' ')); for (const ch of net.code) tiles.append(el('i', ch)); s.append(tiles);
     const copy = (label, text) => button(label, 'seal plain', async e => { try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied'; } catch { say2(text); } });
     s.append(copy('Copy code', net.code)); if (location.protocol.startsWith('http')) s.append(copy('Copy link', location.href.split('#')[0] + '#room=' + net.code));
-    const duel = button('', 'row', () => { net.duel = !net.duel; shout(net.duel ? 'Friends can now hurt each other' : 'Friends can no longer hurt each other'); drawFriends(); }); duel.append(el('span', 'Friends can hurt each other'), el('b', net.duel ? 'On' : 'Off')); s.append(duel);
+    const duel = button('', 'row', () => { net.duel = !net.duel; shout(net.duel ? 'Friends can now hurt each other' : 'Friends can no longer hurt each other'); drawFriends(); }); duel.append(el('span', 'Friends can hurt each other'), el('b', net.duel ? 'On' : 'Off')); s.append(duel, charmRow(button, el));
   }
   const ul = el('ul'); for (const n of [mine.name + ' (you)', ...friends.map(f => f.name)]) ul.append(el('li', n)); s.append(ul);
   s.append(button(menu === 'title' ? 'Start' : 'Continue', 'seal', closeMenu), button(net.host ? 'Close the room' : 'Leave', 'seal plain', leaveRoad), msg);

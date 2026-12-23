@@ -57,12 +57,13 @@ function makeDeer(kind) {                              // 'stag', 'doe' or 'fawn
   const legs = [leg(-1, true), leg(1, true), leg(-1, false), leg(1, false)];
   group.updateMatrixWorld(true);
   const mesh = new THREE.SkinnedMesh(mergeGeometries(pieces), deerMat);
+  const whole = mesh.geometry, plain = coarse(whole, .075); mesh.onAway = d => { mesh.geometry = d < 24 ? whole : plain; };
   group.add(mesh); mesh.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
   mesh.boundingSphere = new THREE.Sphere(V(0, .9, 0), 1.3); mesh.castShadow = mesh.receiveShadow = true;
   if (fawn) head.scale.setScalar(1.15);
   group.scale.setScalar(stag ? 1.12 : fawn ? .6 : .98);
   scene.add(group);
-  return { group, body, neck, head, ears, tail, legs };
+  return { group, mesh, body, neck, head, ears, tail, legs };
 }
 const deer = [];
 for (const [x, z, herd] of [[-38, 14, ['stag', 'doe', 'doe', 'fawn']], [44, -8, ['stag', 'doe', 'fawn']], [-52, -50, ['doe', 'doe', 'fawn']], [50, 58, ['stag', 'doe', 'doe']], [46, -58, ['doe', 'stag']]]) {
@@ -76,6 +77,7 @@ function updateDeer(dt, time) {
   deer.forEach((d, i) => {
     const away = Math.hypot(d.x - hero.x, d.z - hero.z);
     d.group.visible = away < 78 && !hidden(d.x, d.z, .9, 1.7);
+    d.mesh.onAway(Math.hypot(d.x - camera.position.x, d.z - camera.position.z));
     if (away > 95) return;
     // Notice danger: freeze and stare first, bolt when it comes closer. Creeping up slowly works better.
     let danger = null, near = 99;

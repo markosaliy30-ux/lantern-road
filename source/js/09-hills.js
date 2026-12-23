@@ -8,13 +8,18 @@
   const firs = [], oaks = [];
   // Each corner of the outline is pushed outward along its own diagonal, so any right-angled shape can be walled in.
   const sides = RIM.map((p, i) => { const q = RIM[(i + 1) % RIM.length]; return { p, q, l: Math.hypot(q[0] - p[0], q[1] - p[1]) }; }), way = s => [(s.q[0] - s.p[0]) / s.l, (s.q[1] - s.p[1]) / s.l];
+  // Between the dark wood and the lake there are only 8 m: the hills there shrink to one low wooded bank.
   const push = i => { const a = way(sides[(i + RIM.length - 1) % RIM.length]), b = way(sides[i % RIM.length]); return [a[1] + b[1], -a[0] - b[0]]; };
   const around = sides.reduce((n, s) => n + s.l, 0) / 1.6; let gone = 0;
   for (let side = 0; side < sides.length; side++) {
     const { p: P, q: T, l } = sides[side], N = Math.round(l / 2.8), o0 = push(side), o1 = push(side + 1), start = gone; gone += l / 1.6;
     const place = (i, k) => {                          // ring i, step k along this side
-      const t = k / N, x0 = P[0] + o0[0] * OUT[i], z0 = P[1] + o0[1] * OUT[i], x1 = T[0] + o1[0] * OUT[i], z1 = T[1] + o1[1] * OUT[i], tall = Math.max(P[0], T[0]) < -80 || Math.max(P[1], T[1]) < -100 ? 1.35 : 1;
-      return V(x0 + (x1 - x0) * t, height(i, (start + t * l / 1.6) % around) * (i ? 1 + (tall - 1) * Math.sin(t * Math.PI) : 1), z0 + (z1 - z0) * t);
+      const t = k / N, low = (c, o) => { const near = Math.abs(c[1] + 64) < 5; return [c[0] + o[0] * (near && c[0] === SHIRE.x0 ? 4.6 * i / 8 : OUT[i]), c[1] + o[1] * (near && c[0] !== MERE.x0 ? 4.6 * i / 8 : OUT[i])]; }, [x0, z0] = low(P, o0), [x1, z1] = low(T, o1), tall = Math.max(P[0], T[0]) < -80 || Math.max(P[1], T[1]) < -100 ? 1.35 : 1;
+      const h = height(i, (start + t * l / 1.6) % around), x = x0 + (x1 - x0) * t; let z = z0 + (z1 - z0) * t;
+      if (Math.abs(P[1] + 64) > 5 || Math.abs(T[1] + 64) > 5) return V(x, h * (i ? 1 + (tall - 1) * Math.sin(t * Math.PI) : 1), z);
+      if (P[1] === T[1] && P[1] === MERE.z0) z = Math.max(z, MERE.z0 - 4.6 * i / 8 - Math.max(0, -278 - x));
+      const k2 = 1 - smooth(-278 - x, 0, 16);          // out to the west the bank climbs into the ordinary hills
+      return V(x, h * (1 - k2) + (i ? Math.sin(i / 8 * 1.7) * 3.3 * (1 + .3 * bump(x, 3)) : RISE[0]) * k2, z);
     };
     const pos = [], col = [], uv = [], idx = [];
     for (let i = 0; i < OUT.length; i++) for (let k = 0; k <= N; k++) {
@@ -49,12 +54,9 @@
     g.computeVertexNormals();
     return shade(g.translate(x, y, z), 0x1f3816, 0x64803a, 3);
   }).concat(paint(new THREE.CylinderGeometry(.09, .15, 1.4, 5, 1, true).translate(0, .7, 0), 0x3d2d1e)));
-  const plainFir = merge([0, 1, 2].map(i => shade(new THREE.ConeGeometry(1.05 - i * .28, 1.5, 6, 1, true).translate(0, 1.05 + i * .85, 0), 0x14281a, 0x33502f, 4.2)));
-  const plainCrown = merge([[0, 2, 0, 1], [.55, 1.6, .2, .7], [-.5, 1.65, -.25, .72]].map(([x, y, z, r]) => shade(new THREE.IcosahedronGeometry(r, 0).scale(1, .85, 1).translate(x, y, z), 0x1f3816, 0x5a763a, 3)));
   const leafy = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), vary = (x, z) => { const n = Math.sin(x * 7.1 + z * 3.3); return new THREE.Color(1 + n * .2, 1 + n * .08, .9 - n * .1); };
-  const before = far.length;
-  scattered(fir, leafy, firs, false, plainFir, vary); scattered(crown, leafy, oaks, false, plainCrown, vary);
-  for (const m of far.slice(before)) { m.receiveShadow = false; m.userData.range = 95; }   // too far away for shadows to reach
+  leafy.onBeforeCompile = seeThrough;
+  forest.push({ plain: [[fir, leafy, true]], list: firs, tint: vary, tone: 0x5c7a58, middle: 1.6, hill: true }, { plain: [[crown, leafy, true]], list: oaks, tint: vary, tone: 0x7c8a50, middle: 1.7, hill: true });
 }
 
 // Rolling country beyond the hills. Only seen, and only drawn, from the wizard's lookout.

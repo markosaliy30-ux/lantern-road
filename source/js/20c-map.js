@@ -1,6 +1,6 @@
 // ---------- The map: an old crumpled sheet, opened with M ----------
 // Drawn once, the first time it is opened. After that only the ink marks on top change.
-const MAP = { k: 4.4, left: 118, top: 128, w: 2031, h: 1770, drawn: false, open: false };
+const MAP = { k: 4.4, left: 118, top: 128, w: Math.round(236 + (LAND.x1 - LAND.x0) * 4.4), h: Math.round(214 + (LAND.z1 - LAND.z0) * 4.4), drawn: false, open: false };
 const mapX = x => MAP.left + (x - LAND.x0) * MAP.k, mapY = z => MAP.top + (z - LAND.z0) * MAP.k;
 const MAP_FONT = '"Fell", Georgia, serif', INK = '#3b2614';
 function drawSheet(g) {
@@ -43,13 +43,22 @@ function drawSheet(g) {
     shape(ring(1.02), 'rgba(82,120,122,.55)'); pen(2); line(...ring(1.02)); pen(1, 'rgba(30,54,60,.6)'); line(...ring(.82)); line(...ring(.62));
     const x = mapX(p.x), y = mapY(p.z); shape([[x - 9, y - 1], [x - 3, y + 1], [x + 3, y - 1], [x + 3, y - 8], [x + 7, y - 9], [x + 11, y - 6], [x + 7, y - 5], [x + 7, y + 3], [x + 2, y + 6], [x - 5, y + 5]], INK);
   }
+  // The mere, with its whirlpool drawn as a curling line.
+  {
+    const cx = mapX(LAKE.x), cy = mapY(LAKE.z), shore = Array.from({ length: 91 }, (_, i) => { const a = i / 90 * Math.PI * 2, c = Math.cos(a), q = Math.sin(a); let r = 12; while (r < 70 && lakeGap(LAKE.x + c * r, LAKE.z + q * r) < 0) r += .25; return [c * r * k, q * r * k]; });
+    const ring = f => shore.map(([x, y]) => [cx + x * f, cy + y * f]);
+    shape(ring(1), 'rgba(82,120,122,.55)'); shape(ring(.62), 'rgba(52,92,100,.22)'); shape(ring(.36), 'rgba(34,70,80,.24)'); pen(2.4); line(...ring(1)); pen(1, 'rgba(30,54,60,.6)'); line(...ring(.955)); line(...ring(.9));
+    for (let i = 0; i < 60; i++) { const a = R(0, 6.283), f = R(.42, .85), [x, y] = ring(f)[Math.floor(a / 6.284 * 90)], l = R(6, 14); line([x - l, y], [x - l * .3, y - 2.5], [x + l * .3, y + 1], [x + l, y - 1]); }
+    for (let arm = 0; arm < 4; arm++) { pen(2.2 - arm * .25, 'rgba(24,46,54,.85)'); line(...Array.from({ length: 34 }, (_, i) => { const t = i / 33, a = arm * Math.PI / 2 + t * 6.6, r = 7 + (74 - arm * 7) * (1 - t) ** 1.35; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r * .9]; })); }
+    g.fillStyle = '#182428'; g.beginPath(); g.ellipse(cx, cy, 8, 7, 0, 0, 6.3); g.fill();
+  }
   // Woods: little inked trees, thickest where the real woods are.
   const tree = (x, y, z, pine) => {
     pen(1.5); line([x, y], [x, y - z * .4]);
     if (pine) { shape([[x, y - z * 1.7], [x + z * .55, y - z * .3], [x - z * .55, y - z * .3]], '#b7ad74'); shape([[x, y - z * 1.7], [x + z * .55, y - z * .3], [x + z * .1, y - z * .3]], 'rgba(59,46,20,.45)'); pen(1.4); line([x - z * .55, y - z * .3], [x, y - z * 1.7], [x + z * .55, y - z * .3], [x - z * .55, y - z * .3]); }
     else { const p = Array.from({ length: 13 }, (_, i) => { const a = i / 12 * Math.PI * 2, r = z * (.62 + (i % 2) * .1); return [x + Math.cos(a) * r, y - z + Math.sin(a) * r * .9]; }); shape(p, '#b5ae78'); g.save(); g.globalAlpha = .4; shape(p.slice(0, 4).concat(p.slice(10)).map(([a, b]) => [Math.max(a, x + z * .05), b]), INK); g.restore(); pen(1.4); line(...p); }
   };
-  const trees = [], taken = [[PEAK.x, PEAK.z - 12, 60, 60], [-226, -212, 30, 8], [-55, 12, 21, 9], [56, -52, 22, 9], [-34, -10, 13, 3.5], [31, 39, 11, 3.5], [-14, 3, 11, 3.5], [16, 19.5, 13, 3.5], [0, 0, 7, 99], [120, 60, 10, 3], [-134, 21, 27, 23], [24, -49, 10, 4]];     // room for the title and the compass
+  const trees = [], taken = [[PEAK.x, PEAK.z - 12, 60, 60], [-226, -212, 30, 8], [104, -205, 21, 22], [LAKE.x, LAKE.z, 15, 99], [-55, 12, 21, 9], [56, -52, 22, 9], [-34, -10, 13, 3.5], [31, 39, 11, 3.5], [-14, 3, 11, 3.5], [16, 19.5, 13, 3.5], [0, 0, 7, 99], [120, 60, 10, 3], [-134, 21, 27, 23], [24, -49, 10, 4]];     // room for the title and the compass
   for (let i = 0; i < 15000 && trees.length < 1150; i++) {
     const x = R(LAND.x0 + 2, LAND.x1 - 2), z = R(LAND.z0 + 3, LAND.z1 - 1), old = oldLand(x, z), dark = inDarkwood(x, z); if (!inLand(x, z, 2)) continue;
     if (old ? !clearOfAll(x, z, 2.6) || R() > woods(x, z) * .95 + .05 : !openGround(x, z, 2.6) || R() > (dark ? 1 : .4)) continue;
@@ -98,10 +107,10 @@ function drawSheet(g) {
   for (let x = 92; x < w - 70; x += 47) hill(x + R(-6, 6), MAP.top - 8 + R(-7, 7), R(24, 36));
   for (let y = MAP.top + 40; y < h - 90; y += 40) { hill(84 + R(-5, 5), y, R(21, 29)); hill(w - 80 + R(-5, 5), y, R(19, 25)); }
   for (let x = 92; x < w - 70; x += 47) hill(x + R(-6, 6), h - 62 + R(-4, 4), R(22, 32));
-  for (let y = MAP.top + 20; y < h - 70; y += 44) for (let x = 100 + (Math.round(y / 44) % 2) * 26; x < w - 70; x += 56) { const a = LAND.x0 + (x - MAP.left) / MAP.k, b = LAND.z0 + (y - MAP.top) / MAP.k; if (!inLand(a, b, -4) && !(Math.abs(a - 24) < 46 && Math.abs(b + 208) < 22) && Math.hypot(a + 232, b - 18) > 27) hill(x + R(-6, 6), y + 14, R(22, 32)); }      // the hills where the land steps in
+  for (let y = MAP.top + 20; y < h - 70; y += 44) for (let x = 100 + (Math.round(y / 44) % 2) * 26; x < w - 70; x += 56) { const a = LAND.x0 + (x - MAP.left) / MAP.k, b = LAND.z0 + (y - MAP.top) / MAP.k; if (!inLand(a, b, -4) && !(Math.abs(a - 24) < 46 && Math.abs(b + 208) < 22) && Math.hypot(a - 104, b + 205) > 28 && lakeGap(a, b) > 6) hill(x + R(-6, 6), y + 14, R(22, 32)); }      // the hills where the land steps in
   pen(3.2); line([44, 44], [w - 44, 44], [w - 44, h - 44], [44, h - 44], [44, 44]); pen(1.2); line([52, 52], [w - 52, 52], [w - 52, h - 52], [52, h - 52], [52, 52]);
   // Compass.
-  { const x = mapX(-232), y = mapY(20), r = 78; pen(1.4); for (const q of [r * .62, r * .55]) { g.beginPath(); g.arc(x, y, q, 0, 6.3); g.stroke(); }
+  { const x = mapX(104), y = mapY(-203), r = 78; pen(1.4); for (const q of [r * .62, r * .55]) { g.beginPath(); g.arc(x, y, q, 0, 6.3); g.stroke(); }
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2 + (i % 2 ? 0 : 0), l = i % 2 ? r * .55 : r, at = (d, t) => [x + Math.cos(t) * d, y + Math.sin(t) * d]; shape([at(l, a), at(r * .2, a + .39), [x, y]], INK); shape([at(l, a), at(r * .2, a - .39), [x, y]], '#ead7ab'); pen(1.2); line(at(r * .2, a - .39), at(l, a), at(r * .2, a + .39)); } words('N', x, y - r - 15, 28, 0, '#7a1c12'); }
   // Names.
   { const x = mapX(24), y = mapY(-208); shape([[x - 158, y - 48], [x + 158, y - 48], [x + 144, y], [x + 158, y + 48], [x - 158, y + 48], [x - 144, y]], '#e6d2a4'); pen(2.2); line([x - 158, y - 48], [x + 158, y - 48], [x + 144, y], [x + 158, y + 48], [x - 158, y + 48], [x - 144, y], [x - 158, y - 48]); words('Lantern Road', x, y - 11, 46); words('and the lands about it', x, y + 28, 21); }
@@ -109,7 +118,7 @@ function drawSheet(g) {
   words('Goose Pond', mapX(-14), mapY(2.6), 24); words('Willow Water', mapX(17), mapY(19), 24); words('Woodcutter', mapX(-34), mapY(-10.5), 24); words('Old Farm', mapX(31), mapY(38.7), 24);
   words('South Farm', mapX(101), mapY(41.8), 24); words('North Farm', mapX(101), mapY(-62.7), 24); words('The Mill', mapX(123), mapY(37.2), 24); words('The Last Gate', mapX(0), mapY(-90.5), 29, 0, '#7a1c12'); words('The Ashen Warden', mapX(0), mapY(-131), 24, 0, '#7a1c12');
   words("The Wizard's Tower", mapX(PEAK.x), mapY(PEAK.z) + 150, 36, 0, '#7a1c12'); words('The Dark Wood', mapX(-226), mapY(-210), 40, -.12); words('Walk not here by night', mapX(-226), mapY(-203), 23, -.12, '#7a1c12');
-  words('Brackenford', mapX(-134), mapY(40.6), 33); words('The Barbour', mapX(27.5), mapY(-48.6), 24); words('Far Fields', mapX(-134), mapY(-41), 25); words('Westwood', mapX(-55), mapY(12), 42, -.35); words('Deer Wood', mapX(56), mapY(-52), 42, .3);
+  words('The Mere', mapX(LAKE.x), mapY(LAKE.z + 34), 34); words('Brackenford', mapX(-134), mapY(40.6), 33); words('The Barbour', mapX(27.5), mapY(-48.6), 24); words('Far Fields', mapX(-134), mapY(-41), 25); words('Westwood', mapX(-55), mapY(12), 42, -.35); words('Deer Wood', mapX(56), mapY(-52), 42, .3);
 
   // Crumpling: small facets of paper, each catching the light its own way, then two old folds.
   const nx = 13, ny = 14, P = []; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) P.push([(i + R(-.42, .42)) * w / nx, (j + R(-.42, .42)) * h / ny, R(-1, 1)]);
@@ -144,7 +153,7 @@ function markMap(time) {
 async function toggleMap(open = !MAP.open) {
   MAP.open = open; $('map').classList.toggle('open', open); if (!open) return;
   if (!MAP.drawn) {
-    MAP.drawn = true; for (const id of ['sheet', 'marks']) { $(id).width = MAP.w; $(id).height = MAP.h; }
+    MAP.drawn = true; for (const id of ['sheet', 'marks']) { $(id).width = MAP.w; $(id).height = MAP.h; } $('sheet').parentNode.style.aspectRatio = MAP.w + '/' + MAP.h;
     try { await document.fonts.load('40px "Fell"'); } catch { /* Georgia will do */ }
     drawSheet($('sheet').getContext('2d'));
   }

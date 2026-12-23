@@ -7,6 +7,7 @@ const rank = () => RANKS.findIndex(r => honour.score >= r[0]);
 const bounty = () => rank() < 3 ? 0 : Math.round(-honour.score * 6 / 10) * 10;
 function deed(points, why, by = hero.id || 0) {
   if (net.guest && !net.hearing) return;               // everybody shares the host's honour
+  if (!net.hearing && charmed(by)) return;             // hook: gatehouse (cheats leave honour alone)
   if (net.host) toAll({ k: 'deed', p: points, s: clamp(honour.score + points, -100, 100), w: why, by });
   if (why && by !== (mine.id || 0)) why = why.replace(/^You /, (byId(by)?.name || 'A friend') + ' ');
   const was = rank(); honour.score = clamp(honour.score + points, -100, 100); if (points < 0) honour.crime = 0;
@@ -160,7 +161,7 @@ function banditry(n, dt, go, face) {
   face(Math.atan2(v.x - n.x, v.z - n.z)); if (!n.drawn && !n.move) start(n, 'draw', 1.2);
 }
 function banditDown(n) {
-  if (n.fiend) return;
+  if (n.fiend || n.grendel) return;
   if (net.guest) return;
   if (GANG.some(b => b !== n && !b.dead && !b.gone)) return;
   const v = robbery.victim; robbery.victim = null; robbery.state = 'none'; robbery.wait = 70 + Math.random() * 50;
