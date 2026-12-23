@@ -57,10 +57,11 @@ function updateDay(dt) {
   skyLook.sun.value.set(-Math.cos(arc), Math.sin(arc) * .8 + .01, .42).normalize(); skyLook.glow.value.copy(sun.color).multiplyScalar(1 - day.dark); if (day.t > .74 && day.t < .97) skyLook.glow.value.setScalar(0);
   skyLook.moon.value.set(Math.cos(moon) * .8, Math.sin(moon) * .55 + .12, -.62).normalize();
   const bright = mid(a.sky + a.sunny * .5, b.sky + b.sunny * .5) / 2.4; daylight.value.copy(sun.color).lerp(tmpColor.set(0xffffff), .75).multiplyScalar(Math.min(1.1, bright));
+  if (doomsday.ruined) smokeOver();                       // hook: nuke
   for (const m of windowPanes) m.color.setScalar(.55 + .45 * Math.min(1.15, day.lamp));
   lanterns.halo.material.opacity = Math.min(1, .7 * day.lamp); lanterns.pools.material.opacity = Math.min(.62, .28 * day.lamp);
   tower.skyPane.color.copy(scene.fog.color).lerp(skyLook.top.value, .4).multiplyScalar(1.3);
-  if (day.dark > .55 && !day.told && !menu) { day.told = true; tell(touching ? 'Night is falling. Tap the flame to light your torch' : 'Night is falling. Press X to light your torch'); } else if (day.dark < .1) day.told = false;
+  if (day.dark > .55 && !day.told && !menu && !doomsday.ruined) { day.told = true; tell(touching ? 'Night is falling. Tap the flame to light your torch' : 'Night is falling. Press X to light your torch'); } else if (day.dark < .1) day.told = false;
 }
 
 // ----- The torch -----
@@ -75,7 +76,7 @@ function carryTorch(a, u, dt, time, busyArms) {        // made the first time it
   a.torchUp = clamp((a.torchUp || 0) + (a.torch && !(a.down > 0) && !a.dead ? 5 : -5) * dt, 0, 1); u.torch.visible = a.torchUp > .05; if (!u.torch.visible) return;
   const w = a.torchUp * (1 - busyArms), arm = u.arms[1]; u.fire.visible = !a.dead;
   const eye = a === mine ? eyes.k : 0;                 // out of the way when you look through your own eyes
-  reach(arm, 1, V(.27 + eye * .2 + Math.sin(time * 1.7) * .008, .36 - eye * .3 + Math.sin(time * 2.3) * .008, .36 + eye * .1), w); grip(arm, 1, null, .95 * a.torchUp);
+  reach(arm, 1, V(.27 + eye * .2 + Math.sin(time * 1.7) * .008, .36 - eye * .3 + a.heave * .45 + Math.sin(time * 2.3) * .008, .36 + eye * .1), w); grip(arm, 1, null, .95 * a.torchUp);
   aimAt.set(.12, 1, .22).normalize().applyQuaternion(turn.copy(arm.shoulder.quaternion).multiply(arm.elbow.quaternion).multiply(arm.wrist.quaternion).invert()); u.torch.quaternion.setFromUnitVectors(UP, aimAt);
   u.fire.scale.set(1 + Math.sin(time * 17) * .1, 1 + Math.sin(time * 23) * .16 + Math.sin(time * 9) * .1, 1 + Math.cos(time * 19) * .1);
 }

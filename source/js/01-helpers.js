@@ -26,7 +26,9 @@ const inTown = (x, z, m = 0) => Math.abs(x) < 23 + m && z > -61 - m && z < -26 +
 
 // The mountain and the tower can be made out through the haze from anywhere on the map.
 const landmark = material => {
-  material.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\n gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(smoothstep(fogNear, fogFar, vFogDepth), .64));\n#endif'); };
+  material.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\n gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(smoothstep(fogNear, fogFar, vFogDepth), uRuin.x > .5 ? .88 : .64));\n#endif');
+    s.fragmentShader = 'uniform vec4 uRuin;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif (uRuin.x > .5) diffuseColor.rgb = vec3(.36, .31, .27) * dot(diffuseColor.rgb, vec3(.35, .5, .15));');      // hook: nuke (burnt bare)
+  };
   material.customProgramCacheKey = () => 'landmark'; return material;
 };
 function canvasTexture(size, draw, pixel = false) {
@@ -132,6 +134,7 @@ function windy(material, height, strength, bend = false, clear = false, pixel = 
         float d = distance(uPlayer.xz, foot.xz), share = whole > 0.0 ? 1.0 - .8 * smoothstep(8.0, 30.0, d) : 1.0 - .88 * smoothstep(14.0, 52.0, d), end = whole > 0.0 ? uGrass.y : uGrass.z;
         up = clamp((share * uGrass.x * 1.1 - float(gl_InstanceID) / abs(whole)) / .1, 0.0, 1.0) * (1.0 - smoothstep(end - 13.0, end, d));
       }
+      if (uRuin.x > .5) up *= distance(foot.xz, uRuin.zw) < uRuin.x ? 0.0 : .42;      // hook: nuke (burnt to stubble, and nothing in the crater)
       vec4 world = modelMatrix * instanceMatrix * vec4(transformed * up, 1.0); world.w = 1.0; hill = hillAt(world.xyz);
       float tip = clamp(transformed.y / ${height.toFixed(2)}, 0.0, 1.0);
       float gust = sin(uTime*0.6 + world.x*0.12 + world.z*0.09)*0.5 + 0.8;
@@ -152,8 +155,9 @@ function windy(material, height, strength, bend = false, clear = false, pixel = 
       s.vertexShader = 'varying float vUp;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vUp = position.y / ${height.toFixed(2)};
         transformed.x *= max(1.0, length((modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz) * .085);`);
-      s.fragmentShader = 'varying float vUp;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        diffuseColor.rgb *= vUp < .22 ? vec3(${BANDS[pixel][0]}) : vUp < .5 ? vec3(${BANDS[pixel][1]}) : vUp < .8 ? vec3(${BANDS[pixel][2]}) : vec3(${BANDS[pixel][3]});`);
+      s.fragmentShader = 'varying float vUp; uniform vec4 uRuin;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb *= vUp < .22 ? vec3(${BANDS[pixel][0]}) : vUp < .5 ? vec3(${BANDS[pixel][1]}) : vUp < .8 ? vec3(${BANDS[pixel][2]}) : vec3(${BANDS[pixel][3]});
+        if (uRuin.x > .5) diffuseColor.rgb = vUp < .4 ? vec3(.012, .010, .008) : vUp < .8 ? vec3(.035, .029, .024) : vec3(.13, .115, .10);`);
     }
   };
   material.customProgramCacheKey = () => 'wind' + height + strength + bend + clear + pixel;

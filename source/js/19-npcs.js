@@ -220,6 +220,7 @@ function dread(n) {
   return best;
 }
 function think(n, dt) {
+  if (doomsday.ruined && n.dead) return lieStill(n, dt);      // hook: nuke (nobody gets up again by himself)
   if (n.fiend && (n.inside || n.dead)) n.freeze = 0;
   if (n.grendel) return thinkGrendel(n, dt);
   if (n.freeze > 0) return;

@@ -58,7 +58,7 @@ function updateAudio() {
     const near = nearness(a.x, a.z), me = a === hero ? 1 : .6, rate = .92 + Math.random() * .16;
     if (now.stride !== was.stride && (!a.fiend || hunting(a)) && !a.grendel && a.speed > .4 && !now.air && !a.swim) play('step', near * (a === hero ? .28 : .12), rate);
     if (now.air && !was.air) play('cloth', near * .5 * me, rate);
-    if (was.air && !now.air) play('land', near * .5 * me, rate);
+    if (was.air && !now.air) play('land', near * .5 * me * clamp((a.hop?.hit || SPRING) / SPRING, .5, 1.7), rate);
     if (now.clash > was.clash) play('ring', near * .5, 1.25 + Math.random() * .15);   // blades meet
     else if (now.hp < was.hp) {                             // a blade has landed
       const heavy = a !== hero && MOVES[hero.move]?.heavy;

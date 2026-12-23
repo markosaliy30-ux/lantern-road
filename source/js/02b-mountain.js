@@ -49,6 +49,7 @@ function walkTower(a) {
   const T = TOWER, t = a.tower, high = (a.base || 0) > PEAK.H - 2;
   let dx = a.x - PEAK.x, dz = a.z - PEAK.z, r = Math.hypot(dx, dz) || .01;
   if (!high || r > T.out + 2) { a.tower = null; return false; }
+  if (doomsday.ruined) { a.tower = null; const k = Math.max(1, (T.out + .4) / r); a.x = PEAK.x + dx * k; a.z = PEAK.z + dz * k; a.base = PEAK.H; return true; }      // hook: nuke (the door is buried)
   const q = Math.atan2(dz, dx), off = q - T.door, along = r * Math.cos(off), across = r * Math.sin(off), put = (r, q) => { a.x = PEAK.x + Math.cos(q) * r; a.z = PEAK.z + Math.sin(q) * r; };
   const passage = to => { const c = clamp(across, -.5, .5), l = to; a.x = PEAK.x + Math.cos(T.door) * l - Math.sin(T.door) * c; a.z = PEAK.z + Math.sin(T.door) * l + Math.cos(T.door) * c; };
   if (!t) {

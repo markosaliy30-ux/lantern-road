@@ -96,3 +96,4 @@ function buildVision() {
   };
 }
 const drawVision = () => armoury.vision.draw();
+const standing0 = scene.children.slice();               // hook: nuke (all that was built when the game began)

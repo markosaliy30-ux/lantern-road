@@ -94,7 +94,8 @@ function draw() {
   if (vision.on) return drawVision();                  // hook: gatehouse (the view from above)
   // World pass, including everyone's shadows.
   mereDraw();                                          // hook: mere (what the cave's ponds reflect)
-  camera.layers.set(mine.cave ? 2 : 0);                // hook: mere (the cave is on a layer of its own)
+  if (nukeShow.on) nukeShow.made.draw(nukeShow.t);     // hook: nuke
+  camera.layers.set(mine.cave && !nukeCamera() ? 2 : 0);                // hook: mere (the cave is on a layer of its own; !nukeCamera(): hook: nuke)
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = (frame++ & 1) === 0;
   const far = [...npcs, ...friends].filter(n => n.group.visible && Math.hypot(n.x - hero.x, n.z - hero.z) > 9);

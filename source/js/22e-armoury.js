@@ -44,6 +44,7 @@ const razed = { inst: [], solids: [], trunks: [], corners: new Map(), soot: [], 
 const isRock = g => { if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox.min.y < -.28 && g.boundingBox.max.y < 1.2; };
 // Destroy everything that grows or stands within r of a spot: trees, bushes, grass, fences, lamp posts, carts. Returns where trees stood.
 function fell(x, z, r) {
+  if (doomsday.ruined) return [];                          // hook: nuke
   const stumps = [], seen = new Set(), found = (tx, tz, s) => { const id = Math.round(tx * 4) + ',' + Math.round(tz * 4); if (!seen.has(id)) { seen.add(id); stumps.push([tx, tz, s]); } };
   const pass = (m, total) => {
     const at = middle(m), R = m.boundingSphere.radius + r + (m.userData.center ? 6 : 0); if ((at.x - x) ** 2 + (at.z - z) ** 2 > R * R || isRock(m.geometry) || road.meshes.includes(m)) return;
@@ -72,6 +73,7 @@ function showLamp(l, i) {
 }
 // Things built into the town (carts, stalls, benches) are cut out of its walls triangle by triangle; houses are only blackened.
 function wreck(x, z, r) {
+  if (doomsday.ruined) return 0;                           // hook: nuke
   let hits = 0;
   for (const m of scene.children) {
     const g = m.geometry, tag = !m.isInstancedMesh && g?.attributes.house; if (!tag || !g.attributes.color) continue; if (!g.boundingSphere) g.computeBoundingSphere();
@@ -89,6 +91,7 @@ function wreck(x, z, r) {
   return hits;
 }
 function restoreAll() {
+  mendDoom();                                          // hook: nuke
   for (const [m, k, e] of razed.inst.reverse()) { m.instanceMatrix.array.set(e, k); m.instanceMatrix.needsUpdate = true; }
   for (const s of razed.solids) solids.push(s); for (const t of razed.trunks) darkTrees.push(t); if (razed.solids.length) grid = null;
   for (const [c, t] of razed.wild) { c.trees.push(t); forest.stale = true; }

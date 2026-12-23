@@ -2,7 +2,8 @@
 const STREET = 2.6;                                  // half width of the street
 const PONDS = [[-13, -7, 5.5], [13, 9, 6.5], [12, -22, 4.5]].map(([x, z, r], i) => ({ x, z, r, p: i * 2.1 + 1 }));
 const rim = (pond, a) => pond.r * (1 + .15 * Math.sin(3 * a + pond.p) + .08 * Math.sin(5 * a - pond.p * 2));
-const pondAt = (x, z, margin = 0) => PONDS.find(p => Math.hypot(x - p.x, z - p.z) < rim(p, Math.atan2(z - p.z, x - p.x)) + margin);
+const pondAt = (x, z, margin = 0) => ruinLook.x ? undefined : PONDS.find(      // hook: nuke (ruinLook.x: boiled away)
+  p => Math.hypot(x - p.x, z - p.z) < rim(p, Math.atan2(z - p.z, x - p.x)) + margin);
 // Houses outside the town: [x, z, turn, width, depth, storeys, district]. They face the street.
 const HOMES = [[-9.5, -23.5, 1, 5, 4, 1, 'gate'],
   [-9.5, 48, 1, 6.2, 4.6, 2, 'hamlet'], [9.5, 51, -1, 6, 4.4, 1, 'hamlet'], [-9.5, 59, 1, 5.6, 4.4, 1, 'hamlet'], [9.5, 62, -1, 6.2, 4.6, 2, 'hamlet'],

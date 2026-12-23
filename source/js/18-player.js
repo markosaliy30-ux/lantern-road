@@ -41,8 +41,8 @@ function attack() {
   let best = null, near = 3.2;
   for (const n of npcs) { const d = Math.hypot(n.x - hero.x, n.z - hero.z); if (d < near && !(n.down > 0) && !n.inside && together(n, hero)) { near = d; best = n; } }
   if (best) hero.heading = Math.atan2(best.x - hero.x, best.z - hero.z);
-  start(hero, hero.y > 0 ? 'leap' : 'slash1');
-  if (hero.y > 0) hero.t = .36;
+  const up = hero.y > 0 || hero.spring; start(hero, up ? 'leap' : 'slash1');
+  if (up) hero.t = .36;
 }
 function leapSlash() {
   if (hero.down > 0 || afloat() || hero.move) return;
@@ -58,7 +58,12 @@ function stab() {                                     // a long, narrow thrust
   start(hero, 'stab');
 }
 function toggleSword() { if (!busy(hero) && !afloat()) start(hero, hero.drawn ? 'sheathe' : 'draw'); }
-const jump = () => { if (hero.y === 0 && !busy(hero) && !hero.swim && !hero.fall) hero.vy = 4.6; };
+// A jump starts with a crouch, too short to feel but long enough to see; springUp() then lets go.
+const jump = (v = SPRING) => { if (hero.y === 0 && !hero.spring && !busy(hero) && !hero.swim && !hero.fall && !seat) hero.spring = { t: CROUCH, v }; };
+function springUp(a, dt) {
+  if (a.y > 0 || a.swim || a.fall || a.fly || a.down > 0 || a.move && !(a.move === 'leap' && a.t > .3)) a.spring = null;
+  else if ((a.spring.t -= dt) <= 0) { a.vy = a.spring.v; a.spring = null; }
+}
 
 // Roll the way the stick or keys point, or straight ahead. Nothing can touch you for most of it.
 let rollAsked = false;

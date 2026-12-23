@@ -147,7 +147,7 @@ zone.addEventListener('pointermove', e => { if (e.pointerId === stick.id) moveSt
 const dropStick = () => { stick.x = stick.y = 0; stick.id = null; knob.style.transform = ''; stickEl.classList.remove('on', 'run'); stickEl.style.left = stickEl.style.top = stickEl.style.bottom = ''; };
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(type, e => { if (e.pointerId === stick.id) dropStick(); });
 const hit3 = () => mine.might ? unleash() : attack();      // with a great weapon in hand every blow is its own
-const spring = () => { if (aloft(mine)) return; const was = mine.vy; jump(); if (mine.moon && mine.vy > was) mine.vy = 8.2; };
+const spring = () => { if (aloft(mine)) return; jump(mine.moon ? 8.2 : SPRING); };
 const DO = { attack: () => hit3(), stab: () => mine.might ? hit3() : stab(), roll: () => { if (!mine.fly) roll(); }, jump: () => spring(), sword: () => { if (!mine.might) toggleSword(); }, might: () => nextWeapon(), torch: () => toggleTorch(), lock: () => toggleAim(), map: () => toggleMap(), menu: () => openMenu('pause') };
 const pads = Object.fromEntries([...document.querySelectorAll('#touch [data-do]')].map(b => [b.dataset.do, b]));
 for (const [name, b] of Object.entries(pads)) {

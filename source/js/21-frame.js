@@ -94,12 +94,13 @@ function update(dt, time) {
   const v = rolling ? 4.6 + 1.5 * smooth(hero.t, 0, .16) - 3.4 * smooth(hero.t, .5, .86) : Math.max(hero.speed, lunge);
   const pace = rolling ? 1 : paceOf(hero, running); hero.x += vx * v * pace * step; hero.z += vz * v * pace * step; if (hero.swift && hero.y === 0) hero.phase += step * hero.speed * 2.2;
   if (hero.move === 'leap' && hero.t > .2 && hero.t < .3 && hero.y === 0) hero.vy = 4.6;
-  const falling = hero.y > 0;
+  if (hero.spring) springUp(hero, step);
+  const falling = hero.y > 0, impact = -hero.vy;
   if (aloft(hero)) soar(hero, step, running); else { if (hero.moon && hero.y > 0) hero.vy += 9.4 * step; fall(hero, step); }
   slide(hero, step);
   if (falling && hero.y === 0) {                       // landing
     if (hero.move === 'leap') { shake = Math.max(shake, .55); burst(V(hero.x + hs * .8, (hero.base || 0) + .08, hero.z + hc * .8), 0x9a8462, 14, 2.4); }
-    else burst(V(hero.x, (hero.base || 0) + .06, hero.z), 0x9a8462, 5, 1.2);
+    else { const hard = smooth(impact, 5, 14); burst(V(hero.x, (hero.base || 0) + .06, hero.z), 0x9a8462, 5 + Math.round(hard * 12), 1.2 + hard * 1.4); if (hard) shake = Math.max(shake, hard * .7); }
   }
   if (seat) holdSeat(); else if (hero.fly) collideInAir(hero); else collide(hero);
   for (const n of [...npcs, ...friends]) {             // do not walk through people
@@ -173,11 +174,13 @@ function update(dt, time) {
   }
   if (scare.roll) camera.rotateZ(scare.roll);
   sight.value = camera.position.distanceTo(look);
+  if (nukeShow.on) updateNukeShow(dt);                 // hook: nuke
   updateRoom(time); if (!mine.cave) cullOutdoors();    // hook: mere
   const up = ground < -5 ? ground : ground + rise(p.x, p.z);                             // hook: land
   sun.position.set(p.x + sunAt.x, up + sunAt.y, p.z + sunAt.z);
   sun.target.position.set(p.x, up, p.z);
   updateBars(); if (MAP.open && MAP.drawn) markMap(time);
   updateImpact(dt); updateCheats(dt, time);
+  updateDoom(dt, time);                                // hook: nuke
 }
 

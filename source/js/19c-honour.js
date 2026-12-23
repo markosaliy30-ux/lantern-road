@@ -142,6 +142,7 @@ const GANG = [0x2e2a2c, 0x33291f].map((coat, i) => {
 });
 const robbery = { wait: 40, victim: null, time: 0, state: 'none' };
 function startRobbery() {
+  if (doomsday.on) return false;                           // hook: nuke
   const from = 15, list = npcs.filter(n => free(n) && !n.armed && !n.house && !n.visit && n.kin && Math.abs(n.x) < 118 && (d => d > from && d < 40)(Math.hypot(n.x - hero.x, n.z - hero.z)));
   const v = list[Math.floor(Math.random() * list.length)]; if (!v) return false;
   const away = Math.atan2(v.x - hero.x, v.z - hero.z);

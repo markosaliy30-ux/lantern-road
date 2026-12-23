@@ -108,7 +108,7 @@ function reach(arm, side, target, weight, out = .9) {  // side: -1 right, +1 lef
   arm.elbow.quaternion.slerp(elbow, weight);
 }
 // Close the fingers and turn the wrist so the fist lines up with whatever it holds.
-const FIST = V(0, 0, 1), aimAt = V(0, 0, 0), turn = Q();
+const FIST = V(0, 0, 1), FLAT = V(1, 0, 0), aimAt = V(0, 0, 0), turn = Q();
 function grip(arm, side, along, weight, twist = 1.35) {
   arm.fingers.rotation.z = -side * (.28 + 1.2 * weight); arm.tips.rotation.z = -side * (.32 + 1.15 * weight);
   if (!along || weight < .01) { arm.wrist.quaternion.identity(); return; }
@@ -167,7 +167,7 @@ function makeActor(model, extra) {
     kx: 0, kz: 0,                                      // knockback speed
     jolt: 0, joltV: 0, joltDir: 0, joltSide: 0,        // how far a blow has bent them, as a spring
     freeze: 0, along: [0, 1],                          // brief stop on impact; walking direction seen from the body
-    lean: 0, bank: 0, wasSpeed: 0, wasHeading: 0, cape: [0, 0, 0, 0], landed: 0,
+    lean: 0, bank: 0, wasSpeed: 0, wasHeading: 0, cape: [0, 0, 0, 0], heave: 0, itch: 0,
     source: '', from: null, shown: null, blend: 1, ...extra };
 }
 function start(a, name, rate = 1) {
@@ -184,14 +184,13 @@ function animate(a, dt, time) {
   const run = smooth(a.speed, 2.1, 4.4) * a.gait, walk = smooth(a.speed, .05, .7) * a.gait;
   const length = .6 + .36 * a.speed + run * .4, duty = .6 - run * .27, half = duty * length / 2 * walk;
   a.phase += dt * a.speed / length * Math.PI * 2;
-  a.idle = a.speed > .15 || a.move || a.drawn || a.task ? 0 : a.idle + dt;
-  const air = a.y > .02 || rolling, cycle = i => ((a.phase / (Math.PI * 2) + i * .5) % 1 + 1) % 1, c0 = cycle(0);
+  a.idle = a.speed > .15 || a.move || a.drawn || a.task || a.y > 0 || a.spring ? 0 : a.idle + dt;
+  const h = hopStep(a, dt, a.speed / length), air = a.y > .02 || rolling, cycle = i => ((a.phase / (Math.PI * 2) + i * .5) % 1 + 1) % 1, c0 = cycle(0);
   if (dt > 0) {                                        // lean into starts, stops and turns
     const turned = Math.atan2(Math.sin(a.heading - a.wasHeading), Math.cos(a.heading - a.wasHeading)) / dt;
     a.lean += (clamp((a.speed - a.wasSpeed) / dt * .022, -.16, .16) - a.lean) * Math.min(1, dt * 7);
     a.bank += (clamp(turned * .02, -.14, .14) * walk - a.bank) * Math.min(1, dt * 7);
     a.wasSpeed = a.speed; a.wasHeading = a.heading;
-    a.landed = air ? Math.min(1, -a.vy / 5) : Math.max(0, a.landed - dt * 3.6);
     a.joltV += (-a.jolt * 190 - a.joltV * 15) * dt; a.jolt += a.joltV * dt;
   }
 
@@ -225,20 +224,20 @@ function animate(a, dt, time) {
   a.blend = Math.min(1, a.blend + dt / a.blendTime);
   if (a.blend < 1) pose = blendPose(a.from, pose, a.blend * a.blend * (3 - 2 * a.blend));
   a.shown = pose;
-  const legs = pose.leg * (1 - walk * .6);
+  const legs = pose.leg * (1 - walk * .6 * (1 - h.w)), still = 1 - h.k, sunk = Math.min(.44, h.down + h.dip) * (1 - pose.leg * .7);
 
   // ----- Hips, spine and head -----
-  const swing = Math.cos(c0 * Math.PI * 2) * walk, bounce = (-.02 * Math.cos((c0 - .05) * Math.PI * 4) * (1 - run) - .034 * Math.cos((c0 - .13) * Math.PI * 4) * run) * walk;
+  const swing = Math.cos(c0 * Math.PI * 2) * walk * still + h.side * h.go * h.k, bounce = still * (-.02 * Math.cos((c0 - .05) * Math.PI * 4) * (1 - run) - .034 * Math.cos((c0 - .13) * Math.PI * 4) * run) * walk;
   const breathe = Math.sin(time * 1.9 + a.phase * .1);
-  let hipY = .945 - (.02 + run * .022) * walk + bounce + pose.y * legs - a.landed * .16 * (air ? 0 : 1);
-  u.hips.position.set(0, hipY, 0);
-  u.hips.rotation.set(run * .13, swing * (.07 + run * .13), Math.sin(c0 * Math.PI * 2) * .035 * walk);
+  let hipY = .945 - (.02 + run * .022) * walk + bounce + pose.y * legs - sunk;
+  u.hips.position.set(0, hipY, -sunk * .3 * (1 - h.go * .6));
+  u.hips.rotation.set(run * .13 + (h.body[1] + sunk * .5) * (1 - pose.leg), swing * (.07 + run * .13), Math.sin(c0 * Math.PI * 2) * .035 * walk * still);
   u.torso.position.y = .04 + breathe * .003 * (1 - walk);
-  u.torso.rotation.set(.025 * walk + run * (.17 + .025 * Math.cos((c0 - .1) * Math.PI * 4)) + a.lean + a.landed * .2, -swing * (.15 + run * .3), -Math.sin(c0 * Math.PI * 2) * .03 * walk + a.bank);
+  u.torso.rotation.set(.025 * walk + run * (.17 + .025 * Math.cos((c0 - .1) * Math.PI * 4) * still) + a.lean + h.body[0] + h.dip * (1.5 - h.go * .4), -swing * (.15 + run * .3), -Math.sin(c0 * Math.PI * 2) * .03 * walk * still + a.bank);
   u.torso.rotation.x += (pose.t[0] - u.torso.rotation.x) * pose.body;
   u.torso.rotation.y += (pose.t[1] - u.torso.rotation.y) * pose.body;
   u.torso.rotation.z += pose.t[2] * pose.body;
-  u.head.rotation.set(-run * .2 - a.lean * .6 - pose.t[0] * .45 * pose.body, -(u.torso.rotation.y + u.hips.rotation.y) * .75, -a.bank * .5);
+  u.head.rotation.set(-run * .2 - a.lean * .6 + (h.body[2] - h.dip * 1.1) * (1 - pose.body) - pose.t[0] * .45 * pose.body, -(u.torso.rotation.y + u.hips.rotation.y) * .75, -a.bank * .5);
   if (a.jolt) {                                        // bend away from the blow
     u.torso.rotation.x -= a.jolt * Math.cos(a.joltDir); u.torso.rotation.z += a.jolt * Math.sin(a.joltDir) * .8;
     u.torso.rotation.y += a.jolt * a.joltSide; u.head.rotation.x += a.jolt * .7 * Math.cos(a.joltDir); u.hips.position.z -= a.jolt * .1;
@@ -248,8 +247,9 @@ function animate(a, dt, time) {
   u.arms.forEach((arm, i) => {
     const s = Math.cos(cycle(i) * Math.PI * 2) * walk, side = i ? 1 : -1;
     // Running arms pump from the shoulder: hand past the hip behind, up toward the chin and slightly inward in front.
-    arm.shoulder.rotation.set(s * (.4 + run * .62) + run * .1 - (air ? .45 : 0), -side * run * Math.max(0, -s) * .35, side * (.05 + run * .1 + (air ? .35 : 0)) + breathe * .006 * side);
-    arm.elbow.rotation.set(-.16 - walk * .1 - run * (1.32 - Math.max(0, s) * .3) - Math.max(0, -s) * (.35 + run * .25) - (air ? .4 : 0), 0, 0);
+    arm.shoulder.rotation.set(s * (.4 + run * .62) + run * .1, -side * run * Math.max(0, -s) * .35, side * (.05 + run * .1) + breathe * .006 * side);
+    arm.elbow.rotation.set(-.16 - walk * .1 - run * (1.32 - Math.max(0, s) * .3) - Math.max(0, -s) * (.35 + run * .25), 0, 0);
+    hopArm(a, h, arm, i, side);
     grip(arm, side, null, run * .75);
   });
 
@@ -258,24 +258,25 @@ function animate(a, dt, time) {
   const feet = u.legs.map((leg, i) => {
     const side = i ? 1 : -1;
     let f;
-    if (air) f = i ? [.1, .3, .16, .3] : [-.1, .16, -.16, .75];
-    else {
-      const [z, y, p] = stride(cycle(i), half, duty, run), stance = .1 - walk * (.025 + run * .035);
-      f = [side * stance + z * a.along[0], ANKLE + (y - ANKLE) * walk, z * a.along[1] + (i ? .02 : -.02) * (1 - walk), p * walk];
-    }
+    const [z, y, p] = stride(cycle(i), half, duty, run), stance = .1 - walk * (.025 + run * .035);
+    f = [side * stance + z * a.along[0], ANKLE + (y - ANKLE) * walk, z * a.along[1] + (i ? .02 : -.02) * (1 - walk), p * walk];
+    if (h.up) f = hopFoot(a, h, i, side, f, u.hips.position.y);
     if (legs > .001) f = mixTo(f, poseFoot(i ? pose.L : pose.R, side, pose.y, !air), air ? pose.leg : legs);
+    if (h.up) f[1] = Math.max(f[1], soleHeight(f[3]) - a.y / (a.size || 1));
     // How high the hips may be while this leg still reaches its foot.
     reachUp.push(f[1] + .03 + Math.sqrt(Math.max(.02, (THIGH + SHIN - .006) ** 2 - f[2] ** 2 - (f[0] - side * .095) ** 2)));
     return f;
   });
-  if (!air) {                                          // sink just enough for both feet to stay planted
-    const room = run > .5 && legs < .1 ? Math.max(...reachUp) : Math.min(...reachUp), k = .025, gap = clamp((room - u.hips.position.y) / k, -1, 1);
-    u.hips.position.y = Math.min(room, u.hips.position.y) - k * .25 * (1 - Math.abs(gap)) ** 2;
+  const hold = rolling ? 0 : h.up ? (1 - smooth(h.left, 0, .1)) * (1 - pose.leg) : 1;
+  if (hold) {                                          // sink just enough for both feet to stay planted
+    const room = run > .5 && legs < .1 ? Math.max(...reachUp) : Math.min(...reachUp), k = .025, gap = clamp((room - u.hips.position.y) / k, -1, 1), low = Math.min(room, u.hips.position.y) - k * .25 * (1 - Math.abs(gap)) ** 2;
+    u.hips.position.y += (low - u.hips.position.y) * hold;
   }
 
   // Idle: stand easy, shift weight, then scratch the back of the head.
-  if (a.idle > 0) {
-    const t = a.idle % 9, w = smooth(t, 2.6, 3.3) * (1 - smooth(t, 6.1, 6.9));
+  const itch = a.idle > 0 ? smooth(a.idle % 9, 2.6, 3.3) * (1 - smooth(a.idle % 9, 6.1, 6.9)) : 0; a.itch = a.move ? 0 : a.itch + clamp(itch - a.itch, -dt * 9, dt * 9);      // the hand comes down quickly, but not at once, when they move off
+  if (a.idle > 0 || a.itch > 0) {
+    const t = a.idle % 9, w = a.itch;
     u.hips.position.x = Math.sin(a.idle * .7) * .022 + w * .014;
     u.hips.rotation.z += Math.sin(a.idle * .7) * .03;
     u.torso.rotation.z -= w * .09 + Math.sin(a.idle * .7) * .03;
@@ -306,6 +307,8 @@ function animate(a, dt, time) {
   if (pose.arm > .001) {
     const hand = vec(pose.r), blade = vec(pose.blade).normalize();
     if (!m && !a.guard && a.drawn) hand.add(V(swing * .03, breathe * .006 + run * Math.abs(swing) * .03, swing * (-.05 - run * .1)));
+    if (!m && h.k) hand.add(V(-.09 * Math.max(0, h.body[3]), h.body[3] * .9, h.body[3] < 0 ? h.body[3] * 1.2 : 0));
+    if (!m && a.drawn) blade.applyAxisAngle(FLAT, -(h.body[0] + h.body[1] + sunk * 1.6) * (1 - run * .5));      // the point stays off the ground when they bend
     if (ow) hand.lerp(V(-.33, -.13, .1), ow * .8);
     reach(u.arms[0], -1, hand, pose.arm);
     if (pose.two * (1 - ow) > .01) {
@@ -331,11 +334,11 @@ function animate(a, dt, time) {
 
   // The cape trails behind on two springs, so it lags, swings through and settles.
   if (u.cape) {
-    const c = a.cape, up = air ? .5 + a.vy * -.05 : 0, gust = Math.sin(c0 * Math.PI * 4), step = Math.min(dt, .03);
-    const want = rolling ? .05 : .03 + run * (.36 + gust * .07) + walk * .06 + a.lean * 1.2 + up + Math.sin(time * 6.3) * (.015 + .05 * run), low = rolling ? .7 : run * (.12 - gust * .22) + up * .5 + Math.sin(time * 6.3 - 1.3) * (.02 + .12 * run);
+    const c = a.cape, up = h.up ? (.04 + .16 * smooth(h.t, .1, .4) + clamp(-a.vy, 0, 6) * .085) * h.big : 0, gust = Math.sin(c0 * Math.PI * 4), step = Math.min(dt, .03);
+    const want = rolling ? .05 : .03 + run * (.36 + gust * .07) + walk * .06 + a.lean * 1.2 + up * (1 - run * .45) + Math.sin(time * 6.3) * (.015 + .05 * run), low = rolling ? .7 : run * (.12 - gust * .22) + up * .45 + Math.sin(time * 6.3 - 1.3) * (.02 + .12 * run);
     c[1] += ((want - c[0]) * 70 - c[1] * 9) * step; c[0] += c[1] * step;
     c[3] += ((low - c[2]) * 45 - c[3] * 6 - c[1] * 2) * step; c[2] += c[3] * step;
-    u.cape[0].rotation.set(Math.max(c[0] - u.torso.rotation.x * .5, 0), 0, -a.bank * 1.2 + swing * .03);
+    u.cape[0].rotation.set(Math.max(c[0] - u.torso.rotation.x * .5, h.up || h.k ? capeClear(u) * h.k : 0, 0), 0, -a.bank * 1.2 + swing * .03);
     u.cape[1].rotation.set(clamp(c[2], -.25, .9), 0, -a.bank);
   }
   a.group.position.set(a.x, a.y + (a.base || 0), a.z);

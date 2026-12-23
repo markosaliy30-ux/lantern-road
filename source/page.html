@@ -97,6 +97,9 @@
   #glare{position:fixed;inset:0;background:radial-gradient(circle at 50% 45%,#fff 30%,#cfe0ff);opacity:0;pointer-events:none}
   #cut{position:fixed;inset:0;z-index:4;display:none;flex-direction:column;justify-content:space-between;cursor:pointer} body.vision #cut{display:flex} #cut i{height:9vh;background:#000} #cut span{position:absolute;right:28px;bottom:calc(9vh + 12px);font:18px Fell,Georgia,serif;color:rgba(243,230,198,.75);opacity:0} #cut.full span{opacity:1}
   body.vision .hud,body.vision #health,body.vision #armour,body.vision #boss,body.vision #fps,body.vision .bar,body.vision .say,body.vision .tag,body.vision #touch,body.vision #prompt,body.vision #party,body.vision #rank,body.vision #aim,body.vision #note,body.vision #decree,body.vision #glare,body.vision #typed,body.menu #decree,body.menu #typed,body.menu #glare{visibility:hidden}
+  /* hook: nuke */
+  #doom{position:fixed;left:50%;bottom:max(64px,calc(env(safe-area-inset-bottom) + 56px));transform:translateX(-50%);z-index:3;max-width:min(560px,66vw);padding:10px 20px;font:21px/1.2 Fell,Georgia,serif;text-align:center;color:#f3e6c6;background:rgba(18,9,5,.82);border:1px solid rgba(214,96,40,.6);border-radius:3px;cursor:pointer} #doom[hidden],body.menu #doom,body.vision #doom{display:none} body.touch #doom{bottom:auto;top:58%;max-width:44vw;font-size:18px} body.touch.aiming #doom,body.touch #doom{pointer-events:auto}
+  .sheet .owner{background:none;border:0;padding:12px 0;min-height:44px;font:16px Fell,Georgia,serif;color:rgba(90,56,20,.62);cursor:pointer} .sheet .owner:hover{color:#5b3a1c;text-decoration:underline}
   #touch [data-do=might]{display:none} body.mighty #touch [data-do=might]{display:grid;color:#ffdf96;border-color:#ffdf96}
   .sheet .code{gap:14px;text-align:left} .sheet .code i{flex:0 0 58px;font-style:normal;font-size:22px;letter-spacing:.06em;color:#8c2f16} .sheet .code span{flex:1} .sheet .code strong{display:block;font-weight:400} .sheet .code small{display:block;font-size:15.500px;line-height:1.15} .sheet .code.on{background:rgba(224,170,70,.28)} #cheatsays{min-height:22px;color:#8c2f16;margin:4px 0}
 </style>
@@ -112,6 +115,7 @@
 <div class="panel" id="party" hidden></div>
 <div id="prompt" hidden></div>
 <div id="aim"></div>
+<button id="doom" hidden></button>
 <div id="typed" aria-hidden="true"></div><div id="decree" role="status"></div><div id="glare"></div>
 <div id="cut"><i></i><span>Skip</span><i></i></div>
 <div id="touch" hidden>

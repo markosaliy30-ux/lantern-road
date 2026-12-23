@@ -28,6 +28,33 @@ const SHORE = `
         vec3 bank = off < .35 ? mud : stones; bank = mix(bank, vec3(.018, .034, .024) * (.8 + h1 * .4), smoothstep(-.3, -9.0, vShore) * .9);
         if (off < 1.9 + h1 * .8) diffuseColor.rgb = bank;
       }`;
+// The same ground after 22h-nuke-world.js: ash and streaks of soot running away from ground zero; in the crater layers of
+// baked earth, and on its floor a skin of glass with fire in the cracks. Only worked out while uRuin.x says so.   // hook: nuke
+const SCORCH = `uniform vec4 uRuin;
+  float ruinHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  float ruinNoise(vec2 p) { vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f); return mix(mix(ruinHash(i), ruinHash(i + vec2(1, 0)), f.x), mix(ruinHash(i + vec2(0, 1)), ruinHash(i + vec2(1, 1)), f.x), f.y); }
+  void scorch(inout vec3 c, inout vec3 glow, vec2 w) {
+    vec2 d = w - uRuin.zw; float r = length(d), k = r / ${NUKE.hole.toFixed(1)}, a = atan(d.y, d.x), grain = ruinHash(floor(w * 9.14)), old = dot(c, vec3(.4, .5, .1));
+    float drift = ruinNoise(w * .16) * .6 + ruinNoise(w * .7) * .4, ray = ruinNoise(vec2(a * 14.0, r * .035)) * .65 + ruinNoise(vec2(a * 43.0, r * .06)) * .35;
+    vec3 ash = drift > .62 ? vec3(.135, .122, .108) : drift > .42 ? vec3(.066, .055, .046) : vec3(.030, .024, .020);
+    ash = mix(ash, ray > .56 ? vec3(.018, .014, .012) : ray < .36 ? vec3(.15, .13, .11) : ash, smoothstep(190.0, 60.0, r) * .75);
+    c = ash * (.62 + old * 3.2 + grain * .3);
+    if (grain > .985) glow += vec3(.9, .2, .03) * uRuin.y * step(.55, drift);
+    if (k > 1.12) return;
+    float edge = k + (drift - .5) * .22, band = floor(fract(edge * 9.0) * 3.0);
+    vec3 wall = (band < 1.0 ? vec3(.095, .058, .038) : band < 2.0 ? vec3(.052, .036, .028) : vec3(.12, .085, .058)) * (.6 + ruinNoise(vec2(a * 60.0, r * .5)) * .55 + grain * .22);
+    float gully = ruinNoise(vec2(a * 17.0, r * .05)) * .6 + ruinNoise(vec2(a * 41.0, r * .09)) * .4, steep = smoothstep(.42, .62, k) * smoothstep(1.06, .92, k);      // the walls: washed out in gullies, and lit from one side
+    wall *= mix(1.25, (.30 + 1.9 * smoothstep(.28, .72, gully)) * (1.0 - .62 * dot(d / max(r, .1), normalize(vec2(15.0, 5.0)))), steep);
+    float melt = smoothstep(.72, .5, edge);
+    c = mix(c, wall, smoothstep(1.1, .98, edge)); c = mix(c, vec3(.022, .030, .028) * (.6 + grain * .5 + step(.93, grain) * 3.0), melt);
+    if (edge > .86) return;
+    vec2 q = w * .34 + vec2(ruinNoise(w * .8), ruinNoise(w * .8 + 7.0)) * .55, id = floor(q); float n1 = 9.0, n2 = 9.0;      // plates of glass: how near the crack between two of them
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = id + vec2(i, j); float l = distance(q, g + .15 + .7 * vec2(ruinHash(g), ruinHash(g + 31.0))); if (l < n1) { n2 = n1; n1 = l; } else n2 = min(n2, l); }
+    float crack = n2 - n1, hot = uRuin.y * smoothstep(.84, .15, edge + (1.0 - uRuin.y) * .25);
+    glow += (crack < .05 ? vec3(1.25, .52, .12) : crack < .12 ? vec3(.85, .17, .025) : crack < .24 ? vec3(.24, .035, .006) : vec3(.05, .008, .002)) * hot;
+    c *= 1.0 - .5 * hot;
+  }\n`;
+const burntGround = '\n      if (uRuin.x > .5) scorch(diffuseColor.rgb, totalEmissiveRadiance, vPlace);';
 // Large stepped patches of lusher and drier colour, so the texture never looks repeated.
 const turf = (material, shore = false) => {
   material.onBeforeCompile = s => {
@@ -35,7 +62,8 @@ const turf = (material, shore = false) => {
       vec2 at = floor(vMapUv * 128.0) / 128.0 * 7.0;
       float patchy = sin(at.x*.31 + sin(at.y*.23)*1.5) * sin(at.y*.27) + sin(at.x*.11 + at.y*.17);
       patchy += (fract(sin(dot(floor(vMapUv * 128.0), vec2(12.9898, 78.233))) * 43758.5453) - .5) * .5;
-      diffuseColor.rgb *= patchy > .75 ? vec3(1.2, 1.08, .82) : patchy < -.7 ? vec3(.82, .93, .95) : vec3(1.0);${shore ? SHORE : ''}`);
+      diffuseColor.rgb *= patchy > .75 ? vec3(1.2, 1.08, .82) : patchy < -.7 ? vec3(.82, .93, .95) : vec3(1.0);${shore ? SHORE : ''}`).replace('#include <color_fragment>', '#include <color_fragment>' + burntGround); s.fragmentShader = 'varying vec2 vPlace;\n' + SCORCH + s.fragmentShader;      // hook: nuke
+    s.vertexShader = 'varying vec2 vPlace;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = (modelMatrix * vec4(position, 1.0)).xz;');      // hook: nuke
     if (shore) { s.vertexShader = 'attribute float shore; varying float vShore;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvShore = shore;'); s.fragmentShader = 'varying float vShore;\n' + s.fragmentShader; }
   };
   material.customProgramCacheKey = () => 'turf' + shore;

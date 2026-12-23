@@ -2,7 +2,7 @@
 // Players connect to each other directly (WebRTC). A public meeting server (PeerJS) only introduces them, by room code.
 // Everything that arrives is checked before use: numbers must be numbers, and names must be ones this game knows.
 const PEER_LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', PEER_HASH = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
-const LETTERS_OK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAME_VERSION = 6, MOST = 4, near2 = v => Math.round(v * 100) / 100;
+const LETTERS_OK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAME_VERSION = 7, MOST = 4, near2 = v => Math.round(v * 100) / 100;
 const roomInLink = (location.hash.match(/room=([A-Za-z0-9]{5})\b/) || [])[1]?.toUpperCase() || '';
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => typeof v === 'number' && Number.isFinite(v);
 const cleanName = s => String(s ?? '').replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 14) || 'Traveller';
@@ -34,7 +34,7 @@ function addFriend(id, name, look) {
 function dropFriend(a) { if (!a) return; undress(a); scene.remove(a.group); a.tag.remove(); friends.splice(friends.indexOf(a), 1); drawParty(); }
 function redress(a, look, plated = a.plated) { a.look = cleanLook(look); a.plated = plated; undress(a); a.model = makeCharacter(dressed(a.look, { npc: true, plated })); a.group.add(a.model); }
 const packBody = a => [near2(a.x), near2(a.z), near2(a.y), near2(a.heading), near2(a.speed), near2(a.along[0]), near2(a.along[1]), a.move || '', a.seq || 0, near2(a.t), (a.drawn ? 1 : 0) | (a.guard ? 2 : 0) | (a.down > 0 ? 4 : 0) | (a.armed && a.disarmed ? 8 : 0), Math.round(a.hp), a.house ? a.house.id : -1, near2(a.base || 0)];
-const packHero = a => [...packBody(a), a.storey === 'upper' ? 2 : a.storey === 'stairs' ? 1 : 0, a.plated ? 1 : 0, a.task?.name === 'chair' ? 1 : 0, a.act?.name || '', a.torch ? 1 : 0, (a.cave ? 1 : 0) | (a.swim ? 2 : 0) | (a.fly ? 4 : 0) | packCharms(a), near2(a.size || 1), near2(a === mine ? yaw : a.view ?? a.heading + Math.PI)];      // hook: beasts (which way the camera looks)
+const packHero = a => [...packBody(a), a.storey === 'upper' ? 2 : a.storey === 'stairs' ? 1 : 0, a.plated ? 1 : 0, a.task?.name === 'chair' ? 1 : 0, a.act?.name || '', a.torch ? 1 : 0, (a.cave ? 1 : 0) | (a.swim ? 2 : 0) | (a.fly ? 4 : 0) | packCharms(a), near2(a.size || 1), near2(a === mine ? yaw : a.view ?? a.heading + Math.PI), near2(a.vy || 0)];      // hook: beasts (which way the camera looks)
 const goodBody = s => Array.isArray(s) && s.length >= 14 && [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13].every(i => num(s[i])) && (s[7] === '' || own(MOVES, s[7]));
 function heardBody(a, s) {
   const [x, z] = s[13] < -20 ? [s[0], s[1]] : keepOnLand(s[0], s[1], 0), p = a.to, now = performance.now() / 1000, gap = p ? clamp(now - p.at, .03, 1.2) : 1;
@@ -47,11 +47,27 @@ function heardBody(a, s) {
   if (!a.move) a.drawn = !!(s[10] & 1);
   a.guard = !!(s[10] & 2) && !a.move; a.down = s[10] & 4 ? 1 : 0; a.disarmed = !!(s[10] & 8); a.hp = clamp(s[11], 0, a.max); a.house = HOUSES[s[12]] || null;
 }
+// A friend's jump is played here from its beginning, as one smooth arc, instead of being pieced together from a few heights a second.
+function heardJump(a, vy) {
+  const y = a.to.y, pull = pullOf(a), v = Math.sqrt((vy || 0) ** 2 + 2 * pull * y);
+  if (vy === null || a.swim || a.fly || a.down > 0) { a.arc = a.spring = null; return; }
+  if (y <= .02) { a.leapt = false; return; }
+  if (a.arc) { if (Math.abs(v - a.arc.v) > .5 + a.arc.v * .12) { if (vy > 0 && a.vy < 0) a.arc.again = v; else a.arc = null; } }      // jumped again, or thrown: not the arc that was expected
+  else if (vy > .3 && a.y === 0 && v < 11) startArc(a, v, a.move || y > 1 ? 0 : CROUCH);
+}
+function startArc(a, v, wait) { a.arc = { v }; a.leapt = true; a.spring = wait ? { t: wait, v } : null; if (!wait) a.vy = v; }
+function flyArc(a, dt) {
+  if (a.spring) { if ((a.spring.t -= dt) > 0) return; a.vy = a.spring.v; a.spring = null; }
+  a.vy -= pullOf(a) * dt; a.y = Math.max(0, a.y + a.vy * dt);
+  if (a.y === 0) { const next = a.arc.again; a.arc = null; a.vy = 0; if (next) startArc(a, next, CROUCH); }
+}
 function follow(a, dt) {                               // glide toward where they were last heard to be
   const t = a.to; if (!t || a.freeze > 0) return;
   t.age += dt; const k = 1 - Math.exp(-dt * 12), on = Math.min(t.age, .22);
   a.x += (t.x + t.vx * on - a.x) * k; a.z += (t.z + t.vz * on - a.z) * k; a.speed += ((t.age > .8 ? 0 : t.speed) - a.speed) * k; turnTo(a, t.h, dt * 13); a.along = mixTo(a.along, t.along, k);
-  a.y += (t.y - a.y) * Math.min(1, dt * 22); if (a.y < .015) a.y = 0; a.vy = t.y > .02 ? -.5 : 0; a.base = (a.base || 0) + (t.base - (a.base || 0)) * k;
+  if (a.arc) flyArc(a, dt);
+  else { const was = a.y; if (!a.leapt || t.age > .5) a.y += (t.y - a.y) * Math.min(1, dt * 22); if (a.y < .015) a.y = 0; a.vy = a.y && dt ? a.vy + ((a.y - was) / dt - a.vy) * Math.min(1, dt * 14) : 0; }      // leapt: already down here, though the last word had them in the air
+  a.base = (a.base || 0) + (t.base - (a.base || 0)) * k;
   if (a.speed > .3) for (const h of HOUSES) if (Math.abs(h.x - a.x) < 5 && Math.abs(h.z - a.z) < 5) { const [x, z] = toLocal(h, a.x, a.z); if (Math.abs(x) < 1 && Math.abs(z - h.d / 2) < 1.6) h.door.hold = .5; }
 }
 function updateFriends(dt, time) {
@@ -83,7 +99,7 @@ function raise(n) {
   if (n.boss) resetBoss(); else if (n.fiend) fiendVanish(n, 8);
 }
 function heardNpc(m) {
-  const n = Array.isArray(m) && npcs[m[0]], s = n && m.slice(1); if (!n || !goodBody(s) || !num(s[14])) return;
+  const n = Array.isArray(m) && npcs[m[0]], s = n && m.slice(1); if (!n || !goodBody(s) || !num(s[14]) || doomsday.kept.has(n)) return;                 // hook: nuke (fallen here already)
   const F = s[14];
   if (n.dead) { if (n.bandit && F & 16) return; raise(n); }      // the host only sends the living, so this one is alive after all
   heardBody(n, s); if (n.grendel && n.cave !== s[13] < -20) { n.cave = !n.cave; n.x = n.to.x; n.z = n.to.z; n.base = n.to.base; }      // above or below: the picture of him follows at once
@@ -106,7 +122,7 @@ function sendWorld() {
   for (const [id, c] of net.conns) {
     const a = byId(id); if (!a?.to || !c.open || c.dataChannel?.bufferedAmount > 200000) continue;                  // a slow line: skip one rather than pile up
     const list = npcs.filter((n, i) => !n.dead && (Math.hypot(n.x - a.x, n.z - a.z) < 48 ? !n.gone || net.tick % 12 === i % 12 : net.tick % 12 === i % 12)).map(packNpc);
-    send(c, { k: 'world', p: [mine, ...friends].filter(f => f.id !== id).map(f => [f === mine ? 0 : f.id, packHero(f)]), n: list, b: [boss.state, Math.round(boss.hp), portcullis.shut ? 1 : 0], h: honour.score, r: robbery.state === 'robbing' ? npcs.indexOf(robbery.victim) : -1, d: net.duel ? 1 : 0, x: net.charms ? 1 : 0, l: cheat.loose ? 1 : 0, c: Math.round(day.t * 1e4) / 1e4, f: [fiend.state, fiend.prey ? (fiend.prey === mine ? 0 : fiend.prey.id) : -1, near2(fiend.out || 0)], g: packGrendel() });      // hook: beasts (g)
+    send(c, { k: 'world', p: [mine, ...friends].filter(f => f.id !== id).map(f => [f === mine ? 0 : f.id, packHero(f)]), n: list, b: [boss.state, Math.round(boss.hp), portcullis.shut ? 1 : 0], h: honour.score, r: robbery.state === 'robbing' ? npcs.indexOf(robbery.victim) : -1, d: net.duel ? 1 : 0, x: net.charms ? 1 : 0, l: cheat.loose ? 1 : 0, c: Math.round(day.t * 1e4) / 1e4, f: [fiend.state, fiend.prey ? (fiend.prey === mine ? 0 : fiend.prey.id) : -1, near2(fiend.out || 0)], g: packGrendel(), e: doomsday.on ? near2(doomsday.t) : -1 });      // hook: beasts (g), nuke (e)
   }
 }
 function heardWorld(m) {
@@ -116,6 +132,7 @@ function heardWorld(m) {
   if (Array.isArray(m.b) && num(m.b[1])) { boss.state = ['wait', 'rise', 'roar', 'fight', 'reel', 'dead'].includes(m.b[0]) ? m.b[0] : 'wait'; if (!boss.dead) boss.hp = clamp(m.b[1], 0, boss.max); portcullis.shut = !!m.b[2]; }
   if (num(m.c)) { const off = ((m.c - day.t + 1.5) % 1 + 1) % 1 - .5; day.t = (day.t + (Math.abs(off) > .004 ? off : off * .1) + 1) % 1; }
   if (Array.isArray(m.f) && FIEND_STATES.includes(m.f[0])) { fiend.state = m.f[0]; fiend.prey = m.f[1] < 0 ? null : byId(m.f[1]) || null; fiend.out = num(m.f[2]) ? clamp(m.f[2], -1, 1) : 0; }
+  if (num(m.e)) hearDoom(m.e);                         // hook: nuke
   heardGrendel(m.g);                                   // hook: beasts
   if (num(m.h) && m.h !== honour.score) { honour.score = clamp(m.h, -100, 100); showRank(); }
   robbery.victim = npcs[m.r] || null; robbery.state = robbery.victim ? 'robbing' : 'none'; net.duel = !!m.d; net.charms = !!m.x; cheat.loose = !!m.l;
@@ -124,7 +141,7 @@ function heardHero(a, s) {
   if (!a || a === mine || !goodBody(s)) return;
   const act = own(ACTS, s[17]) ? s[17] : null, sits = !!s[16];
   const deep = a.cave; heardBody(a, s); a.torch = !!s[18]; a.cave = !!(s[19] & 1); if (!!deep !== a.cave) { a.base = a.to.base; a.y = a.to.y; }      // hook: mere
-   a.swim = !!(s[19] & 2); heardCharms(a, s[19], s[20]); if (num(s[21])) a.view = s[21]; a.storey = ['lower', 'stairs', 'upper'][s[14]] || 'lower'; if (!!s[15] !== !!a.plated) redress(a, a.look, !!s[15]);
+   a.swim = !!(s[19] & 2); heardCharms(a, s[19], s[20]); if (num(s[21])) a.view = s[21]; heardJump(a, num(s[22]) ? clamp(s[22], -40, 12) : null); a.storey = ['lower', 'stairs', 'upper'][s[14]] || 'lower'; if (!!s[15] !== !!a.plated) redress(a, a.look, !!s[15]);
   if (sits !== !!a.task) { a.task = sits ? { name: 'chair' } : null; a.taskFor = 0; }
   if (act && a.act?.name !== act) a.act = { name: act, length: act === 'pray' ? 5 : 1.6, t: 0 }; else if (!act) a.act = null;
 }
@@ -227,7 +244,7 @@ function welcome(c, m) {                               // the host hears from a 
   const id = [1, 2, 3].find(i => !net.conns.has(i)), a = c.friend = addFriend(id, m.name, m.l); net.conns.set(id, c); c.on('close', () => { if (net.conns.get(id) === c) hangUp(id); });
   const [x, z] = mine.house ? toWorld(mine.house, 0, mine.house.d / 2 + 1.6) : inCourtyard(mine) ? [0, -89] : [mine.x, mine.z];
   a.x = x; a.z = z;
-  send(c, { k: 'welcome', id, x: near2(x), z: near2(z), h: honour.score, players: [[0, mine.name, LOOK], ...friends.filter(f => f !== a).map(f => [f.id, f.name, f.look])], dead: npcs.map((n, i) => n.dead && !n.bandit ? i : -1).filter(i => i >= 0), scars: armoury ? armoury.scars() : [], graves: graves.map(g => [near2(g.x), near2(g.z), near2(g.turn || 0), g.name]) });
+  send(c, { k: 'welcome', id, x: near2(x), z: near2(z), h: honour.score, players: [[0, mine.name, LOOK], ...friends.filter(f => f !== a).map(f => [f.id, f.name, f.look])], dead: npcs.map((n, i) => n.dead && !n.bandit && !doomsday.kept.has(n) ? i : -1).filter(i => i >= 0), scars: armoury ? armoury.scars() : [], graves: graves.map(g => [near2(g.x), near2(g.z), near2(g.turn || 0), g.name]) });
   toAll({ k: 'join', id, name: a.name, l: a.look }, id); note(a.name + ' has joined'); drawFriends();
 }
 function hangUp(id) { const c = net.conns.get(id), a = byId(id); net.conns.delete(id); try { c?.close(); } catch { /* already gone */ } if (a && a !== mine) { note(a.name + ' has left'); dropFriend(a); } toAll({ k: 'bye', id }); drawFriends(); }
@@ -251,6 +268,7 @@ async function joinRoad(code) {
   });
 }
 function arrive(m, c, code) {
+  mendDoom();                                          // hook: nuke
   Object.assign(net, { on: true, guest: true, host: false, id: m.id, code, quiet: 0, lost: false, away: false, own: honour.score, busy: '' }); net.conns.set(0, c); mine.id = m.id;
   if (seat) standUp();
   GANG.forEach(b => { if (!b.dead) b.gone = true; }); robbery.state = 'none'; robbery.victim = null;

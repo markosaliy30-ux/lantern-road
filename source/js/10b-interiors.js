@@ -266,6 +266,7 @@ function load(h) {
 }
 const doorSpot = matrix(V(0, 0, 0)), hidden0 = new THREE.Matrix4().makeScale(0, 0, 0);
 function updateDoors(dt) {
+  if (doomsday.ruined && !mine.house) return loaded ? load(null) : undefined;      // hook: nuke
   let near = null, best = 5;
   for (const h of HOUSES) {
     if (Math.abs(h.x - hero.x) > 60 || Math.abs(h.z - hero.z) > 60) { if (h.door.drawn >= 0) continue; }

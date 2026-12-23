@@ -2,7 +2,7 @@
 
 A 3D medieval game in one web page: walk a lantern-lit road, visit two towns, earn or ruin your honour, change your looks at the barber-surgeon's, and fight the Ashen Warden at the Last Gate. Climb the mountain in the north-west to the wizard's tower and see the whole land from its lookout. Day turns to night, and something in the Dark Wood only comes out after dark. In the south-west lies a great mere with a whirlpool in it. What is underneath is for you to find.
 
-Plays in Chrome on a computer, with on-screen buttons on phones and tablets. Up to four friends can play together with a room code. It needs an internet connection to load. Contains cartoon blood, dismemberment, muffled screams, scary chases and jump scares.
+Plays in Chrome on a computer, with on-screen buttons on phones and tablets. Up to four friends can play together with a room code. It needs an internet connection to load. Contains cartoon blood, dismemberment, muffled screams, scary chases, jump scares and a bright flash.
 
 | Key | What it does |
 | --- | --- |

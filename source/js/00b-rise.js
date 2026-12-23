@@ -19,10 +19,12 @@ hillMap.minFilter = hillMap.magFilter = THREE.LinearFilter; hillMap.clone = () =
 const hillsOn = new THREE.Vector2(1, 0); hillsOn.clone = () => hillsOn;
 // Small plants and stones shrink into the ground at the end of their range instead of vanishing: how far, for small things and for large.
 const reachOf = new THREE.Vector2(44, 90); reachOf.clone = () => reachOf;
-const HILLS = { tHills: { value: hillMap }, uHills: { value: hillsOn }, uReach: { value: reachOf } };
+// The land in ruins (22h-nuke-world.js). x: nothing stands nearer to ground zero than this (0: all is whole); y: heat left in the crater; z, w: ground zero.
+const ruinLook = new THREE.Vector4(0, 0, 0, 0); ruinLook.clone = () => ruinLook;      // hook: nuke
+const HILLS = { tHills: { value: hillMap }, uHills: { value: hillsOn }, uReach: { value: reachOf }, uRuin: { value: ruinLook } };      // hook: nuke (uRuin)
 for (const kind of ['basic', 'lambert', 'phong', 'standard', 'physical', 'toon', 'matcap', 'points', 'dashed', 'depth', 'distanceRGBA', 'sprite', 'normal']) Object.assign(THREE.ShaderLib[kind].uniforms, HILLS);
 THREE.ShaderChunk.hills = `
-  uniform sampler2D tHills; uniform vec2 uHills, uReach; vec3 hill = vec3(0.0);
+  uniform sampler2D tHills; uniform vec2 uHills, uReach; uniform vec4 uRuin; vec3 hill = vec3(0.0);
   float standing(float reach, vec3 foot) { return 1.0 - smoothstep(reach * .78, reach, distance(cameraPosition.xz, foot.xz)); }
   vec3 hillAt(vec3 w) {                                // height, climb along x, climb along z
     if (modelMatrix[0][3] > 5e-7) return vec3(modelMatrix[1][3] * 1e6, 0.0, 0.0);     // lifted whole: see below
@@ -40,7 +42,7 @@ const LEAN = 'vNormal = normalize(vNormal - (viewMatrix * vec4(hill.y, 0.0, hill
     #endif`);
   swap('project_vertex', 'mvPosition = instanceMatrix * mvPosition;', `
     #ifdef REACH
-      mvPosition.xyz *= standing(uReach[REACH], (modelMatrix * instanceMatrix[3]).xyz);
+      vec3 foot = (modelMatrix * instanceMatrix[3]).xyz; mvPosition.xyz *= standing(uReach[REACH], foot) * step(uRuin.x, distance(foot.xz, uRuin.zw));
     #endif
     mvPosition = instanceMatrix * mvPosition;`);
   swap('worldpos_vertex', 'worldPosition = modelMatrix * worldPosition;', 'worldPosition = modelMatrix * worldPosition; worldPosition.y += hill.x; worldPosition.w = 1.0;');
