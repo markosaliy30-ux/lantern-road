@@ -68,9 +68,9 @@ function updateBars() {
   $('health').firstElementChild.style.width = hero.hp / hero.max * 100 + '%';
   npcs.forEach((n, i) => {
     const show = (n.angry || n.hp < n.max) && n.group.visible && !n.inside && !n.dead && !n.boss;
-    const p = V(n.x, n.y + 2.05, n.z).project(camera);
+    const p = V(n.x, (n.base || 0) + n.y + (n.fiend ? 2.75 : 2.05), n.z).project(camera);
     bars[i].hidden = !show || p.z > 1;
-    const q = V(n.x, n.y + 2.2, n.z).project(camera), b = bubbles[i];
+    const q = V(n.x, (n.base || 0) + n.y + 2.2, n.z).project(camera), b = bubbles[i];
     b.hidden = n.talk <= 0 || n.boss || q.z > 1 || !n.group.visible;
     if (!b.hidden) {
       b.textContent = n.words;

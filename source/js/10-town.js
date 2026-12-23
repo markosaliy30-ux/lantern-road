@@ -31,7 +31,7 @@ let houseTag = 0;
       }
       speck(g, 260, ['rgba(35,15,8,.3)', 'rgba(110,125,60,.4)', 'rgba(230,170,130,.2)'], 3, 5);
     })),
-    glass: new THREE.MeshBasicMaterial({ map: tex('#ffc872', g => {   // leaded panes, warmer in the middle
+    glass: windowPanes[0] = new THREE.MeshBasicMaterial({ map: tex('#ffc872', g => {   // leaded panes, warmer in the middle
       const r = g.createRadialGradient(64, 74, 6, 64, 64, 84); r.addColorStop(0, '#ffe3a0'); r.addColorStop(1, '#b9702c'); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
       g.strokeStyle = '#3a2614'; g.lineWidth = 3; for (let i = -128; i < 256; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 128, 128); g.moveTo(i + 128, 0); g.lineTo(i, 128); g.stroke(); }
     }) }),
@@ -315,11 +315,11 @@ let houseTag = 0;
   for (const c of chimneys) for (let i = 0; i < PUFFS; i++) { at.push(c.x, c.y, c.z); ages.push(i / PUFFS + rand() * .05); }
   smokeGeo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); smokeGeo.setAttribute('age', new THREE.Float32BufferAttribute(ages, 1));
   const smoke = new THREE.Points(smokeGeo, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { uTime: wind },
+    transparent: true, depthWrite: false, uniforms: { uTime: wind, uLight: daylight },
     vertexShader: `attribute float age; uniform float uTime; varying float t; varying float far;
       void main(){ t = fract(age + uTime*.085); vec3 p = position; p.y += t*4.2; p.x += t*t*1.7 + sin(uTime*.7 + age*20.0)*.25*t; p.z += sin(uTime*.5 + age*31.0)*.3*t;
         vec4 m = viewMatrix*vec4(p,1.0); far = -m.z; gl_Position = projectionMatrix*m; gl_PointSize = min((.35 + t*1.5) * 620.0 / far, 160.0); }`,
-    fragmentShader: `varying float t; varying float far; void main(){ float d = length(gl_PointCoord - .5)*2.0; float a = (1.0-smoothstep(.1,1.0,d)) * smoothstep(0.0,.08,t) * (1.0-t) * .3 * (1.0-smoothstep(45.0,80.0,far)); if(a<.004) discard; gl_FragColor = vec4(vec3(.62,.54,.47), a);\n#include <colorspace_fragment>\n}`
+    fragmentShader: `uniform vec3 uLight; varying float t; varying float far; void main(){ float d = length(gl_PointCoord - .5)*2.0; float a = (1.0-smoothstep(.1,1.0,d)) * smoothstep(0.0,.08,t) * (1.0-t) * .3 * (1.0-smoothstep(45.0,80.0,far)); if(a<.004) discard; gl_FragColor = vec4(vec3(.62,.54,.47) * uLight, a);\n#include <colorspace_fragment>\n}`
   }));
   smoke.geometry.computeBoundingSphere(); smoke.geometry.boundingSphere.radius += 5; scene.add(smoke);
 

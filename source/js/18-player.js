@@ -64,7 +64,7 @@ function roll() {
   if (hero.down > 0 || hero.y > 0 || hero.rollWait > 0 || (m && !m.hit) || (m && hero.t > m.hit[0] - .06 && hero.t < m.hit[1])) return;
   rollAsked = true;
 }
-const slippery = () => hero.move === 'roll' && hero.t > .04 && hero.t < .54;
+const slippery = () => hero.move === 'roll' && hero.t > .04 && hero.t < .58;
 
 // What people say. The words and the voices come from lines.json and the voices folder.
 const LINES = /*LINES*/;
@@ -123,8 +123,10 @@ function hurt(victim, from, damage, move = {}) {
   if (victim !== hero && victim.hp === 0) { if (!victim.bandit) alarm(victim); return die(victim, from, from.move); }
   if (victim !== hero) {
     if (victim.quiet <= 0) say(victim, victim.bandit ? 'bandit' : victim.armed ? 'fight' : 'hit', true);
+    if (victim.fiend) victim.call = 0;
     if (!victim.armed) gesture(victim, 'flinch', 1); else victim.act = null;
     if (victim.mourn) { victim.mourn = null; victim.weeping = false; }
+    if (victim.fiend) { if (victim.state !== 'chase') { victim.state = 'chase'; victim.hunt = 0; victim.prey = from; } }
     leaveTask(victim);
     victim.angry = victim.armed; victim.scared = victim.armed ? 0 : 7; victim.calm = 0;
     if (victim.move && victim.move !== 'draw' && (heavy || !MOVES[victim.move].hit || victim.t < MOVES[victim.move].hit[0])) victim.move = null;

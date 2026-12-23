@@ -3,16 +3,18 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const $ = id => document.getElementById(id);
 const HALF = 84;                       // half the width of the first part of the map: road, town and woods
-const LAND = { x0: -180, x1: 132, z0: -148, z1: 84 };   // the whole map, with farmland to the east and north and Brackenford to the west
+const SHIRE = { x0: -180, x1: 132, z0: -148, z1: 84 };  // farmland to the east and north, and Brackenford to the west
+const NOOK = { x0: -276, x1: -84, z0: -260, z1: -68 };   // the north-west corner: the dark wood, the mountain and the wizard's tower
+const LAND = { x0: NOOK.x0, x1: SHIRE.x1, z0: NOOK.z0, z1: SHIRE.z1 };   // a box round the whole map
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xd9b896, 38, 115);
-const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 300);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 900);
 
 // Sky: a big sphere with a vertical colour gradient.
 const sky = new THREE.Mesh(

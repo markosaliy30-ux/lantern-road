@@ -185,13 +185,14 @@ function makeCharacter(look) {
 
   const root = new THREE.Group(), bones = [];
   const bone = (parent, x, y, z) => { const b = new THREE.Bone(); b.position.set(x, y, z); parent.add(b); bones.push(b); return b; };
-  const hips = bone(root, 0, .95, 0), torso = bone(hips, 0, .04, 0), head = bone(torso, 0, .57, 0);
+  const lank = look.fiend ? { leg: 1.42, arm: 1.5 } : { leg: 1, arm: 1 }, taller = .83 * (lank.leg - 1);
+  const hips = bone(root, 0, .95 + taller, 0), torso = bone(hips, 0, .04, 0), head = bone(torso, 0, .57, 0);
   const legs = [-1, 1].map(s => {                      // hip at 0.92 m, knee 0.50, ankle 0.09
-    const hip = bone(hips, s * .095, -.03, 0), knee = bone(hip, 0, -.42, 0);
-    return { hip, knee, foot: bone(knee, 0, -.41, 0) };
+    const hip = bone(hips, s * .095, -.03, 0), knee = bone(hip, 0, -.42 * lank.leg, 0);
+    return { hip, knee, foot: bone(knee, 0, -.41 * lank.leg, 0) };
   });
   const arms = [-1, 1].map(s => {                      // shoulder at 1.42 m, elbow 1.12, wrist 0.85
-    const shoulder = bone(torso, s * .2, .43, 0), elbow = bone(shoulder, s * .04, -.3, 0), wrist = bone(elbow, s * .012, -.27, .012);
+    const shoulder = bone(torso, s * .2, .43, 0), elbow = bone(shoulder, s * .04, -.3 * lank.arm, 0), wrist = bone(elbow, s * .012, -.27 * lank.arm, .012);
     const fingers = bone(wrist, 0, -.065, .004);
     return { shoulder, elbow, wrist, fingers, tips: bone(fingers, 0, -.036, 0) };
   });
@@ -209,6 +210,10 @@ function makeCharacter(look) {
     const p = geo.attributes.position, ids = [], w = [];
     for (let i = 0; i < p.count; i++) {
       const [a, b = a, t = 0] = typeof weigh === 'function' ? weigh(p.getX(i), p.getY(i), p.getZ(i)) : [weigh];
+      if (look.fiend) {                                // stretch the limbs in place: longer from hip to ankle and from shoulder to wrist
+        const y = p.getY(i), limb = arms.some(m => a === m.shoulder || a === m.elbow || a === m.wrist || a === m.fingers || a === m.tips);
+        p.setY(i, limb ? (y > 1.42 ? y : y > .85 ? 1.42 - (1.42 - y) * lank.arm : 1.42 - .57 * lank.arm + (y - .85) * 1.0) + taller : y < .09 ? y : y < .92 ? .09 + (y - .09) * lank.leg : y + taller);
+      }
       ids.push(index.get(a), index.get(b), 0, 0); w.push(1 - t, t, 0, 0);
     }
     geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(ids, 4));
@@ -223,7 +228,7 @@ function makeCharacter(look) {
     pieces = [];
     root.add(mesh);
     mesh.bind(skeleton, new THREE.Matrix4());
-    mesh.boundingSphere = new THREE.Sphere(V(0, 1, 0), 1.7);
+    mesh.boundingSphere = new THREE.Sphere(V(0, 1, 0), look.fiend ? 2.8 : 1.7);
     mesh.castShadow = true;
     mesh.layers.set(1);                                // drawn only in the pixel pass
     return mesh;
@@ -290,7 +295,7 @@ function makeCharacter(look) {
   });
 
   // ----- Head -----
-  const skull = sculptHead({ jaw: soft ? .92 : guard ? 1.06 : 1, nose: look.nose ?? (soft ? .8 : 1), age: look.age ?? 0 });
+  const HAIR0 = ['hair', 2, 2], skull = sculptHead({ jaw: look.fiend ? 1.14 : soft ? .92 : guard ? 1.06 : 1, nose: look.nose ?? (soft ? .8 : 1), age: look.age ?? 0 });
   const surface = skull.clone(); surface.userData = skull.userData;
   const lip = new THREE.Color(soft ? 0xb04a48 : 0xa35a4a), blush = new THREE.Color(0xc2604a), base = new THREE.Color(skin), stubble = new THREE.Color(hair);
   part(skull, (x, y, z) => {
@@ -302,13 +307,27 @@ function makeCharacter(look) {
     if (!soft && y < 1.632) c.lerp(stubble, .16);
     return c;
   }, head);
+  if (look.fiend) {                                    // eyes too wide open, heavy brows, and far too many teeth
+    const front = x => .03 + .066 * Math.sqrt(Math.max(0, 1 - (x / .066) ** 2));
+    for (const s of [-1, 1]) {
+      part(at(oval(.0275, .0265, .008), s * .034, 1.692, .0835, 0, s * .22), tint(skin, .5), head);
+      part(at(oval(.0225, .0225, .0165), s * .0335, 1.692, .086, 0, s * .1), 0xfaf6ec, head); part(at(oval(.0088, .0088, .004), s * .033, 1.691, .1015), 0x4a2c16, head); part(at(oval(.0046, .0046, .003), s * .033, 1.691, .1045), 0x050303, head);
+    }
+    const wide = .05, smile = x => 1.6 + (x / wide) ** 2 * .02;
+    for (let i = -8; i <= 8; i++) { const x = i / 8 * wide, h = .0125 * (1 - (x / wide) ** 2 * .55); part(at(box(.0072, h * 2 + .009, .006), x, smile(x), front(x) + .002, 0, x * 9), 0x2a0808, head); if (Math.abs(i) < 8) for (const e of [-1, 1]) part(at(box(.0058, h * .92, .006), x, smile(x) + e * h * .52, front(x) + .0055, 0, x * 9), i % 3 ? 0xf6f0dc : 0xe6dcb8, head); }
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) part(at(box(.004, .03, .004), s * (.057 + i * .002), 1.625 - i * .008, front(.05) - .004 - i * .006, 0, s * .8, s * .35), tint(skin, .62), head);
+    for (let i = 0; i < 92; i++) {                     // short tight curls
+      const a = i * 2.39996, t = (i + .5) / 92, y = 1.826 - t * .15, r = Math.sqrt(Math.max(.02, 1 - ((y - 1.7) / .135) ** 2)), x = Math.sin(a) * .09 * r, z = Math.cos(a) * .108 * r - .012; if (z > .03 && y < 1.752) continue;
+      part(at(oval(.0165 + (i % 3) * .003, .014, .0165), x, y, z, i, i * 1.7), tint(hair, .75 + (i % 5) * .16), head, HAIR0);
+    }
+  }
   for (const s of [-1, 1]) {
     const e = s * .031;
     part(at(oval(.0155, .0082, .007), e, 1.691, .0835, 0, s * .2), 0xf2ede2, head);
     part(at(oval(.0072, .0076, .004), e - s * .001, 1.691, .0895, 0, s * .12), look.eyes ?? 0x4f6b52, head);
     part(at(oval(.0036, .0038, .003), e - s * .001, 1.691, .0925, 0, s * .12), 0x0e0a08, head);
     part(at(box(.036, .0045, .008), e, 1.7, .0895, .2, s * .22, s * -.06), 0x2a1a14, head);      // lashes and lid
-    part(at(box(.04, .0085, .009), s * .032, 1.716, .0965, 0, s * .28, s * (look.stern ?? guard ? -.04 : .1)), tint(hair, .85), face.brows[(s + 1) / 2], ['hair', 1, 1]);
+    part(at(look.fiend ? box(.05, .0145, .013) : box(.04, .0085, .009), s * .032, look.fiend ? 1.722 : 1.716, .0965, 0, s * .28, s * (look.stern ?? guard ? -.04 : .1)), tint(hair, .85), face.brows[(s + 1) / 2], ['hair', 1, 1]);
     part(at(box(.018, .0036, .007), s * .0088, 1.6135, .1), 0x5a241e, face.lips[(s + 1) / 2]);
     part(at(oval(.0172, .0098, .0125), e, 1.691, .0845, 0, s * .2), tint(skin, .86), face.lids[(s + 1) / 2]);
     part(at(box(.0055, .034, .004), e, 1.662, .0935, -.1), 0xa9dcf2, face.tears);

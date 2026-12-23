@@ -50,13 +50,14 @@ function change(k, i) {
   play('sheathe', .12, 1.9 + Math.random() * .3);   // snip
   drawBarber(); box.scrollTop = at; save('look', LOOK);
 }
-function useOrGreet() { if (atChair()) sitDown(); else { greet(); if (net.guest) toHost({ k: 'greet' }); } }
+function useOrGreet() { if (atChair()) sitDown(); else if (glass.on || atRail()) lookOut(); else { greet(); if (net.guest) toHost({ k: 'greet' }); } }
 $('prompt').onclick = useOrGreet;
 let prompted = '';
 function updatePrompt() {
   let text = '';
   if (!seat && !menu && !busy(hero) && !MAP.open) {
     if (atChair()) text = 'Sit in the chair';
+    else if (glass.on) text = 'Step back'; else if (atRail()) text = 'Look out over the land';
     else if (graves.some(g => Math.hypot(g.x - hero.x, g.z - hero.z) < 2.2)) text = 'Kneel';
     else if (touching && !hero.drawn && npcs.some(n => free(n) && together(n, hero) && Math.hypot(n.x - hero.x, n.z - hero.z) < 2.6)) text = 'Greet';
   }

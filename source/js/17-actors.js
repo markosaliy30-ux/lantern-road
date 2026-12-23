@@ -52,9 +52,10 @@ const ONKNEES = { ...KNEEL, t: [.2, 0, 0], y: -.42, R: [.15, .06, 1.7, 1.35], ar
 const paced = (keys, at, before, after) => keys.map(k => ({ ...k, at: k.at < at ? k.at * before : at * before + (k.at - at) * after }));
 // Tucked up tight for a roll; the whole body is turned over in animate().
 const TUCK = { r: [-.22, 0, .42], blade: [-1, .12, -.15], t: [1.35, 0, 0], y: -.42, two: 1, R: [-2.05, .06, 2.35], L: [-1.95, .07, 2.3] };
-const ROLL = [key(0, { ...READY, t: [.3, 0, 0], y: -.1 }), key(.12, TUCK), key(.44, TUCK), key(.58, { r: [-.32, -.04, .3], blade: [-.5, -.1, .85], t: [.5, 0, 0], y: -.26, R: [-1.0, .08, 1.35], L: [.05, .08, .9] }), key(.74, READY)];
+const ROLL = [key(0, { ...READY, t: [.3, .1, 0], y: -.1 }), key(.09, { r: [-.16, .3, .52], blade: [-1, .1, .1], t: [.85, .22, 0], y: -.3, two: 1, R: [-.5, .06, 1.2], L: [.1, .06, .5] }), key(.2, TUCK), key(.46, TUCK),
+  key(.58, { r: [-.3, -.02, .36], blade: [-.7, 0, .7], t: [.95, .1, 0], y: -.52, two: .4, R: [-.62, .06, 1.1], L: [.16, .06, .6] }), key(.74, { r: [-.32, -.05, .3], blade: [-.4, -.1, .9], t: [.42, .05, 0], y: -.2, R: [-.42, .05, .7], L: [.1, .05, .3] }), key(.9, READY)];
 const MOVES = {
-  roll: { keys: ROLL, length: .74, roll: true },
+  roll: { keys: ROLL, length: .9, roll: true },
   draw: { keys: DRAW, length: 1.75 }, sheathe: { keys: DRAW, length: .9, reverse: true },
   slash1: { keys: SLASH, length: 1.1, speed: 1.25, hit: [.45, .66], damage: 20, next: 'slash2' },
   slash2: { keys: SLASH2, length: .85, speed: 1.15, hit: [.24, .5], damage: 22, next: 'slash3' },
@@ -175,6 +176,7 @@ function start(a, name, rate = 1) {
 const REST = { ...STAND, arm: 0, body: 0, leg: 0, two: 0 };
 
 function animate(a, dt, time) {
+  if (a.fiend) return fiendPose(a, dt, time);
   if (a.freeze > 0) { a.freeze -= dt; dt = 0; }        // both fighters stop for an instant on impact
   const u = a.model.userData, rolling = a.move === 'roll';
   a.gait = (a.gait ?? 1) + ((rolling ? 0 : 1) - (a.gait ?? 1)) * Math.min(1, dt * 14);
@@ -295,7 +297,7 @@ function animate(a, dt, time) {
   }
   if (a.grief > 0 && !a.angry) { u.head.rotation.x += .26; u.torso.rotation.x += .09; }
   showFace(a, u, dt, time);
-  if (rolling) u.head.rotation.x = .75 * smooth(a.t, 0, .12) * (1 - smooth(a.t, .42, .6));      // chin to chest
+  if (rolling) u.head.rotation.x = .8 * smooth(a.t, .02, .16) * (1 - smooth(a.t, .5, .72));      // chin to chest
   if (a.gaze) u.head.rotation.y += a.gaze;
   u.legs.forEach((leg, i) => solveLeg(u.hips, leg, feet[i]));
 
@@ -324,6 +326,8 @@ function animate(a, dt, time) {
     }
   }
 
+  carryTorch(a, u, dt, time, rolling || a.dead || a.down > 0 ? 1 : ow);
+
   // The cape trails behind on two springs, so it lags, swings through and settles.
   if (u.cape) {
     const c = a.cape, up = air ? .5 + a.vy * -.05 : 0, gust = Math.sin(c0 * Math.PI * 4), step = Math.min(dt, .03);
@@ -336,8 +340,12 @@ function animate(a, dt, time) {
   a.group.position.set(a.x, a.y + (a.base || 0), a.z);
   if (a.dead) fallDead(a, dt);
   else if (rolling) {                                  // over the shoulders and back onto the feet
-    const over = smooth(a.t, .06, .54) * Math.PI * 2, k = smooth(a.t, 0, .13) * (1 - smooth(a.t, .5, .7)), h = .5;
-    a.group.rotation.set(over, a.heading, 0, 'YXZ'); a.group.position.add(V(0, h - .12 * k, 0)).sub(V(0, h, 0).applyQuaternion(a.group.quaternion));
+    // The body turns at the pace a ball of its size would, a little across one shoulder, and always rests on whatever part of it is lowest.
+    const s = clamp((a.t - .05) / .53, 0, 1), over = (s + Math.sin(s * Math.PI * 2 - Math.PI) * .07 * (1 - s)) * Math.PI * 2, k = Math.sin(s * Math.PI), h = .5;
+    a.group.rotation.set(over, a.heading + .2 * k, -.32 * k * Math.sin(s * Math.PI), 'YXZ'); a.group.position.add(V(0, h, 0)).sub(V(0, h, 0).applyQuaternion(a.group.quaternion));
+    a.group.updateMatrixWorld(true); let low = Infinity;
+    for (const [bone, x, y, z, r] of [[u.head, 0, .15, 0, .1], [u.torso, 0, .4, -.05, .13], [u.torso, 0, .16, -.05, .12], [u.hips, 0, 0, -.03, .13], [u.legs[0].knee, 0, 0, .02, .06], [u.legs[1].knee, 0, 0, .02, .06], [u.legs[0].foot, 0, -.05, .06, .035], [u.legs[1].foot, 0, -.05, .06, .035]]) low = Math.min(low, aimAt.set(x, y, z).applyMatrix4(bone.matrixWorld).y - r);
+    a.group.position.y += ((a.base || 0) + a.y - low) * smooth(a.t, 0, .1) * (1 - smooth(a.t, .7, .9));
   } else { a.group.rotation.x = 0; a.group.rotation.y = a.heading; }
   const swinging = m?.hit && a.t > m.hit[0] - .12 && a.t < m.hit[1] + .1;
   smearLimbs(a, dt, swinging ? 1 : 0);             // only sword swings smear
@@ -360,7 +368,8 @@ function collide(a) {
   if (a.house) return collideIndoors(a);
   a.onStep = false;
   if (portcullis.y < 1.7 && Math.abs(a.x) < 3 && Math.abs(a.z - ARENA.gate) < .55) a.z = ARENA.gate + (a.z < ARENA.gate ? -.55 : .55);
-  a.x = clamp(a.x, LAND.x0 + .6, LAND.x1 - .6); a.z = clamp(a.z, LAND.z0 + .6, LAND.z1 - .6);
+  if (a.x < -80) { if (walkTower(a)) return; }
+  [a.x, a.z] = keepOnLand(a.x, a.z, .6);
   for (const [x, z, r] of solidsNear(a.x, a.z)) {                    // slide around trunks and posts
     const d = Math.hypot(a.x - x, a.z - z), min = r + .22;
     if (d < min && d > .001) { a.x = x + (a.x - x) / d * min; a.z = z + (a.z - z) / d * min; }
@@ -370,6 +379,7 @@ function collide(a) {
     if (m <= -.4 || (b.house && !a.walk4 && threshold(a, b.house)) || m <= 0) continue;
     if (m === l) a.x -= l; else if (m === r) a.x += r; else if (m === n) a.z -= n; else a.z += f;
   }
+  if (a.x < -80 && walkPeak(a)) return;
   const pond = pondAt(a.x, a.z, .25);                  // stay on the bank
   if (pond) {
     const q = Math.atan2(a.z - pond.z, a.x - pond.x), r = rim(pond, q) + .25;

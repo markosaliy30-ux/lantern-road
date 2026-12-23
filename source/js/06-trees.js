@@ -122,13 +122,14 @@ function broadleaf(birch) {
   roots(t, r);
   return t.done(r + .1);
 }
-function pine() {
-  const t = new Tree(V(0, 2.5, 0), 2.4);
-  for (let i = 0; i < 5; i++) t.branch(V(0, i * 1.32, 0), V(0, (i + 1) * 1.32, 0), .24 - i * .042, .2 - i * .042, true);
+function pine(old = false) {                          // old: a forest pine, bare to well above head height
+  const t = new Tree(V(0, old ? 5 : 2.5, 0), 2.4), tall = old ? 9.2 : 6.6, foot = old ? 2.9 : 1.15, wide = old ? 2.3 : 2.15;
+  if (old) for (let i = 0; i < 7; i++) { const a = i * 2.4, y = 1.3 + i * .27, l = .25 + (i % 3) * .16; t.branch(V(0, y, 0), V(Math.cos(a) * l, y - .08, Math.sin(a) * l), .028, .012, false); }   // snapped-off dead boughs
+  for (let i = 0; i < 5; i++) t.branch(V(0, i * tall / 5, 0), V(0, (i + 1) * tall / 5, 0), .24 - i * .042, .2 - i * .042, true);
   roots(t, .2, 5);
     let row = 0;
-  for (let y = 1.15; y < 6.45; y += .25, row++) {      // whorls of drooping boughs that lift at the tips
-    const reach = Math.pow((6.8 - y) / 5.6, .85) * 2.15 + .12, n = y > 5.4 ? 5 : 7, off = rand() * 6;
+  for (let y = foot; y < tall - .15; y += old ? .34 : .25, row++) {      // whorls of drooping boughs that lift at the tips
+    const reach = Math.pow((tall + .2 - y) / (tall + .2 - foot), .85) * wide + .12, n = y > tall - 1.2 ? 5 : old ? 6 : 7, off = rand() * 6;
     for (let i = 0; i < n; i++) {
       const a = off + i / n * 6.28 + between(-.2, .2), len = reach * between(.72, 1.15), droop = between(.25, .5) * (1 - y / 12);
       const roll = -Math.PI / 2 + between(-.25, .25);
@@ -145,7 +146,7 @@ function pine() {
       }
     }
   }
-  const tip = card(V(0, 6.55, 0), .6, t.centre, 0xffffff, new THREE.Euler(0, 0, Math.PI / 2)); t.leaves.push(tip); t.plainLeaves.push(tip.clone()); t.farLeaves.push(tip.clone());
+  const tip = card(V(0, tall - .05, 0), .6, t.centre, 0xffffff, new THREE.Euler(0, 0, Math.PI / 2)); t.leaves.push(tip); t.plainLeaves.push(tip.clone()); t.farLeaves.push(tip.clone());
   return t.done(.32);
 }
 // A weeping willow: arching limbs hung with long curtains of narrow leaves.
@@ -194,7 +195,7 @@ const willowTexture = canvasTexture(256, g => {
   const kinds = [
     [broadleaf(false), oakBark, leafMat(oakLeaf, .06)], [broadleaf(false), oakBark, leafMat(oakLeaf, .06)],
     [broadleaf(true), birchBark, leafMat(birchLeaf, .09)], [pine(), oakBark, leafMat(needleTexture, .05)],
-    [willow(), oakBark, leafMat(willowTexture, .22)]
+    [willow(), oakBark, leafMat(willowTexture, .22)], [aside(5151, () => pine(true)), oakBark, leafMat(needleTexture, .05)]
   ];
   const lists = kinds.map(() => []), taken = [];
   PONDS.forEach((pond, i) => {                         // a willow leaning over each pond
@@ -218,10 +219,29 @@ const willowTexture = canvasTexture(256, g => {
   for (const list of lists) for (let i = list.length - 1; i >= 0; i--) { const e = list[i].elements; if (laneGap(e[12], e[14]) < 1.9) { solids.splice(solids.findIndex(s => s[0] === e[12] && s[1] === e[14]), 1); list.splice(i, 1); } }
   aside(907, () => {
     for (let i = 0; i < 8200; i++) {
-      const x = between(LAND.x0, LAND.x1), z = between(LAND.z0, LAND.z1), wild = x < -26 && z < -HALF ? .9 : x < -HALF ? .5 * smooth(Math.sin(x * .071 + 1.3) * Math.cos(z * .063 - .4) + .3, 0, .6) : 0;
-      if (oldLand(x, z) || !openGround(x, z, 1.5) || rand() > .045 + wild) continue;
+      const x = between(SHIRE.x0, SHIRE.x1), z = between(SHIRE.z0, SHIRE.z1), wild = x < -26 && z < -HALF ? .9 : x < -HALF ? .5 * smooth(Math.sin(x * .071 + 1.3) * Math.cos(z * .063 - .4) + .3, 0, .6) : 0;
+      if (oldLand(x, z) || !oldShire(x, z) || !openGround(x, z, 1.5) || rand() > .045 + wild) continue;
       const stand = Math.sin(x * .09 + 4) + Math.cos(z * .11 + x * .04);
       plant(x, z, wild ? (rand() < .3 ? Math.floor(rand() * 4) : stand > .3 ? 3 : stand < -.75 ? 2 : i % 2) : i % 5 === 0 ? 2 : i % 2, between(.75, 1.3), wild ? 3.4 : 6);
+    }
+  });
+  // The dark wood: old pines and oaks standing close, with crooked lanes between them.
+  aside(1313, () => {
+    const near = new Map(), key = (x, z) => Math.floor(x / 4) * 1000 + Math.floor(z / 4);
+    for (const [x, z] of taken) (near.get(key(x, z)) || near.set(key(x, z), []).get(key(x, z))).push([x, z]);
+    for (let i = 0; i < 9000; i++) {
+      const x = between(NOOK.x0 + 1, NOOK.x1), z = between(NOOK.z0 + 1, NOOK.z1);
+      if (oldShire(x, z) || !openGround(x, z, 1.1) || rand() > .25 + gloom(x, z)) continue;
+      let ok = true; for (let a = -1; a <= 1 && ok; a++) for (let b = -1; b <= 1 && ok; b++) for (const [p, q] of near.get(key(x + a * 4, z + b * 4)) || []) if (Math.hypot(p - x, q - z) < 3.9) { ok = false; break; }
+      if (!ok) continue;
+      (near.get(key(x, z)) || near.set(key(x, z), []).get(key(x, z))).push([x, z]);
+      const k = rand() < .7 ? 5 : rand() < .7 ? i % 2 : rand() < .5 ? 2 : 3, s = k === 5 ? between(.9, 1.4) : between(.95, 1.4), r = kinds[k][0].radius * s;
+      lists[k].push(matrix(V(x, 0, z), rand() * 6.3, s)); solids.push([x, z, r]); if (k !== 2) darkTrees.push([x, z, r]);
+    }
+    for (let i = 0; i < 520; i++) {                    // pines clinging to the mountain, off the path
+      const q = rand() * TURN, r = between(14, 52), x = PEAK.x + Math.cos(q) * r, z = PEAK.z + Math.sin(q) * r, f = peakTurn(x - PEAK.x, z - PEAK.z), s = slice(f), h = peakHeight(r, f);
+      if (s.ledges.some(l => Math.abs(r - l.r) < PEAK.w + 1.4) || r < s.edge + .5 && r < 14.5 || r > s.foot || lists[3].some(m => Math.hypot(m.elements[12] - x, m.elements[14] - z) < 3)) continue;
+      lists[3].push(matrix(V(x, h - .35, z), rand() * 6, between(.5, .95)));
     }
   });
   kinds.forEach(([tree, bark, leaf], k) => {
@@ -247,8 +267,9 @@ const willowTexture = canvasTexture(256, g => {
   for (let i = bushes.length - 1; i >= 0; i--) if (laneGap(bushes[i].elements[12], bushes[i].elements[14]) < 1.6) bushes.splice(i, 1);
   aside(511, () => {                                   // hedgerow bushes along the field edges, and undergrowth
     for (const [x0, z0, x1, z1, kind] of FIELDS) if (kind !== 'pasture') for (const x of [x0, x1]) for (let z = z0 + 1; z < z1; z += 1.35) if (Math.abs(x - 112) > 5 && x < LAND.x1 && rand() < .8) bushes.push(matrix(V(x + between(-.3, .3), 0, z), rand() * 6.3, between(.8, 1.25)));
-    for (let i = 0; i < 260; i++) { const x = between(LAND.x0, -26), z = between(LAND.z0, -HALF); if (openGround(x, z, .8)) bushes.push(matrix(V(x, 0, z), rand() * 6.3, between(.55, 1.15))); }
+    for (let i = 0; i < 260; i++) { const x = between(SHIRE.x0, -26), z = between(SHIRE.z0, -HALF); if (openGround(x, z, .8) && oldShire(x, z)) bushes.push(matrix(V(x, 0, z), rand() * 6.3, between(.55, 1.15))); }
   });
+  aside(77, () => { for (let i = 0; i < 1500; i++) { const x = between(NOOK.x0, NOOK.x1), z = between(NOOK.z0, NOOK.z1); if (!oldShire(x, z) && openGround(x, z, .7) && rand() < .45) bushes.push(matrix(V(x, 0, z), rand() * 6.3, between(.6, 1.3))); } });
   scattered(merge(bush), leafMat(oakLeaf, .03), bushes);
 }
 

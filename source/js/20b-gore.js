@@ -62,7 +62,7 @@ function die(n, from, blow, chosen) {
   if (!n.boss && !n.bandit) {                          // most people have a moment left
     if (cut !== 'head' && cut !== 'leg') { n.dead.t = -3.2; n.dead.back = -1; n.dead.knelt = true; n.quiet = 0; say(n, 'dying', true); }
     if (from === hero || from.friend || from.killer) { deed(n.armed ? -25 : -30, 'You killed ' + n.name.split(',')[0]); mourn(n); }
-  } else if (n.bandit) banditDown(n);
+  } else if (n.fiend) fiendFalls(from); else if (n.bandit) banditDown(n);
   bleed(V(n.x, (n.base || 0) + 1.2, n.z), way, heavy ? 34 : 24);
 }
 // Limp pose and fall, laid over the ordinary animation. Bodies lie a while, then sink out of sight.

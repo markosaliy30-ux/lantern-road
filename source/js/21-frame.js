@@ -4,20 +4,22 @@ function updateOutdoors(dt, time, p) {
   // Distant patches of grass and flowers draw fewer plants to keep the frame rate up.
   for (const c of chunks) {
     const far = Math.hypot(middle(c).x - p.x, middle(c).z - p.z);
-    c.visible = far < (indoors ? 30 : 42);
-    c.count = Math.floor(c.userData.total * QUALITY[quality].blades * (1 - .7 * smooth(far, 11, 38)));
+    c.visible = far < (indoors ? 30 : 42) || day.view > .05 && (c.userData.crop || far < 120);
+    c.count = Math.floor(c.userData.total * QUALITY[quality].blades * thin * (1 - .7 * smooth(far, 11, 38)) * (far > 42 ? c.userData.crop ? 3.3 : .35 : 1));
+    if (c.count > c.userData.total) c.count = c.userData.total;
   }
   updateLanterns(time, p);
   // Distant stretches of road use much simpler stones.
   for (const m of road.meshes) m.geometry = Math.abs(middle(m).z - p.z) < 14 ? road.near : road.far;
-  updateDucks(dt, time, p); updateSheep(dt, time, p); sails.rotation.z = -time * .55;
+  updateTower(time); updateDucks(dt, time, p); updateSheep(dt, time, p); sails.rotation.z = -time * .55;
 }
 function cullOutdoors() {
-  for (const m of far) if (!m.userData.total) m.visible = Math.hypot(middle(m).x - camera.position.x, middle(m).z - camera.position.z) - m.boundingSphere.radius < m.userData.range;
+  beyond.visible = day.view > .02;
+  for (const m of far) if (!m.userData.total) m.visible = Math.hypot(middle(m).x - camera.position.x, middle(m).z - camera.position.z) - m.boundingSphere.radius < m.userData.range + day.view * 900;
   for (const m of far) if (m.visible && m.userData.simple) {   // simple shapes for distant trees
     const c = middle(m), d = Math.hypot(c.x - camera.position.x, c.z - camera.position.z);
-    const hill = m.userData.range === 95, close = hill ? 50 : m.material.alphaTest ? 15 : 20;
-    m.geometry = d > (hill ? 50 : 34) ? m.userData.distant : d > close ? m.userData.simple : m.userData.near;
+    const hill = m.userData.range === 95 || day.view > .5, close = hill ? 50 : m.material.alphaTest ? 15 : 20;
+    m.geometry = d > (day.view > .5 ? 110 : hill ? 50 : 34) ? m.userData.distant : d > close ? m.userData.simple : m.userData.near;
   }
   for (const c of chunks) if (c.visible) c.visible = !hidden(middle(c).x, middle(c).z, c.boundingSphere.radius, .9);
   // Draw plants nearest first, so whatever they cover is never painted.
@@ -35,7 +37,7 @@ function update(dt, time) {
   const running = held('ShiftLeft', 'ShiftRight') || Math.hypot(stick.x, stick.y) > .95;
   const way0 = Math.atan2(ix, iz) + yaw;
   hero.rollWait = (hero.rollWait || 0) - dt;
-  if (rollAsked) { rollAsked = false; start(hero, 'roll'); hero.act = null; hero.rollWait = .92; hero.rollWay = amount > .05 ? way0 : hero.heading; hero.speed = Math.max(hero.speed, amount * 3); burst(V(hero.x, (hero.base || 0) + .08, hero.z), 0x9a8462, 6, 1.4); }
+  if (rollAsked) { rollAsked = false; start(hero, 'roll'); hero.act = null; hero.rollWait = 1; hero.rollWay = amount > .05 ? way0 : hero.heading; hero.speed = Math.max(hero.speed, amount * 3); burst(V(hero.x, (hero.base || 0) + .08, hero.z), 0x9a8462, 6, 1.4); }
   const attacking = hero.move && MOVES[hero.move].hit, step = hero.freeze > 0 ? 0 : dt;
   hero.heading = heading;
   // Guard: hold Q or the right mouse button. The guard faces the nearest opponent.
@@ -43,16 +45,16 @@ function update(dt, time) {
   hero.guardFor = guarding ? (hero.guard ? hero.guardFor + dt : 0) : 0; hero.guard = guarding;
   const rolling = hero.move === 'roll';
   if (hero.act?.name === 'pray' && amount > .05) hero.act = null;
-  const target = amount * (guarding ? 1.1 : running ? 5 : 1.8) * (attacking && hero.y === 0 ? .15 : 1);
+  const target = amount * (guarding ? 1.1 : running ? (eyes.on && iz > .3 ? 3.6 : 5) : 1.8) * (attacking && hero.y === 0 ? .15 : 1);
   hero.speed += (target - hero.speed) * Math.min(1, dt * (target > hero.speed ? 6.5 : 9));
   const way = Math.atan2(ix, iz) + yaw;                // "up" is away from the camera
   let foe = null;
   if (guarding) for (const n of npcs) if (n.angry && Math.hypot(n.x - hero.x, n.z - hero.z) < (foe ? Math.hypot(foe.x - hero.x, foe.z - hero.z) : 6)) foe = n;
   if (rolling) turnTo(hero, hero.rollWay, step * 26);
   else if (foe) turnTo(hero, Math.atan2(foe.x - hero.x, foe.z - hero.z), step * 10);
-  else if (amount > .05) turnTo(hero, way, step * (attacking ? 2 : 11));
+  else if (amount > .05 && !eyes.on) turnTo(hero, way, step * (attacking ? 2 : 11));
   let vx = Math.sin(hero.heading), vz = Math.cos(hero.heading);
-  if (foe && amount > .05) { vx = Math.sin(way); vz = Math.cos(way); }
+  if ((foe || eyes.on) && amount > .05) { vx = Math.sin(way); vz = Math.cos(way); }
   const hs = Math.sin(hero.heading), hc = Math.cos(hero.heading);
   hero.along = mixTo(hero.along, [vx * hc - vz * hs, vx * hs + vz * hc], Math.min(1, dt * 10));
   // Lunge a little into each blow.
@@ -65,7 +67,7 @@ function update(dt, time) {
     }
   }
   if (rolling) { vx = Math.sin(hero.rollWay); vz = Math.cos(hero.rollWay); }
-  const v = rolling ? 6.4 - 3.4 * smooth(hero.t, .42, .7) : Math.max(hero.speed, lunge);
+  const v = rolling ? 4.6 + 1.5 * smooth(hero.t, 0, .16) - 3.4 * smooth(hero.t, .5, .86) : Math.max(hero.speed, lunge);
   hero.x += vx * v * step; hero.z += vz * v * step;
   if (hero.move === 'leap' && hero.t > .2 && hero.t < .3 && hero.y === 0) hero.vy = 4.6;
   const falling = hero.y > 0;
@@ -87,6 +89,7 @@ function update(dt, time) {
     if (boss.angry && inCourtyard(hero)) { if (!net.on) resetBoss(); hero.x = 0; hero.z = -89; hero.heading = heading = Math.PI; yaw = 0; if (hero.plated) hero.armour = 100; banner('You were beaten', 'The gate is open again'); }   // carried outside to try again
   } }
   else if (!npcs.some(n => n.angry)) hero.hp = Math.min(hero.max, hero.hp + dt * 6);
+  if (eyes.on && !rolling && !(hero.down > 0)) { turnTo(hero, yaw + Math.PI, dt * 22); }
   heading = hero.heading;
   updateIndoors(dt); updateDoors(dt);
 
@@ -94,7 +97,7 @@ function update(dt, time) {
   strikes(hero, net.duel ? [...npcs, ...friends] : npcs);
   for (const n of npcs) {
     if (net.guest) mirror(n, dt); else asPlayer(nearestPlayer(n), () => think(n, dt));
-    n.group.visible = !n.inside && !n.gone && (!n.house || !!n.house.room) && Math.hypot(n.x - hero.x, n.z - hero.z) < 42;   // far ones are hidden by haze
+    n.group.visible = !n.inside && !n.gone && (!n.house || !!n.house.room) && Math.hypot(n.x - hero.x, n.z - hero.z) < (day.view > .5 ? 400 : 42);   // far ones are hidden by haze
     // A friend far from the host may be fighting somebody the host cannot see: keep them moving, undrawn.
     if (n.group.visible || (net.host && !n.inside && !n.gone && friends.some(f => Math.hypot(n.x - f.x, n.z - f.z) < 42))) animate(n, dt, time);
   }
@@ -105,20 +108,21 @@ function update(dt, time) {
   updateBits(dt);
 
   const p = player.position;
-  updateOutdoors(dt, time, p);
+  updateDay(dt); updateOutdoors(dt, time, p);
   playerPos.value.copy(p);
   wind.value = time;
 
   // Camera orbits the player, and stays above the ground and inside the hills.
-  const ground = hero.base || 0, look = V(p.x, ground + hero.y * .6 + 1.25, p.z), reachBack = zoomed += ((indoors ? Math.min(dist, 4.3) : dist) - zoomed) * Math.min(1, dt * 6);
+  const ground = hero.base || 0, look = V(p.x, ground + hero.y * .6 + 1.25, p.z), reachBack = zoomed += ((indoors || mine.tower ? Math.min(dist, 4.3) : dist) - zoomed) * Math.min(1, dt * 6);
   camera.position.set(
-    clamp(look.x + Math.sin(yaw) * Math.cos(pitch) * reachBack, LAND.x0 - .3, LAND.x1 + .3),
+    look.x + Math.sin(yaw) * Math.cos(pitch) * reachBack,
     Math.max(ground + .5, look.y + Math.sin(pitch) * reachBack),
-    clamp(look.z + Math.cos(yaw) * Math.cos(pitch) * reachBack, LAND.z0 - .3, LAND.z1 + .3));
+    look.z + Math.cos(yaw) * Math.cos(pitch) * reachBack);
+  if (!mine.tower) [camera.position.x, camera.position.z] = keepOnLand(camera.position.x, camera.position.z, -.3);
   // Come closer rather than looking through a wall.
   for (let i = 1; i <= 16; i++) {
     const q = look.clone().lerp(camera.position, i / 16);
-    if (blocks.some(b => (!indoors || b.house !== indoors) && q.x > b.x0 - .2 && q.x < b.x1 + .2 && q.z > b.z0 - .2 && q.z < b.z1 + .2 && q.y < b.h + 1)) {
+    if (mine.tower ? towerSolid(q) : p.x < -80 && groundAt(q.x, q.z) + .45 > q.y || blocks.some(b => (!indoors || b.house !== indoors) && q.x > b.x0 - .2 && q.x < b.x1 + .2 && q.z > b.z0 - .2 && q.z < b.z1 + .2 && q.y < b.h + 1)) {
       camera.position.lerpVectors(look, camera.position, Math.max(.1, (i - 1) / 16)); break;
     }
   }
@@ -126,15 +130,16 @@ function update(dt, time) {
     const [eye, to] = titleView(time), k = menu === 'title' ? 0 : 1 - smooth(intro, 0, 1); camera.position.lerpVectors(eye, camera.position.clone(), k); look.lerpVectors(to, look.clone(), k); if (!menu) intro = Math.max(0, intro - dt * .8);
   }
   if (seat) seatView(look, dt);
-  camera.lookAt(look); sky.position.set(camera.position.x, 0, camera.position.z);
+  throughTheirEyes(look, dt, time); glassView(look, dt);
+  camera.lookAt(look); sky.position.set(camera.position.x, camera.position.y - 1.5, camera.position.z);
   if (shake > .01) {                                   // a short rattle when blows land
     camera.position.x += Math.sin(time * 71) * shake * .05; camera.position.y += Math.sin(time * 93) * shake * .045;
     camera.rotateZ(Math.sin(time * 83) * shake * .012); shake *= Math.exp(-9 * dt);
   }
   sight.value = camera.position.distanceTo(look);
   updateRoom(time); cullOutdoors();
-  sun.position.set(p.x + 13, 12, p.z + 7);
-  sun.target.position.set(p.x, 0, p.z);
+  sun.position.set(p.x + sunAt.x, ground + sunAt.y, p.z + sunAt.z);
+  sun.target.position.set(p.x, ground, p.z);
   updateBars(); if (MAP.open && MAP.drawn) markMap(time);
   updateImpact(dt);
 }

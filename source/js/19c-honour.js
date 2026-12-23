@@ -160,6 +160,7 @@ function banditry(n, dt, go, face) {
   face(Math.atan2(v.x - n.x, v.z - n.z)); if (!n.drawn && !n.move) start(n, 'draw', 1.2);
 }
 function banditDown(n) {
+  if (n.fiend) return;
   if (net.guest) return;
   if (GANG.some(b => b !== n && !b.dead && !b.gone)) return;
   const v = robbery.victim; robbery.victim = null; robbery.state = 'none'; robbery.wait = 70 + Math.random() * 50;

@@ -1,8 +1,8 @@
 # Lantern Road
 
-A 3D medieval game in one web page: walk a lantern-lit road, visit two towns, earn or ruin your honour, change your looks at the barber-surgeon's, and fight the Ashen Warden at the Last Gate.
+A 3D medieval game in one web page: walk a lantern-lit road, visit two towns, earn or ruin your honour, change your looks at the barber-surgeon's, and fight the Ashen Warden at the Last Gate. Climb the mountain in the north-west to the wizard's tower and see the whole land from its lookout. Day turns to night, and something in the Dark Wood only comes out after dark.
 
-Plays in Chrome on a computer, with on-screen buttons on phones and tablets. Up to four friends can play together with a room code. It needs an internet connection to load. Contains cartoon blood and dismemberment.
+Plays in Chrome on a computer, with on-screen buttons on phones and tablets. Up to four friends can play together with a room code. It needs an internet connection to load. Contains cartoon blood, dismemberment and a scary chase.
 
 | Key | What it does |
 | --- | --- |
@@ -15,11 +15,12 @@ Plays in Chrome on a computer, with on-screen buttons on phones and tablets. Up 
 | V | Stab |
 | G | Jump slash |
 | Q or right mouse button | Guard |
-| T | Greet, kneel at a grave, or sit in the barber's chair |
+| X or L | Light the torch or put it out |
+| T | Greet, kneel at a grave, sit in the barber's chair, or look out from the tower |
 | M | Map |
 | Esc | Menu and settings |
 
-If it runs slowly, press Esc and lower **Quality** in Settings.
+If it runs slowly, press Esc and lower **Quality** in Settings. On a laptop, plug it in or turn off Energy Saver in Chrome's Performance settings, which can hold pages to 30 frames a second.
 
 ## Playing with friends
 

@@ -2,7 +2,7 @@
 // Players connect to each other directly (WebRTC). A public meeting server (PeerJS) only introduces them, by room code.
 // Everything that arrives is checked before use: numbers must be numbers, and names must be ones this game knows.
 const PEER_LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', PEER_HASH = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
-const LETTERS_OK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAME_VERSION = 1, MOST = 4, near2 = v => Math.round(v * 100) / 100;
+const LETTERS_OK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAME_VERSION = 2, MOST = 4, near2 = v => Math.round(v * 100) / 100;
 const roomInLink = (location.hash.match(/room=([A-Za-z0-9]{5})\b/) || [])[1]?.toUpperCase() || '';
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => typeof v === 'number' && Number.isFinite(v);
 const cleanName = s => String(s ?? '').replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 14) || 'Traveller';
@@ -30,12 +30,12 @@ function addFriend(id, name, look) {
 function dropFriend(a) { if (!a) return; undress(a); scene.remove(a.group); a.tag.remove(); friends.splice(friends.indexOf(a), 1); drawParty(); }
 function redress(a, look, plated = a.plated) { a.look = cleanLook(look); a.plated = plated; undress(a); a.model = makeCharacter(dressed(a.look, { npc: true, plated })); a.group.add(a.model); }
 const packBody = a => [near2(a.x), near2(a.z), near2(a.y), near2(a.heading), near2(a.speed), near2(a.along[0]), near2(a.along[1]), a.move || '', a.seq || 0, near2(a.t), (a.drawn ? 1 : 0) | (a.guard ? 2 : 0) | (a.down > 0 ? 4 : 0) | (a.armed && a.disarmed ? 8 : 0), Math.round(a.hp), a.house ? a.house.id : -1, near2(a.base || 0)];
-const packHero = a => [...packBody(a), a.storey === 'upper' ? 2 : a.storey === 'stairs' ? 1 : 0, a.plated ? 1 : 0, a.task?.name === 'chair' ? 1 : 0, a.act?.name || ''];
+const packHero = a => [...packBody(a), a.storey === 'upper' ? 2 : a.storey === 'stairs' ? 1 : 0, a.plated ? 1 : 0, a.task?.name === 'chair' ? 1 : 0, a.act?.name || '', a.torch ? 1 : 0];
 const goodBody = s => Array.isArray(s) && s.length >= 14 && [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13].every(i => num(s[i])) && (s[7] === '' || own(MOVES, s[7]));
 function heardBody(a, s) {
-  const x = clamp(s[0], LAND.x0, LAND.x1), z = clamp(s[1], LAND.z0, LAND.z1), p = a.to, now = performance.now() / 1000, gap = p ? clamp(now - p.at, .03, 1.2) : 1;
+  const [x, z] = keepOnLand(s[0], s[1], 0), p = a.to, now = performance.now() / 1000, gap = p ? clamp(now - p.at, .03, 1.2) : 1;
   const vx = p ? clamp((x - p.x) / gap, -9, 9) : 0, vz = p ? clamp((z - p.z) / gap, -9, 9) : 0;
-  a.to = { x, z, y: clamp(s[2], 0, 6), h: s[3], speed: clamp(s[4], 0, 9), along: [clamp(s[5], -1, 1), clamp(s[6], -1, 1)], base: clamp(s[13], 0, 4), vx, vz, at: now, age: 0 };
+  a.to = { x, z, y: clamp(s[2], 0, 6), h: s[3], speed: clamp(s[4], 0, 9), along: [clamp(s[5], -1, 1), clamp(s[6], -1, 1)], base: clamp(s[13], 0, 90), vx, vz, at: now, age: 0 };
   if (!p || Math.hypot(a.x - x, a.z - z) > 5) { a.x = x; a.z = z; a.heading = s[3]; a.base = a.to.base; }
   if (s[8] !== a.heard) { a.heard = s[8]; if (s[7]) { start(a, s[7]); a.t = clamp(s[9], 0, MOVES[s[7]].length); a.wasAir = false; } else a.move = null; }
   else if (!s[7] && a.move && a.t < MOVES[a.move].length - .3) a.move = null;       // they were interrupted
@@ -92,7 +92,7 @@ function sendWorld() {
   for (const [id, c] of net.conns) {
     const a = byId(id); if (!a?.to || !c.open || c.dataChannel?.bufferedAmount > 200000) continue;                  // a slow line: skip one rather than pile up
     const list = npcs.filter((n, i) => !n.dead && (Math.hypot(n.x - a.x, n.z - a.z) < 48 ? !n.gone || net.tick % 12 === i % 12 : net.tick % 12 === i % 12)).map(packNpc);
-    send(c, { k: 'world', p: [mine, ...friends].filter(f => f.id !== id).map(f => [f === mine ? 0 : f.id, packHero(f)]), n: list, b: [boss.state, Math.round(boss.hp), portcullis.shut ? 1 : 0], h: honour.score, r: robbery.state === 'robbing' ? npcs.indexOf(robbery.victim) : -1, d: net.duel ? 1 : 0 });
+    send(c, { k: 'world', p: [mine, ...friends].filter(f => f.id !== id).map(f => [f === mine ? 0 : f.id, packHero(f)]), n: list, b: [boss.state, Math.round(boss.hp), portcullis.shut ? 1 : 0], h: honour.score, r: robbery.state === 'robbing' ? npcs.indexOf(robbery.victim) : -1, d: net.duel ? 1 : 0, c: Math.round(day.t * 1e4) / 1e4, f: [fiend.state, fiend.prey ? (fiend.prey === mine ? 0 : fiend.prey.id) : -1, near2(fiend.out || 0)] });
   }
 }
 function heardWorld(m) {
@@ -100,13 +100,15 @@ function heardWorld(m) {
   if (Array.isArray(m.p)) for (const e of m.p.slice(0, MOST)) if (Array.isArray(e)) heardHero(byId(e[0]), e[1]);
   if (Array.isArray(m.n)) for (const e of m.n.slice(0, 80)) heardNpc(e);
   if (Array.isArray(m.b) && num(m.b[1])) { boss.state = ['wait', 'rise', 'roar', 'fight', 'reel', 'dead'].includes(m.b[0]) ? m.b[0] : 'wait'; if (!boss.dead) boss.hp = clamp(m.b[1], 0, boss.max); portcullis.shut = !!m.b[2]; }
+  if (num(m.c)) { const off = ((m.c - day.t + 1.5) % 1 + 1) % 1 - .5; day.t = (day.t + (Math.abs(off) > .004 ? off : off * .1) + 1) % 1; }
+  if (Array.isArray(m.f) && FIEND_STATES.includes(m.f[0])) { fiend.state = m.f[0]; fiend.prey = m.f[1] < 0 ? null : byId(m.f[1]) || null; fiend.out = num(m.f[2]) ? clamp(m.f[2], -1, 1) : 0; }
   if (num(m.h) && m.h !== honour.score) { honour.score = clamp(m.h, -100, 100); showRank(); }
   robbery.victim = npcs[m.r] || null; robbery.state = robbery.victim ? 'robbing' : 'none'; net.duel = !!m.d;
 }
 function heardHero(a, s) {
   if (!a || a === mine || !goodBody(s)) return;
   const act = own(ACTS, s[17]) ? s[17] : null, sits = !!s[16];
-  heardBody(a, s); a.storey = ['lower', 'stairs', 'upper'][s[14]] || 'lower'; if (!!s[15] !== !!a.plated) redress(a, a.look, !!s[15]);
+  heardBody(a, s); a.torch = !!s[18]; a.storey = ['lower', 'stairs', 'upper'][s[14]] || 'lower'; if (!!s[15] !== !!a.plated) redress(a, a.look, !!s[15]);
   if (sits !== !!a.task) { a.task = sits ? { name: 'chair' } : null; a.taskFor = 0; }
   if (act && a.act?.name !== act) a.act = { name: act, length: act === 'pray' ? 5 : 1.6, t: 0 }; else if (!act) a.act = null;
 }

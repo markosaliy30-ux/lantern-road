@@ -290,7 +290,6 @@ function updateIndoors(dt) {
   if (hero.house !== indoors) { indoors = hero.house; if (indoors) { if (openHouse.value !== indoors.id + 1) openness.value = 0; openHouse.value = indoors.id + 1; } }
   openness.value = clamp(openness.value + (indoors ? 5 : -5) * dt, 0, 1);
   if (!indoors && openness.value === 0) openHouse.value = 0;
-  hemi.intensity += ((indoors ? .95 : 1.25) - hemi.intensity) * Math.min(1, dt * 3);
 }
 function enter(h) { load(h); hero.house = h; hero.storey = 'lower'; hero.wasIn = null; [hero.x, hero.z] = toWorld(h, 0, h.room.Z - .85); heading = hero.heading = h.turn + Math.PI; hero.base = SILL; hero.y = hero.vy = hero.kx = hero.kz = 0; updateIndoors(1); }
 function leave() { const h = hero.house; hero.house = null; [hero.x, hero.z] = toWorld(h, 0, h.d / 2 + .8); heading = hero.heading = h.turn; hero.base = 0; updateIndoors(1); }

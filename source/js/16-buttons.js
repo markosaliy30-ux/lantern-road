@@ -34,3 +34,6 @@ camera.aspect = innerWidth / innerHeight;
 camera.updateProjectionMatrix();
 applyQuality();
 
+
+let speedFirst = SAVE.favour !== 1; const showFavour = () => setRow('favour', speedFirst ? 'Speed first' : 'Sharpness first');
+$('favour').onclick = () => { speedFirst = !speedFirst; save('favour', speedFirst ? 0 : 1); ceiling = 1; showFavour(); }; showFavour();

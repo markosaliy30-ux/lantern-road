@@ -13,8 +13,21 @@ const solids = [];                                   // circles nobody can enter
 const road = { meshes: [], near: null, far: null };
 const blocks = [];                                   // houses, as boxes
 const far = [];                                      // scenery hidden when too distant
+// The land is two rectangles that overlap. Is a place on it, and if not, where is the nearest place that is?
+const within = (b, x, z, m = 0) => x > b.x0 + m && x < b.x1 - m && z > b.z0 + m && z < b.z1 - m;
+const inLand = (x, z, m = 0) => within(SHIRE, x, z, m) || within(NOOK, x, z, m);
+function keepOnLand(x, z, m) {
+  if (inLand(x, z, m)) return [x, z];
+  const [a, b] = [SHIRE, NOOK].map(b => [clamp(x, b.x0 + m, b.x1 - m), clamp(z, b.z0 + m, b.z1 - m)]);
+  return Math.hypot(a[0] - x, a[1] - z) < Math.hypot(b[0] - x, b[1] - z) ? a : b;
+}
 const inTown = (x, z, m = 0) => Math.abs(x) < 23 + m && z > -61 - m && z < -26 + m;
 
+// The mountain and the tower can be made out through the haze from anywhere on the map.
+const landmark = material => {
+  material.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\n gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(smoothstep(fogNear, fogFar, vFogDepth), .64));\n#endif'); };
+  material.customProgramCacheKey = () => 'landmark'; return material;
+};
 function canvasTexture(size, draw, pixel = false) {
   const c = document.createElement('canvas');
   c.width = c.height = size;

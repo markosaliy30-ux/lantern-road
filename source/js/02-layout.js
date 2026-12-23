@@ -27,7 +27,8 @@ function spot(margin, place) {                       // a random free position
 
 // ----- The farmland and the gateway, added around the older part of the map -----
 // Everything here keeps to 8 m squares, so one square of wheat can be drawn over and over.
-const LANES = [[2.6, -9.5, 112, -8], [112, -88, 112, 78], [2.6, -88, 112, -88], [-2.6, 22, -174, 22]];   // cart tracks: from x,z to x,z
+const LANES = [[2.6, -9.5, 112, -8], [112, -88, 112, 78], [2.6, -88, 112, -88], [-2.6, 22, -174, 22],
+  [-2.6, -88, -62, -88], [-62, -88, -146, -136], [-171, 22, -171, -66], [-171, -66, -146, -136]];   // cart tracks: from x,z to x,z
 const FIELDS = [[92, -4, 108, 28, 'wheat'], [92, 44, 108, 60, 'cabbage'], [92, 60, 108, 84, 'stubble'],
   [116, -4, 132, 12, 'stubble'], [116, 12, 132, 44, 'barley'], [116, 60, 132, 84, 'wheat'],
   [92, -36, 108, -12, 'barley'], [92, -60, 108, -36, 'plough'], [116, -44, 132, -12, 'wheat'], [116, -84, 132, -44, 'pasture'],
@@ -46,6 +47,9 @@ const inArena = (x, z, m = 0) => Math.abs(x) < ARENA.half + 3 + m && z < ARENA.g
 const oldLand = (x, z) => Math.abs(x) < HALF && Math.abs(z) < HALF;
 const openGround = (x, z, m) => !inFord(x, z, m) && laneGap(x, z) > 1.25 + m && !inArena(x, z, m) && !inField(x, z, m * .6) && Math.abs(x) + (z < ARENA.gate ? 99 : 0) > STREET + m
   && !FARMS.some(f => Math.hypot(x - f[0], z - f[1]) < 5.4 + m) && !BARNS.some(b => Math.hypot(x - b[0], z - b[1]) < 5.6 + m) && Math.hypot(x - MILL[0], z - MILL[1]) > 4 + m
-  && x > LAND.x0 + .3 && x < LAND.x1 - .3 && z > LAND.z0 + .3 && z < LAND.z1 - .3;
+  && inLand(x, z, .3) && !nearPeak(x, z, m);
+const oldShire = (x, z) => within(SHIRE, x, z) && !(x < -80 && z < -84);     // ground that was planted before the dark wood grew
 // Run some map-making without disturbing the random numbers everything after it depends on.
-const aside = (start, make) => { const keep = seed; seed = start; make(); seed = keep; };
+const aside = (start, make) => { const keep = seed; seed = start; const made = make(); seed = keep; return made; };
+// The outline of the land, clockwise from its north-west corner.
+const RIM = [[NOOK.x0, NOOK.z0], [NOOK.x1, NOOK.z0], [NOOK.x1, SHIRE.z0], [SHIRE.x1, SHIRE.z0], [SHIRE.x1, SHIRE.z1], [SHIRE.x0, SHIRE.z1], [SHIRE.x0, NOOK.z1], [NOOK.x0, NOOK.z1]];

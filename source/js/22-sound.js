@@ -22,7 +22,7 @@ function play(name, volume, rate = 1, loop = false) {
   gain.gain.value = volume * clip.level;
   source.connect(gain).connect(sound.master);
   source.start();
-  return { gain, level: clip.level };
+  return { gain, source, level: clip.level };
 }
 const nearness = (x, z, reach = 16) => Math.max(0, 1 - Math.hypot(x - mine.x, z - mine.z) / reach) ** 2;
 // Recorded voices, unpacked the first time each is heard.
@@ -46,7 +46,7 @@ function updateAudio() {
   const set = (name, volume) => { const l = sound.loops[name]; if (l) l.gain.gain.setTargetAtTime(volume * l.level, sound.ctx.currentTime, .6); };
   const fighting = hero.down <= 0 && npcs.some(n => n.angry && Math.hypot(n.x - hero.x, n.z - hero.z) < 16);
   set('wind', indoors ? .04 : .12);
-  set('birds', (inTown(hero.x, hero.z) ? .07 : .2) * (fighting ? .3 : 1) * (indoors ? .2 : 1));
+  set('birds', (1 - day.dark) * (inTown(hero.x, hero.z) ? .07 : .2) * (fighting ? .3 : 1) * (indoors ? .2 : 1));
   set('candle', .3 * Math.max(...(indoors?.room ? indoors.room.lights : lanterns).map(l => nearness(l.at.x, l.at.z, 5))));
   set('battle', fighting ? .35 : 0);
   set('tune', (fighting ? 0 : inTown(hero.x, hero.z) ? .22 : .1) * (1 - Math.min(1, sorrow * 1.6)));      // the music stops when someone dies
@@ -56,7 +56,7 @@ function updateAudio() {
     const was = sound.seen.get(a) || now;
     sound.seen.set(a, now);
     const near = nearness(a.x, a.z), me = a === hero ? 1 : .6, rate = .92 + Math.random() * .16;
-    if (now.stride !== was.stride && a.speed > .4 && !now.air) play('step', near * (a === hero ? .28 : .12), rate);
+    if (now.stride !== was.stride && (!a.fiend || hunting(a)) && a.speed > .4 && !now.air) play('step', near * (a === hero ? .28 : .12), rate);
     if (now.air && !was.air) play('cloth', near * .5 * me, rate);
     if (was.air && !now.air) play('land', near * .5 * me, rate);
     if (now.clash > was.clash) play('ring', near * .5, 1.25 + Math.random() * .15);   // blades meet
@@ -69,10 +69,11 @@ function updateAudio() {
     const before = now.move === was.move ? was.t : 0, passed = at => before < at && now.t >= at;
     if (a.move === 'draw' && passed(.3)) play('ring', near * .55 * me, rate);
     if (a.move === 'sheathe' && passed(.15)) play('draw', near * .55 * me, rate);
-    if (a.move === 'roll') { if (passed(.05)) play('cloth', .5, rate * .9); if (passed(.5)) play('land', .4, rate); }
-    const hit = MOVES[a.move].hit;
+    if (a.move === 'roll') { if (passed(.05)) play('cloth', .5, rate * .9); if (passed(.56)) play('land', .4, rate); }
+    const hit = MOVES[a.move]?.hit;
     if (hit && passed(hit[0])) play(MOVES[a.move].heavy ? 'heavy' : 'swing', near * .7 * me, rate);
   }
+  fiendVoice(elapsed);
   for (const d of ducks) {
     if (d.act === 'dabble' && sound.seen.get(d) !== 'dabble') play('splash', nearness(d.x, d.z) * .5, .9 + Math.random() * .2);
     sound.seen.set(d, d.act);

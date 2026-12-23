@@ -3,18 +3,22 @@
   const bump = (a, b) => Math.sin(a * .19 + b * .07) * .5 + Math.sin(a * .083 - b * .13 + 2) * .35 + Math.sin(a * .41 + b * .23) * .15;
   const OUT = [0, 1.2, 3, 5.5, 8.5, 12, 16, 21, 27], RISE = [-.15, 1.3, 3.2, 5.2, 7, 8.6, 9.4, 8, 3];
   const height = (i, u) => i === 0 ? RISE[0] : RISE[i] * (1 + .38 * bump(u, i * 4)) + bump(u * 2.3, i * 9) * .7;
-  const N = 96, mat = turf(new THREE.MeshLambertMaterial({ map: turfTexture, vertexColors: true, side: THREE.DoubleSide }));
+  const mat = turf(new THREE.MeshLambertMaterial({ map: turfTexture, vertexColors: true, side: THREE.DoubleSide }));
   const green = new THREE.Color(.95, .95, .9), dry = new THREE.Color(1.5, 1.12, .8), rock = new THREE.Color(1.75, 1.0, 1.35), c = new THREE.Color();
   const firs = [], oaks = [];
-  for (let side = 0; side < 4; side++) {
-    const cx = (LAND.x0 + LAND.x1) / 2, cz = (LAND.z0 + LAND.z1) / 2;
+  // Each corner of the outline is pushed outward along its own diagonal, so any right-angled shape can be walled in.
+  const sides = RIM.map((p, i) => { const q = RIM[(i + 1) % RIM.length]; return { p, q, l: Math.hypot(q[0] - p[0], q[1] - p[1]) }; }), way = s => [(s.q[0] - s.p[0]) / s.l, (s.q[1] - s.p[1]) / s.l];
+  const push = i => { const a = way(sides[(i + RIM.length - 1) % RIM.length]), b = way(sides[i % RIM.length]); return [a[1] + b[1], -a[0] - b[0]]; };
+  const around = sides.reduce((n, s) => n + s.l, 0) / 1.6; let gone = 0;
+  for (let side = 0; side < sides.length; side++) {
+    const { p: P, q: T, l } = sides[side], N = Math.round(l / 2.8), o0 = push(side), o1 = push(side + 1), start = gone; gone += l / 1.6;
     const place = (i, k) => {                          // ring i, step k along this side
-      const X = (LAND.x1 - LAND.x0) / 2 + OUT[i], Z = (LAND.z1 - LAND.z0) / 2 + OUT[i], t = k / N * 2 - 1, y = height(i, (side * N * 2 + k * 2) % (N * 8));
-      return V(cx + [t * X, -X, -t * X, X][side], y, cz + [-Z, -t * Z, Z, t * Z][side]);
+      const t = k / N, x0 = P[0] + o0[0] * OUT[i], z0 = P[1] + o0[1] * OUT[i], x1 = T[0] + o1[0] * OUT[i], z1 = T[1] + o1[1] * OUT[i], tall = Math.max(P[0], T[0]) < -80 || Math.max(P[1], T[1]) < -100 ? 1.35 : 1;
+      return V(x0 + (x1 - x0) * t, height(i, (start + t * l / 1.6) % around) * (i ? 1 + (tall - 1) * Math.sin(t * Math.PI) : 1), z0 + (z1 - z0) * t);
     };
     const pos = [], col = [], uv = [], idx = [];
     for (let i = 0; i < OUT.length; i++) for (let k = 0; k <= N; k++) {
-      const p = place(i, k); pos.push(p.x, p.y, p.z); uv.push((side % 2 ? p.z : p.x), OUT[i] * 1.25);
+      const p = place(i, k); pos.push(p.x, p.y, p.z); uv.push((P[0] === T[0] ? p.z : p.x), OUT[i] * 1.25);
       const n = bump(p.x * 1.7, p.z * 1.7);
       c.copy(green).lerp(dry, clamp(n + p.y / 18, 0, 1)).lerp(rock, smooth(n + bump(p.z, p.x) * .6 + (i > 0 && i < 4 ? .25 : 0), .5, .85));
       col.push(c.r, c.g, c.b);
@@ -25,7 +29,7 @@
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     scene.add(new THREE.Mesh(g, mat));
-    for (let n = 0; n < 380; n++) {                    // woods on the slopes
+    for (let n = 0; n < l * 1.35; n++) {                    // woods on the slopes
       const i = 1 + Math.floor(rand() * 6), k = Math.floor(rand() * N), t = rand(), s = rand();
       const p = place(i, k).lerp(place(i, k + 1), t).lerp(place(i + 1, k).lerp(place(i + 1, k + 1), t), s);
       (rand() < .6 ? firs : oaks).push(matrix(p.add(V(0, -.2, 0)), rand() * 6, between(.7, 1.35)));
@@ -52,6 +56,17 @@
   scattered(fir, leafy, firs, false, plainFir, vary); scattered(crown, leafy, oaks, false, plainCrown, vary);
   for (const m of far.slice(before)) { m.receiveShadow = false; m.userData.range = 95; }   // too far away for shadows to reach
 }
+
+// Rolling country beyond the hills. Only seen, and only drawn, from the wizard's lookout.
+const beyond = (() => {
+  const g = new THREE.PlaneGeometry(2200, 2200, 88, 88).rotateX(-Math.PI / 2).translate(-70, 0, -90), p = g.attributes.position, c = [], a = new THREE.Color(0x4f7030), b = new THREE.Color(0x7d8445), d = new THREE.Color(0x2c4a24), t = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), n = Math.sin(x * .013 + z * .007) + Math.sin(z * .017 - x * .006 + 2) * .8 + Math.sin(x * .031 + z * .027) * .4;
+    p.setY(i, inLand(x, z, -52) ? -14 : 3 + n * 9); t.copy(a).lerp(b, smooth(Math.sin(x * .05 + z * .03) + Math.sin(z * .06), .4, 1.2)).lerp(d, smooth(Math.sin(x * .041 - z * .037) + Math.sin(x * .02 + 4), .3, 1)); c.push(t.r, t.g, t.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); m.visible = false; scene.add(m); return m;
+})();
 
 
 seed = 220554151;                                     // and the town

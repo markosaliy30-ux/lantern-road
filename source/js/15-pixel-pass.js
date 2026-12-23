@@ -61,11 +61,17 @@ const composite = new THREE.ShaderMaterial({
 });
 const screenScene = new THREE.Scene(), screenCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 screenScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), composite));
+// The world's picture needs only half the memory traffic in this packed format, where the graphics card supports it.
+const packed = (() => {
+  const t = new THREE.WebGLRenderTarget(8, 8, { format: THREE.RGBFormat, type: THREE.HalfFloatType, internalFormat: 'R11F_G11F_B10F', samples: 2, depthTexture: new THREE.DepthTexture(8, 8) }), gl = renderer.getContext();
+  try { while (gl.getError()); renderer.setRenderTarget(t); renderer.clear(); const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; renderer.setRenderTarget(null); return ok && !gl.getError() ? { format: THREE.RGBFormat, type: THREE.HalfFloatType, internalFormat: 'R11F_G11F_B10F' } : { type: THREE.HalfFloatType }; }
+  catch { return { type: THREE.HalfFloatType }; } finally { renderer.setRenderTarget(null); t.dispose(); }
+})();
 function makeTargets() {
   worldTarget?.dispose(); charTarget?.dispose();
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
   size.multiplyScalar(sharp).round();
-  worldTarget = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: quality ? 2 : 0, depthTexture: new THREE.DepthTexture(size.x, size.y) });
+  worldTarget = new THREE.WebGLRenderTarget(size.x, size.y, { ...packed, samples: quality ? 2 : 0, depthTexture: new THREE.DepthTexture(size.x, size.y) });
   const w = Math.ceil(innerWidth / PIXELS[pixel].size), h = Math.ceil(innerHeight / PIXELS[pixel].size);
   charTarget = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(w, h) });
   Object.assign(composite.uniforms, {

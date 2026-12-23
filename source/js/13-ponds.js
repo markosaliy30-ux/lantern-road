@@ -3,11 +3,11 @@ const WATER = -.14;
 const ripples = { value: Array.from({ length: 12 }, () => new THREE.Vector4(999, 999, 0, 0)) };
 const waterMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false,
-  uniforms: { uTime: wind, uDucks: ripples, fogColor: { value: scene.fog.color } },
+  uniforms: { uTime: wind, uDucks: ripples, uLight: daylight, uTop: skyLook.top, fogColor: { value: scene.fog.color } },
   vertexShader: `attribute float edge; varying vec3 w; varying float vEdge;
     void main(){ vEdge = edge; vec4 p = modelMatrix*vec4(position,1.0); w = p.xyz; gl_Position = projectionMatrix*viewMatrix*p; }`,
   fragmentShader: `
-    uniform float uTime; uniform vec4 uDucks[12]; uniform vec3 fogColor; varying vec3 w; varying float vEdge;
+    uniform float uTime; uniform vec4 uDucks[12]; uniform vec3 fogColor, uLight, uTop; varying vec3 w; varying float vEdge;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
     // Smooth noise with its slope, so ripples need only one lookup each.
     vec3 noise(vec2 p){
@@ -32,11 +32,11 @@ const waterMat = new THREE.ShaderMaterial({
       vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
       vec3 view = normalize(cameraPosition - w), r = reflect(-view, n);
       float f = .03 + .97*pow(1.0 - max(dot(view,n),0.0), 4.2);
-      vec3 sky = mix(vec3(.72,.49,.30), vec3(.11,.21,.38), smoothstep(0.0,.6,r.y));
+      vec3 sky = mix(fogColor * 1.03, uTop, smoothstep(0.0,.6,r.y));
       float az = atan(r.x, r.z), trees = .16 + .07*sin(az*9.0) + .05*sin(az*23.0+1.0) + .02*sin(az*61.0);
-      sky = mix(vec3(.022,.04,.014)*(1.0 + r.y*4.0), sky, smoothstep(trees-.035, trees+.035, r.y));   // reflected tree line
+      sky = mix(vec3(.022,.04,.014)*(1.0 + r.y*4.0)*uLight, sky, smoothstep(trees-.035, trees+.035, r.y));   // reflected tree line
       float shallow = smoothstep(.62, 1.0, vEdge);
-      vec3 body = mix(vec3(.010,.034,.026), vec3(.085,.085,.035), shallow);
+      vec3 body = mix(vec3(.010,.034,.026), vec3(.085,.085,.035), shallow) * uLight;
       vec3 c = mix(body, sky, f);
       vec3 s = normalize(vec3(.68,.42,.36));
       c += vec3(1.0,.72,.38) * (pow(max(dot(r,s),0.0), 420.0) * 3.0 + pow(max(dot(r,s),0.0), 24.0) * .10);

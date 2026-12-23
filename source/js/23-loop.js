@@ -1,11 +1,14 @@
 // ---------- Main loop ----------
 // If the frame rate sags, draw the world a little softer; sharpen again when there is room.
 // Characters keep their exact pixel size throughout.
-let slow = 0, quick = 0, ceiling = 1;
+// With "Speed first" it aims for the full rate of a 60 Hz screen; with "Sharpness first" it steps in only below 40.
+let slow = 0, quick = 0, ceiling = 1, thin = 1;      // thin: share of the grass kept
 function keepSmooth(fps) {
-  slow = fps < 44 ? slow + 1 : 0; quick = fps > 57 ? quick + 1 : 0;
-  if (slow >= 2 && sharp > .65) { if (sharp < 1) ceiling = sharp; sharp = Math.max(.64, sharp - .12); }
-  else if (quick >= 8 && sharp < ceiling) sharp = Math.min(ceiling, sharp + .12);
+  const [low, high, least] = speedFirst ? [55, 58.5, .55] : [40, 57, .64]; if (day.view > .05) return;      // the full view is allowed to cost what it costs
+  slow = fps < low ? slow + 1 : 0; quick = fps > high ? quick + 1 : 0;
+  if (slow >= 2 && sharp > least + .01) { if (sharp < 1) ceiling = sharp; sharp = Math.max(least, sharp - (fps < low * .75 ? .18 : .1)); }
+  else if (slow >= 3 && speedFirst && thin > .55) { thin -= .15; slow = 0; return; }
+  else if (quick >= 16 && sharp < ceiling) sharp = Math.min(ceiling, sharp + .1);
   else return;
   slow = quick = 0; makeTargets();
 }
@@ -17,7 +20,7 @@ renderer.setAnimationLoop(now => {
   updateAudio();
   draw();
   frames++;
-  if (now - since > 1000) {
+  if (now - since > 700) {
     $('fps').textContent = Math.round(frames * 1000 / (now - since)) + ' FPS';
     keepSmooth(frames * 1000 / (now - since));
     frames = 0; since = now;

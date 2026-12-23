@@ -10,7 +10,7 @@ addEventListener('keydown', e => {
   if (e.target.matches?.('input')) { if (e.code === 'Escape') e.target.blur(); return; }
   if (menu && ['Space', 'Enter'].includes(e.code)) return;                    // let the menu's own buttons have them
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-  if (e.code === 'Escape' && !e.repeat) return MAP.open ? toggleMap(false) : seat ? standUp() : escapeMenu();
+  if (e.code === 'Escape' && !e.repeat) return MAP.open ? toggleMap(false) : glass.on ? lookOut() : seat ? standUp() : escapeMenu();
   if (menu) return;
   if (seat) { if (!e.repeat && (e.code === 'KeyT' || e.code === 'KeyE')) standUp(); return; }
   keys.add(e.code);
@@ -22,6 +22,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyG') leapSlash();
   if (e.code === 'KeyC' || e.code === 'KeyE') roll();
   if (e.code === 'KeyT') useOrGreet();
+  if (e.code === 'KeyX' || e.code === 'KeyL') toggleTorch();
   if (e.code === 'KeyM') toggleMap();
   if (e.code === 'KeyH') openMenu('pause', 'controls');
 });
@@ -29,6 +30,8 @@ addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); holdGuard = false; });
 
 let yaw = 0, pitch = .28, dist = 4.8;
+const turnView = (dx, dy) => { yaw -= dx * .006 * (eyes.k > .5 ? .7 : 1); pitch = clamp(pitch + dy * .004, eyes.on ? -.75 : -.05, 1.25); };
+const eyes = { on: false, k: 0, off: 9 };            // seeing through the character's own eyes, while something hunts them
 const pointers = new Map();
 let pinch = 0;
 const stick = { x: 0, y: 0, id: null };
@@ -36,6 +39,7 @@ const canvas = renderer.domElement;
 
 canvas.addEventListener('pointerdown', e => {
   if (idleHands()) return;
+  if (eyes.on && !touching && document.pointerLockElement !== canvas) { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* look by dragging instead */ } }
   canvas.setPointerCapture(e.pointerId);
   if (e.button === 2) { holdGuard = true; return; }
   press = pointers.size ? null : { x: e.clientX, y: e.clientY, at: performance.now() };
@@ -43,6 +47,7 @@ canvas.addEventListener('pointerdown', e => {
   pinch = 0;
 });
 canvas.addEventListener('pointermove', e => {
+  if (document.pointerLockElement === canvas) return turnView(e.movementX, e.movementY);
   const p = pointers.get(e.pointerId);
   if (!p) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y;
@@ -53,8 +58,7 @@ canvas.addEventListener('pointermove', e => {
     if (pinch) zoom((pinch - d) * .015);
     pinch = d;
   } else {
-    yaw -= dx * .006;
-    pitch = THREE.MathUtils.clamp(pitch + dy * .004, -.05, 1.25);
+    turnView(dx, dy);
   }
 });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -64,7 +68,7 @@ canvas.addEventListener('pointerup', e => {             // a quick click without
 });
 let press = null;
 for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => { pointers.delete(e.pointerId); pinch = 0; });
-const zoom = d => dist = THREE.MathUtils.clamp(dist + d, 2.2, 11);
+const zoom = d => glass.on ? glass.zoom = clamp(glass.zoom + d * 9, 20, 68) : dist = THREE.MathUtils.clamp(dist + d, 2.2, 11);
 addEventListener('wheel', e => zoom(e.deltaY * .004), { passive: true });
 
 // ----- Phones and tablets -----
@@ -94,7 +98,7 @@ zone.addEventListener('pointerdown', e => { if (stick.id !== null || idleHands()
 zone.addEventListener('pointermove', e => { if (e.pointerId === stick.id) moveStick(e); });
 const dropStick = () => { stick.x = stick.y = 0; stick.id = null; knob.style.transform = ''; stickEl.classList.remove('on', 'run'); stickEl.style.left = stickEl.style.top = stickEl.style.bottom = ''; };
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(type, e => { if (e.pointerId === stick.id) dropStick(); });
-const DO = { attack: () => attack(), stab: () => stab(), roll: () => roll(), jump: () => jump(), sword: () => toggleSword(), map: () => toggleMap(), menu: () => openMenu('pause') };
+const DO = { attack: () => attack(), stab: () => stab(), roll: () => roll(), jump: () => jump(), sword: () => toggleSword(), torch: () => toggleTorch(), map: () => toggleMap(), menu: () => openMenu('pause') };
 const pads = Object.fromEntries([...document.querySelectorAll('#touch [data-do]')].map(b => [b.dataset.do, b]));
 for (const [name, b] of Object.entries(pads)) {
   let at = null;
@@ -105,7 +109,7 @@ for (const [name, b] of Object.entries(pads)) {
     at = [e.clientX, e.clientY];
   });
   if (name === 'menu') b.addEventListener('click', DO.menu);                  // on release, so the same touch can't press what appears underneath
-  b.addEventListener('pointermove', e => { if (!at) return; yaw -= (e.clientX - at[0]) * .006; pitch = clamp(pitch + (e.clientY - at[1]) * .004, -.05, 1.25); at = [e.clientX, e.clientY]; });   // sliding off a button turns the view
+  b.addEventListener('pointermove', e => { if (!at) return; turnView(e.clientX - at[0], e.clientY - at[1]); at = [e.clientX, e.clientY]; });   // sliding off a button turns the view
   for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, up);
 }
 $('map').addEventListener('pointerdown', () => { if (touching && MAP.open) toggleMap(false); });
@@ -113,5 +117,5 @@ addEventListener('contextmenu', e => { if (touching) e.preventDefault(); });
 function updatePads() {
   if (!touching) return;
   const m = hero.move && MOVES[hero.move], show = (n, v) => { v = Math.round(clamp(v, 0, 1) * 40) / 40; if (pads[n].cool !== v) { pads[n].cool = v; pads[n].style.setProperty('--c', v); } };
-  show('roll', (hero.rollWait || 0) / .92); show('stab', hero.move === 'stab' ? 1 - hero.t / m.length : m ? 1 : 0); show('attack', m && !m.next && m.hit ? 1 - hero.t / m.length : 0); show('sword', hero.move === 'draw' || hero.move === 'sheathe' ? 1 - hero.t / m.length : 0);
+  show('roll', (hero.rollWait || 0)); show('stab', hero.move === 'stab' ? 1 - hero.t / m.length : m ? 1 : 0); show('attack', m && !m.next && m.hit ? 1 - hero.t / m.length : 0); show('sword', hero.move === 'draw' || hero.move === 'sheathe' ? 1 - hero.t / m.length : 0);
 }

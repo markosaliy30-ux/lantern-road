@@ -2,8 +2,8 @@
 // It lies over the living road. On the title page the camera wanders; when paused alone, the world waits.
 const CONTROLS = {
   keys: [['WASD', 'Walk (arrow keys work too)'], ['Shift', 'Run'], ['Space', 'Jump'], ['Drag', 'Look around; scroll to zoom'], ['Click or F', 'Slash. Press again for combos'], ['V', 'Stab: long reach, narrow aim'], ['G', 'Jump slash'], ['Q', 'Guard (or the right mouse button)'],
-    ['C or E', 'Roll. Nothing can hit you'], ['R', 'Draw the sword or put it away'], ['T', 'Greet, kneel at a grave, or sit'], ['M', 'Map'], ['Esc', 'This menu']],
-  touch: [['Left thumb', 'Touch and slide to walk. Push all the way to run'], ['Drag', 'Look around; pinch to zoom'], ['Red button', 'Slash. Tap again for combos'], ['Small ring', 'Stab, roll, guard (hold) and jump'], ['Top corner', 'Sword, map and this menu']]
+    ['C or E', 'Roll. Nothing can hit you'], ['R', 'Draw the sword or put it away'], ['X or L', 'Light the torch or put it out'], ['T', 'Greet, kneel, sit, or look out from the tower'], ['M', 'Map'], ['Esc', 'This menu']],
+  touch: [['Left thumb', 'Touch and slide to walk. Push all the way to run'], ['Drag', 'Look around; pinch to zoom'], ['Red button', 'Slash. Tap again for combos'], ['Small ring', 'Stab, roll, guard (hold) and jump'], ['Top corner', 'Torch, sword, map and this menu']]
 };
 function drawControls() {
   const list = document.createElement('dl');

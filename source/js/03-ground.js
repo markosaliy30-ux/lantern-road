@@ -32,7 +32,7 @@ const turf = material => {
   return material;
 };
 function turfShape() {
-  const shape = new THREE.Shape([[LAND.x0, -LAND.z1], [LAND.x1, -LAND.z1], [LAND.x1, -LAND.z0], [LAND.x0, -LAND.z0]].map(p => new THREE.Vector2(...p)));
+  const shape = new THREE.Shape(RIM.map(([x, z]) => [x, -z]).reverse().map(p => new THREE.Vector2(...p)));
   for (const pond of PONDS) {
     shape.holes.push(new THREE.Path(Array.from({ length: 64 }, (_, i) => {
       const a = i / 64 * Math.PI * 2, r = rim(pond, a);

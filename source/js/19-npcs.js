@@ -210,7 +210,9 @@ function steer(n, x, z, speed) {
 }
 
 function think(n, dt) {
+  if (n.fiend && (n.inside || n.dead)) n.freeze = 0;
   if (n.freeze > 0) return;
+  if (n.fiend) return thinkFiend(n, dt);
   if (n.boss && !n.dead) return thinkBoss(n, dt);
   if (n.dead) { n.talk -= dt; n.vx = n.vz = n.speed = 0; if (n.dead.t < 1) { slide(n, dt); collide(n); } return; }
   n.talk -= dt; n.quiet -= dt; n.stare -= dt; n.stun -= dt; n.moodFor -= dt; n.grief -= dt;
