@@ -42,7 +42,7 @@ function decree(title, text) {                         // a slip of parchment at
 }
 function useCheat(code) {
   const c = byCode[code], id = c.id, no = why => { peal('blow', .12, .7); decree(c.name, why); }; if (seat) return;
-  if (id === 'nuke') return void pressDoom(); if (id === 'mend' && doomsday.on && net.guest && !mayCheat()) return OWNER.key ? void askOwner('mend') : no('Only the host can mend this');      // hook: nuke
+  if (id === 'nuke') return void pressDoom(); if (id === 'mend' && doomsday.on) { if (!OWNER.key) return no('Only the one who called it down can mend this'); if (net.guest) return void askOwner('mend'); }      // hook: nuke
   if (id === 'none') return allOff();
   if (!mayCheat()) return no('The host has not allowed cheats');
   if (id === 'slow') { if (net.on) return no('Only when you play alone'); cheat.slow = !cheat.slow; peal('ring', .12, cheat.slow ? .5 : 1); return decree(c.name, cheat.slow ? 'Time slows' : 'Time runs on'); }
@@ -70,9 +70,9 @@ function calmWorld() {
 
 // ----- Codes that change the world. Only the host (or somebody alone) comes here; `a` is who asked. -----
 const near = (a, r, turn) => { const h = a.heading + turn; return keepOnLand(a.x + Math.sin(h) * r, a.z + Math.cos(h) * r, 2); };
-function cast(id, a) {                                 // returns why not, if it cannot be done
+function cast(id, a, owner = a === mine && !!OWNER.key) {                                 // returns why not, if it cannot be done
   const c = CHEATS.find(c => c.id === id), who = a === mine ? '' : a.name + ': ', out = a.cave || a.house || a.tower, tellAll = text => { decree(c.name, who + text); if (net.host) toAll({ k: 'decree', t: c.name, s: who + text }); };
-  if (doomsday.on && id === 'mend' && doomsday.t < NUKE.free) return 'Not until the dust settles'; if (doomsday.on && ['loose', 'dance', 'ducks'].includes(id)) return 'Nothing is left to answer. Only 0505 can mend this';      // hook: nuke
+  if (doomsday.on && id === 'mend' && !owner) return 'Only the one who called it down can mend this'; if (doomsday.on && id === 'mend' && doomsday.t < NUKE.free) return 'Not until the dust settles'; if (doomsday.on && ['loose', 'dance', 'ducks'].includes(id)) return 'Nothing is left to answer';      // hook: nuke
   if (id === 'dawn' || id === 'dusk') { const to = id === 'dawn' ? .3 : .82; cheat.sky = { left: ((to - day.t) % 1 + 1) % 1, for: 0 }; if (cheat.sky.left < .02) cheat.sky = null; peal('ring', .12, id === 'dawn' ? 1.2 : .5); return void tellAll(id === 'dawn' ? 'The sun hurries up the sky' : 'The sun runs for the hills'); }
   if (id === 'loose') {
     if (cheat.loose) { calmWorld(); return void tellAll('The monsters slink home'); }

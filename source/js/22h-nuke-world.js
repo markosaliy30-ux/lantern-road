@@ -11,7 +11,7 @@ const zeroGap = (x, z) => Math.hypot(x - NUKE.x, z - NUKE.z), CLEAR = NUKE.hole 
 // that signs locked up with the owner's password. The rest of the password is in nobody's file.
 const OWNER_SEAL = {"pub":"BCO5cip9CRVM8Wwnz/byEIDKkzX7DlboJnezU8lNJoK5sHbUxESaRcFVn8jnZG3jZCCj61fINC6FZ+WNGJL8Hts=","salt":"UaveMgIU/DKrqJJFWbtefg==","iv":"7rexQwg5sTcihooq","rounds":600000,"box":"SC5tNHwdFgJazudqSDTtblBFv2rMy7sv8U2MCPyyaRS0T8zBMzLDgCZ4xRsWmMd3m0o9aGfHOBikElVC3loCeaC/1+CpeZGhK3Dv7xSRYBC4ZxXhlbArUw7gEVnzQPUkgOqqaczmgtZaib8sbydyH/2ETXaZRD4G0GdvBZYtP5U6X3efII+Zexuow8W3077EtMMxwvy9pOBraQ=="};
 const OWNER = { key: null, asked: null, open: false, said: '' }, unpack = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), safePlace = () => !!globalThis.crypto?.subtle;
-const DOOM = { code: '0606', id: 'nuke', name: 'The end of days', says: 'One bomb. Nobody is spared, and only 0505 brings them back', touch: 'One bomb. Nobody is spared, and only 0505 brings them back' };
+const DOOM = { code: '0606', id: 'nuke', name: 'The end of days', says: 'One bomb. Nobody is spared but you, and only you can bring them back, with 0505', touch: 'One bomb. Nobody is spared but you, and only you can bring them back, with 0505' };
 function ownerIs(key) {                                // with the key the code exists; without it there is no such code
   OWNER.key = key; const at = CHEATS.indexOf(DOOM); if (at >= 0) CHEATS.splice(at, 1); delete byCode[DOOM.code];
   if (key) { CHEATS.splice(CHEATS.length - 2, 0, DOOM); byCode[DOOM.code] = DOOM; }
@@ -57,7 +57,7 @@ fromGuest.owner = async (a, m) => {                    // works whether or not t
   if (m.sig === undefined) { if (a.nonceAt > now) return; a.nonceAt = now + 400; a.nonce = { n: newNonce(), until: now + 20000 }; return send(c, { k: 'owner', n: a.nonce.n }); }
   const q = a.nonce; a.nonce = null; if (!q || q.until < now || !['nuke', 'mend'].includes(m.v) || typeof m.sig !== 'string' || m.sig.length > 120) return;      // each number serves once
   if (!await proven(m.v, net.code, a.id, q.n, m.sig) || !net.host || !friends.includes(a)) return;
-  const why = m.v === 'mend' ? cast('mend', a) : doomsday.on ? 'It has fallen already. First mend the world with 0505' : callDoom(); if (why) send(c, { k: 'decree', t: m.v === 'mend' ? 'The great mending' : DOOM.name, s: why });
+  const why = m.v === 'mend' ? cast('mend', a, true) : doomsday.on ? 'It has fallen already. First mend the world with 0505' : callDoom(); if (why) send(c, { k: 'decree', t: m.v === 'mend' ? 'The great mending' : DOOM.name, s: why });
 };
 function ownerRow(s, el) {                             // at the foot of the Cheats page
   if (!OWNER.open) { const b = el('button', 'Owner', 'owner'); b.onclick = () => { OWNER.open = true; OWNER.said = ''; drawCheats(); s.scrollTop = 9e9; $('ownerword')?.focus(); }; return s.append(b); }
@@ -91,14 +91,14 @@ function updateDoom(dt, time) {
   const reach = nukeReach(doomsday.t);
   if (!doomsday.done) { for (const n of npcs) if (!doomsday.kept.has(n) && (reach > zeroGap(n.x, n.z) || reach > 480)) reap(n); doomsday.done = reach > 480; }
   for (const [n, was] of doomsday.kept) if (n.dead && (n.dead.t > 20 || n.dead.t < 3 && was && doomsday.t > was.fell + 4)) n.dead.t = 20;      // they lie where they fell: nobody is left to bury them
-  if (!doomsday.me && !doomsday.spared && (reach > zeroGap(mine.x, mine.z) || reach > 480)) reapMe();
+  if (!doomsday.me && !doomsday.spared && (reach > zeroGap(mine.x, mine.z) || reach > 480)) OWNER.key ? spareMe() : reapMe();
   if (doomsday.me && !(mine.down > 0)) layMeDown();
   for (const f of friends) if (f.down > 0 && !(f.slain > 99)) { f.slain = Infinity; f.laid = 0; char(f); } else if (!(f.down > 0) && f.slain > 99) { regrow(f); unchar(f); }
   ruinLook.y = .22 + .78 * Math.exp(-(doomsday.t - NUKE.hit) / 70); smoulder(time);
   const el = $('doom'), show = !!doomsday.me && (doomsday.t > NUKE.free || typeof startNukeShow !== 'function' && doomsday.t > NUKE.hit + 3); if (el.hidden === show) el.hidden = !show;
-  if (show) { const may = mayCheat() || OWNER.key, text = !may ? 'Everything is gone. Only the host can mend it, with 0505' : touching ? 'Everything is gone. Only 0505 can mend this. Tap here for the codes' : 'Everything is gone. Only 0505 can mend this'; if (el.textContent !== text) el.textContent = text; }
+  if (show) { const text = !OWNER.key ? 'Everything is gone. Only the one who called it down can mend it' : touching ? 'Everything is gone. Only 0505 can mend this. Tap here for the codes' : 'Everything is gone. Only 0505 can mend this'; if (el.textContent !== text) el.textContent = text; }
 }
-$('doom').onclick = () => openMenu('pause', 'cheats');
+$('doom').onclick = () => { if (OWNER.key) openMenu('pause', 'cheats'); };
 
 // ----- Death. No invincibility, no roof, no cave and no height helps: this does not go through hurt(). -----
 function reap(n) {
@@ -112,6 +112,12 @@ function reap(n) {
 }
 const lieStill = (n, dt) => { n.talk = 0; n.vx = n.vz = n.speed = 0; if (n.freeze > 0) n.freeze = 0; if (n.dead.t < 1) { slide(n, dt); collide(n); } };
 const layMeDown = () => Object.assign(mine, { hp: 0, down: Infinity, downFor: Infinity, slain: Infinity });
+function spareMe() {                                   // the owner stands untouched where the wave went by; only roofs, towers and seats are gone from under them
+  const m = mine; doomsday.spared = true; if (seat) standUp(); if (scare.held) scare.held = false; if (glass.on) lookOut();
+  if (m.tower) { m.tower = null; m.x = PEAK.x + Math.cos(TOWER.door) * 10; m.z = PEAK.z + Math.sin(TOWER.door) * 10; m.y = m.vy = 0; }
+  if (!m.cave) { m.house = null; m.wasIn = null; m.storey = 'lower'; m.base = groundAt(m.x, m.z); }
+  if (m.down > 0) regrow(m); Object.assign(m, { down: 0, hp: m.max, flung: null });
+}
 function reapMe() {
   const m = mine; if (seat) standUp(); if (scare.held) scare.held = false; m.flung = null; m.fall = null; eyes.on = false; if (glass.on) lookOut();
   doomsday.me = { x: m.x, z: m.z, base: m.base || 0, house: m.house || null, wasIn: m.wasIn || null, storey: m.storey, tower: m.tower || null, cave: m.cave, heading: m.heading, yaw, pitch, drawn: m.drawn, torch: m.torch };
