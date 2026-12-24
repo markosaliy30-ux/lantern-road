@@ -34,6 +34,7 @@ const lanterns = [];
   // The way through the dark wood and up the mountain, then the lamps inside the tower.
   const post = (x, z, turn) => { const at = V(x + Math.cos(turn) * lx, groundAt(x, z) + 1.23, z - Math.sin(turn) * lx); posts.push(matrix(V(x, groundAt(x, z), z), turn)); solids.push([x, z, .2]); lanterns.push({ at, phase: x * 3 + z, lane: true, pool: at.y - 1.155 }); flames.push(matrix(at)); };
   for (const [x0, z0, x1, z1] of LANES.slice(4)) { const l = Math.hypot(x1 - x0, z1 - z0), c = (x1 - x0) / l, s = (z1 - z0) / l; for (let d = 9, i = 0; d < l - 3; d += 15, i++) { const e = i % 2 ? 1 : -1; post(x0 + c * d - s * 1.9 * e, z0 + s * d + c * 1.9 * e, Math.atan2(c * e, s * e) - Math.PI / 2 + Math.PI / 2); } }
+  for (const [x, z, turn] of [[-187, -35.8, Math.PI / 2], [-233, -37.7, Math.PI / 2], [-292, -39.4, -Math.PI / 2]]) post(x, z, turn);      // to the pass
   for (let u = .06; u < PEAK.U; u += .085 / (1.15 - u * .3)) { const l = ledge(u), q = PEAK.from + u * TURN, r = l.r - PEAK.w + .35; post(PEAK.x + Math.cos(q) * r, PEAK.z + Math.sin(q) * r, -q); }
   for (const s of [-1, 1]) { const q = TOWER.door + s * .2; post(PEAK.x + Math.cos(q) * 9.6, PEAK.z + Math.sin(q) * 9.6, -q + s * 1.3); }
   for (const [r, f, y, k] of TOWER_LAMPS) { const at = towerSpot(r, f, y); lanterns.push({ at, phase: k * 2 + f * 9, room: !r, tower: true, pool: k < 5 && !r ? TOWER.F0 + k * TOWER.FH + .04 : -50 }); flames.push(matrix(at)); }
@@ -66,7 +67,7 @@ function updateLanterns(time, p) {
   lanterns.flame.instanceMatrix.needsUpdate = true;
   nearLamps.sort((a, b) => a.gap - b.gap);
   // Torches share the same three lights, so carrying one costs nothing extra.
-  const torches = [mine, ...friends].filter(a => a.torchUp > .05 && !a.dead && Math.hypot(a.x - p.x, a.z - p.z) < 26).slice(0, 2);
+  const torches = [mine, ...bodies()].filter(a => a.torchUp > .05 && !a.dead && Math.hypot(a.x - p.x, a.z - p.z) < 26).slice(0, 2);
   candleLights.forEach((light, i) => {                 // lamps hang where they are drawn, up on the hills
     const a = torches[i], l = nearLamps[i - torches.length];
     if (a) { light.position.copy(torchLight(a)); light.distance = 23; light.decay = .72; light.intensity = a.torchUp * (4 + 3.6 * day.dark) * (1 + Math.sin(time * 13) * .05 + Math.sin(time * 29) * .04) * (indoors ? .5 : 1); }

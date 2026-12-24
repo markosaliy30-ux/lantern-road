@@ -38,3 +38,4 @@ sun.shadow.bias = -0.0005;
 sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
 
+const NEW_SOUNDS_OK = true;                          // the user listened to the three chase themes and chose the first, the drums (THEME 0 in 19h-giants.js)

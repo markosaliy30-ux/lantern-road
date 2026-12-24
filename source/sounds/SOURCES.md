@@ -44,3 +44,5 @@ Also Creative Commons Zero 1.0, each checked on its own freesound.org page on 23
 | drip1 | Cave Water Droplet 1.WAV | Selulance | https://freesound.org/people/Selulance/sounds/395258/ |
 | drip2 | Cave Water Droplet 2.wav | Selulance | https://freesound.org/people/Selulance/sounds/395259/ |
 | caveair | Ambiance_Atmosphere_Cave_Loop_Stereo.ogg | Nox_Sound | https://freesound.org/people/Nox_Sound/sounds/553080/ |
+
+Made in code (no recording): the music when something hunts you under the lake, `makeTheme` in 19h-giants.js, three versions; the user chose the first (drums).

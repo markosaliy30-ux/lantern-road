@@ -15,6 +15,7 @@ const DOOM = { code: '0606', id: 'nuke', name: 'The end of days', says: 'One bom
 function ownerIs(key) {                                // with the key the code exists; without it there is no such code
   OWNER.key = key; const at = CHEATS.indexOf(DOOM); if (at >= 0) CHEATS.splice(at, 1); delete byCode[DOOM.code];
   if (key) { CHEATS.splice(CHEATS.length - 2, 0, DOOM); byCode[DOOM.code] = DOOM; }
+  const chill = CHEATS.indexOf(CHILL); if (chill >= 0) CHEATS.splice(chill, 1); delete byCode[CHILL.code]; if (key) { CHEATS.splice(CHEATS.length - 2, 0, CHILL); byCode[CHILL.code] = CHILL; }      // hook: vale-voice
   if ($('menu').page === 'cheats') drawCheats();
 }
 // The browser keeps the key itself, in a form no script can read out again, never the password.
@@ -55,14 +56,15 @@ fromHost.owner = async m => {
 fromGuest.owner = async (a, m) => {                    // works whether or not the host lets friends cheat
   const now = performance.now(), c = net.conns.get(a.id); if (!safePlace()) return send(c, { k: 'owner', no: 1 });
   if (m.sig === undefined) { if (a.nonceAt > now) return; a.nonceAt = now + 400; a.nonce = { n: newNonce(), until: now + 20000 }; return send(c, { k: 'owner', n: a.nonce.n }); }
-  const q = a.nonce; a.nonce = null; if (!q || q.until < now || !['nuke', 'mend'].includes(m.v) || typeof m.sig !== 'string' || m.sig.length > 120) return;      // each number serves once
+  const q = a.nonce; a.nonce = null; if (!q || q.until < now || !['nuke', 'mend'].includes(m.v) && !/^freeze:[0-3]$/.test(m.v) || typeof m.sig !== 'string' || m.sig.length > 120) return;      // each number serves once
   if (!await proven(m.v, net.code, a.id, q.n, m.sig) || !net.host || !friends.includes(a)) return;
+  if (m.v.startsWith('freeze')) return ownerFreeze(m.v, c);      // hook: vale-voice
   const why = m.v === 'mend' ? cast('mend', a, true) : doomsday.on ? 'It has fallen already. First mend the world with 0505' : callDoom(); if (why) send(c, { k: 'decree', t: m.v === 'mend' ? 'The great mending' : DOOM.name, s: why });
 };
 function ownerRow(s, el) {                             // at the foot of the Cheats page
   if (!OWNER.open) { const b = el('button', 'Owner', 'owner'); b.onclick = () => { OWNER.open = true; OWNER.said = ''; drawCheats(); s.scrollTop = 9e9; $('ownerword')?.focus(); }; return s.append(b); }
   const says = el('p', OWNER.said); says.setAttribute('role', 'status');
-  if (OWNER.key) { const b = el('button', 'Lock this browser again', 'seal plain'); b.onclick = () => { OWNER.open = false; forgetOwner(); drawCheats(); }; return s.append(el('p', 'This browser is the owner\'s. 0606 is in the list above.'), b, says); }
+  if (OWNER.key) { const b = el('button', 'Lock this browser again', 'seal plain'); b.onclick = () => { OWNER.open = false; forgetOwner(); drawCheats(); }; return s.append(el('p', 'This browser is the owner\'s. 0606 and 0808 are in the list above.'), b, says); }
   if (!safePlace()) return s.append(el('p', 'This needs a safe connection. Open the game at an address that begins with https.'));
   const l = el('label', 'Owner\'s password'), i = el('input'), b = el('button', 'Unlock', 'seal'); i.type = 'password'; i.id = l.htmlFor = 'ownerword'; i.autocomplete = 'off'; i.autocapitalize = 'off'; i.spellcheck = false;
   b.onclick = async () => { if (b.disabled) return; b.disabled = true; says.textContent = 'Trying the lock…'; try { const kept = await unlockOwner(i.value); OWNER.said = kept ? 'Unlocked. This browser will remember.' : 'Unlocked until the page is closed. This browser would not keep the key.'; } catch { OWNER.said = 'That is not the password.'; } if ($('menu').page === 'cheats') { drawCheats(); s.scrollTop = 9e9; $('ownerword')?.focus(); } };

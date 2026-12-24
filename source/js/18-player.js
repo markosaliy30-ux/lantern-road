@@ -28,7 +28,7 @@ const npcs = [];
 const together = (a, b) => !a.cave === !b.cave && ((a.house || null) === (b.house || null) || Math.hypot(a.x - b.x, a.z - b.z) < 1.3) && Math.abs((a.base || 0) + a.y - (b.base || 0) - b.y) < 1;
 // Somebody above ground pays no heed to a player in the cave below them, nor the other way round.
 function apart(n, fn) { if (!n.cave === !hero.cave) return fn(); const h = hero; h.x += 2000; try { fn(); } finally { h.x -= 2000; } }
-const afloat = () => hero.swim || hero.fall || hero.wet > .8;       // no hand free for anything else
+const afloat = () => hero.dive || hero.swim || hero.fall || hero.wet > .8;       // no hand free for anything else
 let holdGuard = false;                              // is the guard key held?
 
 function attack() {
@@ -59,7 +59,7 @@ function stab() {                                     // a long, narrow thrust
 }
 function toggleSword() { if (!busy(hero) && !afloat()) start(hero, hero.drawn ? 'sheathe' : 'draw'); }
 // A jump starts with a crouch, too short to feel but long enough to see; springUp() then lets go.
-const jump = (v = SPRING) => { if (hero.y === 0 && !hero.spring && !busy(hero) && !hero.swim && !hero.fall && !seat) hero.spring = { t: CROUCH, v }; };
+const jump = (v = SPRING) => { if (hero.y === 0 && !hero.spring && !busy(hero) && !hero.dive && !hero.swim && !hero.fall && !seat) hero.spring = { t: CROUCH, v }; };
 function springUp(a, dt) {
   if (a.y > 0 || a.swim || a.fall || a.fly || a.down > 0 || a.move && !(a.move === 'leap' && a.t > .3)) a.spring = null;
   else if ((a.spring.t -= dt) <= 0) { a.vy = a.spring.v; a.spring = null; }

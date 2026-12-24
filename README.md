@@ -9,8 +9,8 @@ Plays in Chrome on a computer, with on-screen buttons on phones and tablets. Up 
 | WASD or arrows | Move (hold Shift to run) |
 | Mouse drag (either button), scroll | Look, zoom |
 | Z | Hold the view over your shoulder, and let it go again |
-| Space | Jump |
-| C or E | Roll |
+| Space | Jump; swim up |
+| C or E | Roll; dive down |
 | R | Draw or put away the sword |
 | Click or F | Slash |
 | V | Stab |
@@ -18,6 +18,7 @@ Plays in Chrome on a computer, with on-screen buttons on phones and tablets. Up 
 | Q | Guard |
 | X or L | Light the torch or put it out |
 | T | Greet, kneel at a grave, sit in the barber's chair, or look out from the tower |
+| N | Talk to friends, or mute your microphone (when voices are on) |
 | M | Map |
 | Esc | Menu and settings |
 
@@ -30,6 +31,14 @@ The game draws at most 60 frames a second; **Frame limit** in Settings lifts tha
 One player opens **Multiplayer**, presses **Host a room** and shares the five-letter code. The others open **Multiplayer** and type it in. The host's game runs the world, so the host should keep the page open and in front.
 
 Players connect directly to each other, so their computers can see each other's internet address. Only share codes with people you know. A public PeerJS server introduces the players.
+
+### Voices
+
+In a room, each player can turn on voices from the **Multiplayer** page of the menu. The browser asks to use the microphone. Friends hear you when you are near them, and so do the monsters. Voices are off until you turn them on, go straight between the players, and are never recorded.
+
+## The vale
+
+A signposted path near Brackenford leads through a pass to a mountain lake. It is deep, it is darker the deeper you go, and it is not empty. Pick moonbells and brew them in the cauldron on the shore to breathe under water, and look on the islands for a light.
 
 ## Changing the game
 

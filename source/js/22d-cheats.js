@@ -17,6 +17,7 @@ const CHEATS = [
   ['0303', 'dance', 'The village dance', 'Everybody dances'],
   ['0404', 'ducks', 'A change in the weather', 'It rains ducks'],
   ['0505', 'mend', 'The great mending', 'Heals you, wakes the dead, puts back what was broken'],
+  ['0707', 'gift', "The drowned saint's gift", 'Breathe under water without end, and carry the drowned light. X lights it', 'Breathe under water without end, and carry the drowned light. The flame button lights it'],      // hook: vale-water
   ['0000', 'none', 'As you were', 'Every cheat off']
 ].map(([code, id, name, says, touch]) => ({ code, id, name, says, touch: touch || says }));
 const byCode = Object.fromEntries(CHEATS.map(c => [c.code, c])), OWN = ['fly', 'might', 'swift', 'safe', 'giant', 'tiny', 'moon'], SHARED = ['dawn', 'dusk', 'loose', 'dance', 'ducks', 'mend'];
@@ -42,6 +43,7 @@ function decree(title, text) {                         // a slip of parchment at
 }
 function useCheat(code) {
   const c = byCode[code], id = c.id, no = why => { peal('blow', .12, .7); decree(c.name, why); }; if (seat) return;
+  if (id === 'freeze') return void pressFreeze();      // hook: vale-voice
   if (id === 'nuke') return void pressDoom(); if (id === 'mend' && doomsday.on) { if (!OWNER.key) return no('Only the one who called it down can mend this'); if (net.guest) return void askOwner('mend'); }      // hook: nuke
   if (id === 'none') return allOff();
   if (!mayCheat()) return no('The host has not allowed cheats');
@@ -74,6 +76,7 @@ function cast(id, a, owner = a === mine && !!OWNER.key) {                       
   const c = CHEATS.find(c => c.id === id), who = a === mine ? '' : a.name + ': ', out = a.cave || a.house || a.tower, tellAll = text => { decree(c.name, who + text); if (net.host) toAll({ k: 'decree', t: c.name, s: who + text }); };
   if (doomsday.on && id === 'mend' && !owner) return 'Only the one who called it down can mend this'; if (doomsday.on && id === 'mend' && doomsday.t < NUKE.free) return 'Not until the dust settles'; if (doomsday.on && ['loose', 'dance', 'ducks'].includes(id)) return 'Nothing is left to answer';      // hook: nuke
   if (id === 'dawn' || id === 'dusk') { const to = id === 'dawn' ? .3 : .82; cheat.sky = { left: ((to - day.t) % 1 + 1) % 1, for: 0 }; if (cheat.sky.left < .02) cheat.sky = null; peal('ring', .12, id === 'dawn' ? 1.2 : .5); return void tellAll(id === 'dawn' ? 'The sun hurries up the sky' : 'The sun runs for the hills'); }
+  if (inVale(a) && (id === 'loose' || id === 'ducks')) return 'Not here. The mountains keep them out';      // hook: vale-land
   if (id === 'loose') {
     if (cheat.loose) { calmWorld(); return void tellAll('The monsters slink home'); }
     if (out) return 'Go out under the open sky first';
@@ -144,7 +147,7 @@ function updateDuckFall(dt) {
 }
 
 // ----- Moving: how fast, how high, how large -----
-const aloft = a => a === mine && cheat.own.fly && !a.house && !a.tower && !a.cave && !seat && !(a.down > 0);
+const aloft = a => a === mine && cheat.own.fly && !a.house && !a.tower && !a.cave && !seat && !(a.down > 0) && !a.dive;
 const paceOf = (a, running) => (a.fly ? running ? 4.4 : 3.4 : a.swift ? running ? 3.1 : 1.7 : 1) * (a.size > 1 ? 1 + (a.size - 1) * .55 : a.size < 1 ? .4 + a.size * .6 : 1);
 const heft = a => a.size > 1.3 ? 2.4 : a.size < .8 ? .6 : 1;      // how much harder or softer a blow lands
 const CEILING = 42;
@@ -161,6 +164,7 @@ function collideInAir(a) {
     const l = a.x - b.x0 + .4, r = b.x1 + .4 - a.x, n = a.z - b.z0 + .4, f = b.z1 + .4 - a.z, m = Math.min(l, r, n, f), top = b.h + 1.5; if (m <= 0 || high > top) continue;
     if (top - high < 1.1) { a.y = top - (a.base || 0); a.lift = Math.max(0, a.lift); } else if (m === l) a.x -= l; else if (m === r) a.x += r; else if (m === n) a.z -= n; else a.z += f;
   }
+  if (inVale(a)) valeThings(a);                        // hook: vale-land
   if (a.y < 4) for (const [x, z, r] of solidsNear(a.x, a.z)) { const d = Math.hypot(a.x - x, a.z - z), min = r + .22; if (d < min && d > .001) { a.x = x + (a.x - x) / d * min; a.z = z + (a.z - z) / d * min; } }
   const T = Math.hypot(a.x - PEAK.x, a.z - PEAK.z); if (T < TOWER.out + .8 && high < TOWER.deck + 7 && T > .01) { a.x = PEAK.x + (a.x - PEAK.x) / T * (TOWER.out + .8); a.z = PEAK.z + (a.z - PEAK.z) / T * (TOWER.out + .8); }
   let floor = groundAt(a.x, a.z); if (floor > high + 1.2) { a.x = airWas.x; a.z = airWas.z; floor = groundAt(a.x, a.z); }      // a cliff

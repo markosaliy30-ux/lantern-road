@@ -81,6 +81,7 @@ function carryTorch(a, u, dt, time, busyArms) {        // made the first time it
   u.fire.scale.set(1 + Math.sin(time * 17) * .1, 1 + Math.sin(time * 23) * .16 + Math.sin(time * 9) * .1, 1 + Math.cos(time * 19) * .1);
 }
 function toggleTorch() {
+  if (mine.dive) return toggleSpell();                  // hook: vale-water
   if (menu || seat || hero.down > 0 || hero.swim) return;                   // hook: mere
   hero.torch = !hero.torch; if (sound.ctx && sound.on) play(hero.torch ? 'blow' : 'cloth', hero.torch ? .12 : .2, hero.torch ? 1.9 : 1.2);
 }

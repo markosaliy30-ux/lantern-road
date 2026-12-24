@@ -14,7 +14,7 @@ function burst(at, color, count, force) {
   bits.instanceColor.needsUpdate = true;
 }
 // How high the surface is here: cobbles stand a little above the earth.
-const floorAt = (x, z) => mine.cave ? caveFloor(x, z) + .014 : lakeGap(x, z) < 0 ? LAKE.y : Math.abs(x) < STREET ? .07 : Math.abs(x) < 12.3 && z > -52.3 && z < -29.8 ? .05 : .014;
+const floorAt = (x, z) => x < VALE.edge ? groundAt(x, z) + .02 : mine.cave ? caveFloor(x, z) + .014 : lakeGap(x, z) < 0 ? LAKE.y : Math.abs(x) < STREET ? .07 : Math.abs(x) < 12.3 && z > -52.3 && z < -29.8 ? .05 : .014;
 // Blood: small drops thrown the way the blow was going. Where they land they leave pixel spots that dry up.
 const SPOTS = 90, spotGeo = merge([[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [2, 0], [-1, -2], [0, 3]].map(([x, z]) => new THREE.PlaneGeometry(1.02, 1.02).rotateX(-Math.PI / 2).translate(x, 0, z)));
 const spots = new THREE.InstancedMesh(spotGeo, new THREE.MeshLambertMaterial({ color: 0x5e0a08, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), SPOTS);

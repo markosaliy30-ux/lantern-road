@@ -28,13 +28,14 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyX' || e.code === 'KeyL') toggleTorch();
   if (e.code === 'KeyZ') toggleAim();
   if (e.code === 'KeyM') toggleMap();
+  if (e.code === 'KeyN') micKey();                       // hook: vale-voice
   if (e.code === 'KeyH') openMenu('pause', 'controls');
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); holdGuard = false; });
 
 let yaw = 0, pitch = .28, dist = 4.8;
-const turnView = (dx, dy) => { yaw -= dx * .006 * (eyes.k > .5 ? .7 : 1); pitch = clamp(pitch + dy * .004, eyes.on ? -.75 : -.05, 1.25); };
+const turnView = (dx, dy) => { yaw -= dx * .006 * (eyes.k > .5 ? .7 : 1); pitch = clamp(pitch + dy * .004, float3.sunk ? -1.3 : eyes.on ? -.75 : -.05, float3.sunk ? 1.4 : 1.25); };      // hook: vale-water (under water you look all round)
 const eyes = { on: false, k: 0, off: 9 };            // seeing through the character's own eyes, while something hunts them
 const pointers = new Map();
 let pinch = 0;
@@ -146,8 +147,8 @@ zone.addEventListener('pointerdown', e => { if (stick.id !== null || idleHands()
 zone.addEventListener('pointermove', e => { if (e.pointerId === stick.id) moveStick(e); });
 const dropStick = () => { stick.x = stick.y = 0; stick.id = null; knob.style.transform = ''; stickEl.classList.remove('on', 'run'); stickEl.style.left = stickEl.style.top = stickEl.style.bottom = ''; };
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(type, e => { if (e.pointerId === stick.id) dropStick(); });
-const hit3 = () => mine.might ? unleash() : attack();      // with a great weapon in hand every blow is its own
-const spring = () => { if (aloft(mine)) return; jump(mine.moon ? 8.2 : SPRING); };
+const hit3 = () => mine.dive ? undefined : mine.might ? unleash() : attack();      // with a great weapon in hand every blow is its own
+const spring = () => { if (aloft(mine) || mine.dive) return; jump(mine.moon ? 8.2 : SPRING); };
 const DO = { attack: () => hit3(), stab: () => mine.might ? hit3() : stab(), roll: () => { if (!mine.fly) roll(); }, jump: () => spring(), sword: () => { if (!mine.might) toggleSword(); }, might: () => nextWeapon(), torch: () => toggleTorch(), lock: () => toggleAim(), map: () => toggleMap(), menu: () => openMenu('pause') };
 const pads = Object.fromEntries([...document.querySelectorAll('#touch [data-do]')].map(b => [b.dataset.do, b]));
 for (const [name, b] of Object.entries(pads)) {

@@ -214,6 +214,7 @@ function grendelActs(g, dt, near, dark) {
     if (a === g.prey && k > 0) { g.lost = 0; g.spot = { x: a.x, z: a.z }; }
   }
   g.wary = clamp(g.wary + (top > 0 ? top * dt * (asleep ? .5 : .8) : -dt * (s === 'listen' ? .1 : .06)), 0, 1); g.lost += dt; g.sees = seen;
+  top = Math.max(top, hearTalk(g, near, dt, asleep));      // hook: vale-voice
   const sure = g.wary >= 1 && (seen || top > 1.1) && g.who, d = hero ? Math.hypot(hero.x - g.x, hero.z - g.z) : 99, hunts = P || g.prey;
   g.angry = g.rampage || engaged(g) && s !== 'sleep';
   const attack = () => { g.prey = g.prey || g.who; g.lost = 0; g.stop = 0; go(g, 'roar'); };

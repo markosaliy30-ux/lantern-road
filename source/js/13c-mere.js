@@ -218,6 +218,7 @@ const view = { base: null, rock: 9, dark: 0, blend: 0, cut: false, from: V(0, 0,
 const gloomPane = document.createElement('div'); gloomPane.style.cssText = 'position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(circle,rgba(1,5,10,.86),#01040a 60%);opacity:0'; document.body.append(gloomPane);
 const darken = v => { v = Math.round(clamp(v, 0, 1) * 50) / 50; if (v !== view.dark) { view.dark = v; gloomPane.style.opacity = v; } };
 function mereView(look, dt) {
+  if (inVale(mine)) { view.base = mine.base || 0; darken(0); return; }                  // hook: vale-land
   const a = mine, f = a.fall, want = (a.base || 0) + (a.swim ? .95 : 0); if (view.base === null || Math.abs(view.base - want) > 14 && !f) view.base = want;
   view.base += (want - view.base) * Math.min(1, dt * (f ? 14 : 7));
   darken(crawl.k > 0 ? crawl.k : f?.stage === 'swirl' ? melt(f.t, SWIRL - .5, SWIRL) * .35 : f?.stage === 'throat' ? .35 + melt(f.t, .05, .6) * .65 : f?.stage === 'drop' ? 1 - melt(f.t, .05, .7) : 0);
@@ -248,7 +249,7 @@ function mereView(look, dt) {
   }
 }
 function mereDraw() {                                  // called from draw(), once the camera is where it will be
-  const u = composite.uniforms, near = mine.cave || mere.root.visible && Math.hypot(camera.position.x - LAKE.x, camera.position.z - LAKE.z) < 60; u.uPool.value = !near ? -999 : mine.cave ? CAVE.y + POOL_TOP : LAKE.y + mere.root.position.y;
+  const u = composite.uniforms, near = mine.cave || vale.shown || mere.root.visible && Math.hypot(camera.position.x - LAKE.x, camera.position.z - LAKE.z) < 60; u.uPool.value = !near ? -999 : vale.shown ? 0 : mine.cave ? CAVE.y + POOL_TOP : LAKE.y + mere.root.position.y;
   if (near) { camera.updateMatrixWorld(); u.uBack.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); }
   if (mine.cave) caveMirror();
 }

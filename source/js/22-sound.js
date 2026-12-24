@@ -45,8 +45,8 @@ function updateAudio() {
   sound.last = clock;
   const set = (name, volume) => { const l = sound.loops[name]; if (l) l.gain.gain.setTargetAtTime(volume * l.level, sound.ctx.currentTime, .6); };
   const fighting = hero.down <= 0 && npcs.some(n => n.angry && Math.hypot(n.x - hero.x, n.z - hero.z) < 16);
-  set('wind', indoors ? .04 : mine.cave ? .015 : .12);      // hook: mere
-  set('birds', (mine.cave ? 0 : 1) * (1 - day.dark) * (inTown(hero.x, hero.z) ? .07 : .2) * (fighting ? .3 : 1) * (indoors ? .2 : 1));
+  set('wind', deep.under ? 0 : indoors ? .04 : mine.cave ? .015 : .12);      // hook: mere
+  set('birds', (mine.cave || deep.under ? 0 : 1) * (1 - day.dark) * (inTown(hero.x, hero.z) ? .07 : .2) * (fighting ? .3 : 1) * (indoors ? .2 : 1));
   set('candle', .3 * Math.max(...(indoors?.room ? indoors.room.lights : lanterns).map(l => nearness(l.at.x, l.at.z, 5))));
   set('battle', fighting ? .35 : 0);
   set('tune', (fighting ? 0 : inTown(hero.x, hero.z) ? .22 : .1) * (1 - Math.min(1, sorrow * 1.6)));      // the music stops when someone dies
@@ -56,7 +56,7 @@ function updateAudio() {
     const was = sound.seen.get(a) || now;
     sound.seen.set(a, now);
     const near = nearness(a.x, a.z), me = a === hero ? 1 : .6, rate = .92 + Math.random() * .16;
-    if (now.stride !== was.stride && (!a.fiend || hunting(a)) && !a.grendel && a.speed > .4 && !now.air && !a.swim) play('step', near * (a === hero ? .28 : .12), rate);
+    if (now.stride !== was.stride && (!a.fiend || hunting(a)) && !a.grendel && a.speed > .4 && !now.air && !a.swim && !a.dive) play('step', near * (a === hero ? .28 : .12), rate);
     if (now.air && !was.air) play('cloth', near * .5 * me, rate);
     if (was.air && !now.air) play('land', near * .5 * me * clamp((a.hop?.hit || SPRING) / SPRING, .5, 1.7), rate);
     if (now.clash > was.clash) play('ring', near * .5, 1.25 + Math.random() * .15);   // blades meet

@@ -50,12 +50,14 @@ function change(k, i) {
   play('sheathe', .12, 1.9 + Math.random() * .3);   // snip
   drawBarber(); box.scrollTop = at; save('look', LOOK);
 }
-function useOrGreet() { if (atChair()) sitDown(); else if (glass.on || atRail()) lookOut(); else { greet(); if (net.guest) toHost({ k: 'greet' }); } }
+function useOrGreet() { if (rideOrLeave() || deepAct()) return; if (askDeepOne()) { if (net.guest) toHost({ k: 'greet' }); } else if (atChair()) sitDown(); else if (glass.on || atRail()) lookOut(); else { greet(); if (net.guest) toHost({ k: 'greet' }); } }
 $('prompt').onclick = useOrGreet;
 let prompted = '';
 function updatePrompt() {
   let text = '';
   if (!seat && !menu && !busy(hero) && !MAP.open) {
+    const d = rideDeed() || deepDeed(); if (d) text = d[0]; else      // hook: vale-water
+    if (mayAsk() && deepOne.open > .5) text = deepOne.busy > 0 ? '' : 'Speak to it'; else      // hook: vale-giants (and askDeepOne above)
     if (atChair()) text = 'Sit in the chair';
     else if (glass.on) text = 'Step back'; else if (atRail()) text = 'Look out over the land';
     else if (graves.some(g => Math.hypot(g.x - hero.x, g.z - hero.z) < 2.2)) text = 'Kneel';

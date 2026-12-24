@@ -30,6 +30,9 @@ function spot(margin, place) {                       // a random free position
 // Everything here keeps to 8 m squares, so one square of wheat can be drawn over and over.
 const LANES = [[2.6, -9.5, 112, -8], [112, -88, 112, 78], [2.6, -88, 112, -88], [-2.6, 22, -174, 22],
   [-2.6, -88, -62, -88], [-62, -88, -146, -136], [-171, 22, -171, -66], [-171, -66, -146, -136], [-171, 22, -202, 27]];   // cart tracks: from x,z to x,z
+// The footpath to the pass in the west, and the mouth of the pass itself, facing east.
+const PASS = { x: -298.6, z: -36, turn: Math.PI / 2, way: [[-172.4, -37], [-184, -37.5], [-198, -41], [-214, -42.5], [-232, -39.5], [-248, -40.5], [-262, -38], [-276, -34.5], [-288, -35.5], [-299, -36]] };
+const passGap = (x, z) => { if (x < -305 || x > -168 || z < -52 || z > -24) return 99; let least = 99; for (let i = 1; i < PASS.way.length; i++) { const [a, b] = PASS.way[i - 1], X = PASS.way[i][0] - a, Z = PASS.way[i][1] - b, t = clamp(((x - a) * X + (z - b) * Z) / (X * X + Z * Z), 0, 1); least = Math.min(least, Math.hypot(x - a - X * t, z - b - Z * t)); } return x < -290 ? Math.min(least, Math.hypot(x + 299, z + 36) - 4.5) : least; };
 const FIELDS = [[92, -4, 108, 28, 'wheat'], [92, 44, 108, 60, 'cabbage'], [92, 60, 108, 84, 'stubble'],
   [116, -4, 132, 12, 'stubble'], [116, 12, 132, 44, 'barley'], [116, 60, 132, 84, 'wheat'],
   [92, -36, 108, -12, 'barley'], [92, -60, 108, -36, 'plough'], [116, -44, 132, -12, 'wheat'], [116, -84, 132, -44, 'pasture'],

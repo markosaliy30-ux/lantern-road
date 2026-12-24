@@ -3,7 +3,7 @@
 const MAP = { k: 4.4, left: 118, top: 128, w: Math.round(236 + (LAND.x1 - LAND.x0) * 4.4), h: Math.round(214 + (LAND.z1 - LAND.z0) * 4.4), drawn: false, open: false };
 const mapX = x => MAP.left + (x - LAND.x0) * MAP.k, mapY = z => MAP.top + (z - LAND.z0) * MAP.k;
 const MAP_FONT = '"Fell", Georgia, serif', INK = '#3b2614';
-function drawSheet(g) {
+function drawSheet(g, page) {                          // page: draws another country instead of this one (the vale, 13d-vale.js)
   let s = 77; const R = (a = 0, b = 1) => { s = (s * 16807) % 2147483647; return a + s / 2147483647 * (b - a); }, { w, h, k } = MAP;
   const wob = 1.3, pen = (width, color = INK) => { g.lineWidth = width; g.strokeStyle = color; g.lineCap = g.lineJoin = 'round'; };
   const line = (...p) => {                             // a line drawn by an unsteady hand
@@ -22,6 +22,7 @@ function drawSheet(g) {
   for (let i = 0; i < 60; i++) { const x = R(0, w), y = R(0, h), r = R(60, 230), dark = R() < .5, f = g.createRadialGradient(x, y, 0, x, y, r), c = dark ? '146,104,52' : '246,228,184'; f.addColorStop(0, `rgba(${c},${R(.08, .22)})`); f.addColorStop(1, `rgba(${c},0)`); g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2); }
   for (let i = 0; i < 9000; i++) { g.fillStyle = R() < .6 ? 'rgba(92,60,26,.13)' : 'rgba(255,240,205,.16)'; g.fillRect(R(0, w), R(0, h), R(1, 3), R(1, 2)); }
 
+  if (page) page({ g, line, pen, shape, words, R, w, h }); else {
   // Fields: soft washes with furrows, each crop its own.
   const crops = { wheat: ['rgba(196,146,48,.42)', 7], barley: ['rgba(186,160,84,.42)', 8], cabbage: ['rgba(104,124,62,.38)', 10], stubble: ['rgba(170,128,72,.3)', 12], plough: ['rgba(116,76,42,.36)', 6], pasture: ['rgba(120,136,74,.3)', 0] };
   for (const [a, b, c, d, crop] of FIELDS) {
@@ -120,6 +121,7 @@ function drawSheet(g) {
   words("The Wizard's Tower", mapX(PEAK.x), mapY(PEAK.z) + 150, 36, 0, '#7a1c12'); words('The Dark Wood', mapX(-226), mapY(-210), 40, -.12); words('Walk not here by night', mapX(-226), mapY(-203), 23, -.12, '#7a1c12');
   words('The Mere', mapX(LAKE.x), mapY(LAKE.z + 34), 34); words('Brackenford', mapX(-134), mapY(40.6), 33); words('The Barbour', mapX(27.5), mapY(-48.6), 24); words('Far Fields', mapX(-134), mapY(-41), 25); words('Westwood', mapX(-55), mapY(12), 42, -.35); words('Deer Wood', mapX(56), mapY(-52), 42, .3);
 
+  }
   // Crumpling: small facets of paper, each catching the light its own way, then two old folds.
   const nx = 13, ny = 14, P = []; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) P.push([(i + R(-.42, .42)) * w / nx, (j + R(-.42, .42)) * h / ny, R(-1, 1)]);
   const facet = (a, b, c) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = (b[2] - a[2]) * 34, vx = c[0] - a[0], vy = c[1] - a[1], vz = (c[2] - a[2]) * 34, n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx], l = Math.hypot(...n) * Math.sign(n[2]), light = (n[0] * -.6 + n[1] * -.7) / l;
@@ -142,11 +144,13 @@ function drawSheet(g) {
 // The marks on top: you, the graves, and anybody calling for help.
 function markMap(time) {
   const g = $('marks').getContext('2d'); g.clearRect(0, 0, MAP.w, MAP.h);
+  const away = inVale(mine); if (away) markVale(g, time); else {
   g.strokeStyle = '#241409'; g.lineWidth = 3.4; g.lineCap = 'round';
   for (const v of graves) { const x = mapX(v.x), y = mapY(v.z); g.beginPath(); g.moveTo(x, y + 8); g.lineTo(x, y - 9); g.moveTo(x - 6, y - 4); g.lineTo(x + 6, y - 4); g.stroke(); }
   if (robbery.state === 'robbing' && robbery.victim) { g.font = '54px ' + MAP_FONT; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = '#ead7ab'; g.fillStyle = '#a3180e'; const x = mapX(robbery.victim.x), y = mapY(robbery.victim.z) - 6 - Math.abs(Math.sin(time * 4)) * 8; g.strokeText('!', x, y); g.fillText('!', x, y); }
-  for (const f of friends) if (f.to) { const x = mapX(f.x), y = mapY(f.z); g.fillStyle = '#1f4a7a'; g.strokeStyle = '#f3e4bd'; g.lineWidth = 5; g.beginPath(); g.arc(x, y, 9, 0, 6.3); g.stroke(); g.fill(); g.font = '30px ' + MAP_FONT; g.textAlign = 'center'; g.lineWidth = 6; g.strokeText(f.name, x, y - 18); g.fillText(f.name, x, y - 18); }
-  g.save(); g.translate(mapX(hero.x), mapY(hero.z));
+  for (const f of bodies()) if (f.to || freeze.on) { const x = mapX(f.x), y = mapY(f.z); g.fillStyle = '#1f4a7a'; g.strokeStyle = '#f3e4bd'; g.lineWidth = 5; g.beginPath(); g.arc(x, y, 9, 0, 6.3); g.stroke(); g.fill(); g.font = '30px ' + MAP_FONT; g.textAlign = 'center'; g.lineWidth = 6; g.strokeText(f.name, x, y - 18); g.fillText(f.name, x, y - 18); }
+  }
+  g.save(); away ? g.translate(valeMapX(hero.x), valeMapY(hero.z)) : g.translate(mapX(hero.x), mapY(hero.z));
   g.strokeStyle = 'rgba(163,24,14,.8)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 25 + Math.sin(time * 3) * 3, 0, 6.3); g.stroke();
   g.rotate(Math.PI - hero.heading); g.beginPath(); g.moveTo(0, -21); g.lineTo(13, 14); g.lineTo(0, 7); g.lineTo(-13, 14); g.closePath(); g.fillStyle = '#b01c10'; g.strokeStyle = '#f3e4bd'; g.lineWidth = 6; g.lineJoin = 'round'; g.stroke(); g.fill(); g.strokeStyle = '#3a0a05'; g.lineWidth = 1.8; g.stroke(); g.restore();
 }
@@ -155,7 +159,8 @@ async function toggleMap(open = !MAP.open) {
   if (!MAP.drawn) {
     MAP.drawn = true; for (const id of ['sheet', 'marks']) { $(id).width = MAP.w; $(id).height = MAP.h; } $('sheet').parentNode.style.aspectRatio = MAP.w + '/' + MAP.h;
     try { await document.fonts.load('40px "Fell"'); } catch { /* Georgia will do */ }
-    drawSheet($('sheet').getContext('2d'));
   }
+  // One sheet for each country, both kept once they are drawn.
+  const id = inVale(mine) ? 'vale' : 'land'; if (MAP.page !== id) { MAP.page = id; const p = (MAP.pages ||= {})[id] ||= (() => { const c = document.createElement('canvas'); c.width = MAP.w; c.height = MAP.h; drawSheet(c.getContext('2d'), id === 'vale' ? drawValePage : null); return c; })(), q = $('sheet').getContext('2d'); q.clearRect(0, 0, MAP.w, MAP.h); q.drawImage(p, 0, 0); }
   markMap(performance.now() / 1000);
 }

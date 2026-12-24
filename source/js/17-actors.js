@@ -350,7 +350,7 @@ function animate(a, dt, time) {
     a.group.updateMatrixWorld(true); let low = Infinity;
     for (const [bone, x, y, z, r] of [[u.head, 0, .15, 0, .1], [u.torso, 0, .4, -.05, .13], [u.torso, 0, .16, -.05, .12], [u.hips, 0, 0, -.03, .13], [u.legs[0].knee, 0, 0, .02, .06], [u.legs[1].knee, 0, 0, .02, .06], [u.legs[0].foot, 0, -.05, .06, .035], [u.legs[1].foot, 0, -.05, .06, .035]]) low = Math.min(low, aimAt.set(x, y, z).applyMatrix4(bone.matrixWorld).y - r);
     a.group.position.y += ((a.base || 0) + a.y - low) * smooth(a.t, 0, .1) * (1 - smooth(a.t, .7, .9));
-  } else { a.group.rotation.x = 0; a.group.rotation.y = a.heading; if (a.swim || a.swimK > .01) swimPose(a, u, dt, time); }
+  } else { a.group.rotation.x = 0; a.group.rotation.y = a.heading; if (a.swim || a.swimK > .01) swimPose(a, u, dt, time); if (a.dive || a.diveK > .01) divePose(a, u, dt, time); }      // hook: vale-water (divePose)
   const swinging = m?.hit && a.t > m.hit[0] - .12 && a.t < m.hit[1] + .1;
   smearLimbs(a, dt, swinging ? 1 : 0);             // only sword swings smear
 }
@@ -411,6 +411,8 @@ function solidsNear(x, z) {
 function collide(a) {
   if (a.house) return collideIndoors(a);
   if (a.cave) return walkCave(a);
+  if (deepCollide(a)) return;                          // hook: vale-water
+  if (a.x < -450) return valeCollide(a);               // hook: vale-land
   a.onStep = false;
   if (portcullis.y < 1.7 && Math.abs(a.x) < 3 && Math.abs(a.z - ARENA.gate) < .55) a.z = ARENA.gate + (a.z < ARENA.gate ? -.55 : .55);
   if (a.x < -80) { if (walkTower(a)) return; }

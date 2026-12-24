@@ -415,7 +415,7 @@ function updateCave(dt, time) {
   scene.fog.color.copy(caveHaze); scene.fog.near = 12; scene.fog.far = 64; hemi.color.copy(caveUp); hemi.groundColor.copy(caveDown); hemi.intensity = 1.15; sun.color.copy(caveSun); sun.intensity = .75; sunAt.set(1.6, 14, 1.2);
   SHAFT_LIGHT.value.setRGB(.86, .90, .84).lerp(tmpColor.setRGB(.16, .24, .42), day.dark).multiplyScalar(1 - .1 * Math.sin(time * .6) * Math.sin(time * .23)); cave.air.material.uniforms.uHigh.value = worldTarget.height;
   // The three lamps: torches first, then the nearest crystals.
-  const torches = [mine, ...friends].filter(b => b.cave && b.torchUp > .05 && !b.dead).slice(0, 2); for (const l of cave.lamps) l.gap = (l.at.x - a.x) ** 2 + (l.at.z - a.z) ** 2; cave.lamps.sort((p, q) => p.gap - q.gap);
+  const torches = [mine, ...bodies()].filter(b => b.cave && b.torchUp > .05 && !b.dead).slice(0, 2); for (const l of cave.lamps) l.gap = (l.at.x - a.x) ** 2 + (l.at.z - a.z) ** 2; cave.lamps.sort((p, q) => p.gap - q.gap);
   crystalMat.uniforms.uLampColor.value.setScalar(0);
   candleLights.forEach((light, i) => {
     const t = torches[i], l = cave.lamps[i - torches.length];

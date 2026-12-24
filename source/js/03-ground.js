@@ -72,7 +72,7 @@ const turf = (material, shore = false) => {
 // How finely an 8 m square of ground is cut, and how much the ground is pressed down under roads laid on it.
 const pressed = (x, z) => {
   const flat = Math.abs(rise(x + 2, z) - rise(x, z)) + Math.abs(rise(x, z + 2) - rise(x, z)) + Math.abs(rise(x - 2, z) - rise(x, z)) + Math.abs(rise(x, z - 2) - rise(x, z)) < .004; if (flat) return 0;
-  return Math.abs(x) < 2.7 && z < 85 && z > ARENA.gate ? .06 : laneGap(x, z) < 1.6 || inField(x, z, -1.2) || onTrack(x, z, .3) ? .05 : 0;
+  return Math.abs(x) < 2.7 && z < 85 && z > ARENA.gate ? .06 : laneGap(x, z) < 1.6 || passGap(x, z) < 1.2 || inField(x, z, -1.2) || onTrack(x, z, .3) ? .05 : 0;
 };
 function groundCut(cx, cz) {                           // middle of the square: is it level, nearly level or rolling?
   const h = (a, b) => rise(cx + a, cz + b), [p, q, r, s] = [h(-4, -4), h(4, -4), h(4, 4), h(-4, 4)]; let bend = 0, road = false;

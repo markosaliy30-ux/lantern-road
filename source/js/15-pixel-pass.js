@@ -6,11 +6,11 @@ let pixel = 0, worldTarget, charTarget;
 let sharp = 1;                                       // share of full resolution the world is drawn at
 const composite = new THREE.ShaderMaterial({
   uniforms: { tWorld: { value: null }, dWorld: { value: null }, tChar: { value: null }, dChar: { value: null }, texel: { value: new THREE.Vector2() },
-    uPhase: { value: 0 }, uHit: { value: new THREE.Vector3() }, uInk: { value: new THREE.Color() }, uSorrow: { value: 0 }, aspect: { value: 1 }, uBack: { value: new THREE.Matrix4() }, uPool: { value: -999 } },      // uBack, uPool: hook: mere
+    uPhase: { value: 0 }, uHit: { value: new THREE.Vector3() }, uInk: { value: new THREE.Color() }, uSorrow: { value: 0 }, aspect: { value: 1 }, uBack: { value: new THREE.Matrix4() }, uPool: { value: -999 }, uInkDeep: { value: 1 } },      // uBack, uPool: hook: mere
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
     uniform sampler2D tWorld, dWorld, tChar, dChar; uniform vec2 texel; varying vec2 vUv;
-    uniform float uPhase, aspect, uSorrow; uniform vec3 uHit, uInk; uniform mat4 uBack; uniform float uPool;
+    uniform float uPhase, aspect, uSorrow; uniform vec3 uHit, uInk; uniform mat4 uBack; uniform float uPool, uInkDeep;
     float hash(float n){ return fract(sin(n * 78.23) * 4358.5); }
     void main(){
       vec3 world = texture2D(tWorld, vUv).rgb;
@@ -34,7 +34,7 @@ const composite = new THREE.ShaderMaterial({
           vec2 o = vec2(i == 0 ? 1.0 : i == 1 ? -1.0 : 0.0, i == 2 ? 1.0 : i == 3 ? -1.0 : 0.0) * texel;
           if (texture2D(tChar, vUv + o).a > .85) near = min(near, texture2D(dChar, vUv + o).r);
         }
-        if (near < 1.0 && near <= wd && near < own) col = vec3(.012, .007, .006);
+        if (near < 1.0 && near <= wd && near < own) col = vec3(.012, .007, .006) * uInkDeep;      // uInkDeep: hook: vale-water (no outlines glowing in the black)
       }
       if (uSorrow > .001) {                            // the colour drains away for a while
         float grey = dot(col, vec3(.3, .59, .11)), edge = smoothstep(.25, .85, length(vUv - .5));
@@ -92,8 +92,10 @@ sun.shadow.updateMatrices = function (light) { camera.layers.enable(1); updateSh
 let frame = 0;
 function draw() {
   if (vision.on) return drawVision();                  // hook: gatehouse (the view from above)
+  valeDraw(true);                                      // hook: vale-land (only one of the two lands is drawn)
   // World pass, including everyone's shadows.
   mereDraw();                                          // hook: mere (what the cave's ponds reflect)
+  deepDraw();                                          // hook: vale-water
   if (nukeShow.on) nukeShow.made.draw(nukeShow.t);     // hook: nuke
   camera.layers.set(mine.cave && !nukeCamera() ? 2 : 0);                // hook: mere (the cave is on a layer of its own; !nukeCamera(): hook: nuke)
   renderer.shadowMap.autoUpdate = false;
@@ -106,6 +108,7 @@ function draw() {
   camera.layers.set(1);
   renderer.setRenderTarget(charTarget);
   renderer.render(scene, camera);
+  valeDraw(false);                                     // hook: vale-land
   camera.layers.set(0);
   renderer.setRenderTarget(null);
   renderer.render(screenScene, screenCamera);

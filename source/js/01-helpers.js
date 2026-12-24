@@ -17,6 +17,7 @@ const far = [];                                      // scenery hidden when too 
 const within = (b, x, z, m = 0) => x > b.x0 + m && x < b.x1 - m && z > b.z0 + m && z < b.z1 - m;
 const inLand = (x, z, m = 0) => within(SHIRE, x, z, m) || within(NOOK, x, z, m) || within(MERE, x, z, m);
 function keepOnLand(x, z, m) {
+  if (x < -450) return keepInVale(x, z, m);
   if (inLand(x, z, m)) return [x, z];
   let best = null, gap = Infinity;
   for (const b of [SHIRE, NOOK, MERE]) { const X = clamp(x, b.x0 + m, b.x1 - m), Z = clamp(z, b.z0 + m, b.z1 - m), d = Math.hypot(X - x, Z - z); if (d < gap) { gap = d; best = [X, Z]; } }

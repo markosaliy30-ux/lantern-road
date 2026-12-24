@@ -42,13 +42,13 @@ aside(2024, () => {
     const f = inField(x, z), kind = f && f[4], n = Math.floor(rand() * 4), spin = Math.floor(rand() * 4);
     if (f && fieldKits[kind]) { const k = fieldKits[kind]; lay(k[n % k.length], x, z, rand() < .5 ? 0 : 2); chunks[chunks.length - 1].userData.crop = true; continue; }
     if (kind === 'plough' || (inArena(x, z, -4) && z < ARENA.near)) continue;
-    let whole = true; for (const a of [-4, -2, 0, 2, 4]) for (const b of [-4, -2, 0, 2, 4]) if (!openGround(x + a * .99, z + b * .99, .2) && !(kind === 'pasture')) whole = false;
+    let whole = true; for (const a of [-4, -2, 0, 2, 4]) for (const b of [-4, -2, 0, 2, 4]) if (!openGround(x + a * .99, z + b * .99, .2) && !(kind === 'pasture')) whole = false; if (whole && passGap(x, z) < 6.5) whole = false;
     if (whole && !oldShire(x, z) && !lakeside) {                     // thin, straggling grass under the dark trees
       lay(grass[n % 3], x, z, spin); chunks[chunks.length - 1].userData.total = Math.floor(2000 * (.55 - .33 * gloom(x, z))); continue;
     }
     if (whole) { lay(grass[n % 3], x, z, spin); lay(flowers[Math.floor(rand() * 5)], x, z, spin); if (rand() < .5) lay(flowers[Math.floor(rand() * 5)], x, z, (spin + 1) % 4); continue; }
     // Beside a track or a building: only the blades that stand clear of it.
-    const left = clumps(2000, 14, .17).filter(([a, b]) => openGround(x + a, z + b, .1) && !inField(x + a, z + b));
+    const left = clumps(2000, 14, .17).filter(([a, b]) => openGround(x + a, z + b, .1) && passGap(x + a, z + b) > .75 && !inField(x + a, z + b));
     if (left.length) lay(kit(tileKit.grass, left, green), x, z);
   } };
   grow(NOOK.x0, SHIRE.x1, NOOK.z0, SHIRE.z1, false); aside(717, () => grow(MERE.x0, MERE.x1, MERE.z0, MERE.z1, true));

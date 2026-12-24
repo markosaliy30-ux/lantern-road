@@ -2,8 +2,8 @@
 // It lies over the living road. On the title page the camera wanders; when paused alone, the world waits.
 const CONTROLS = {
   keys: [['WASD', 'Walk (arrow keys work too)'], ['Shift', 'Run'], ['Space', 'Jump'], ['Right mouse', 'Hold and drag to look around; scroll to zoom'], ['Z', 'Hold the view: the mouse turns you, you side-step, and blows go where you look'], ['Click or F', 'Slash. Press again for combos'], ['V', 'Stab: long reach, narrow aim'], ['G', 'Jump slash'], ['Q', 'Guard, while held'],
-    ['C or E', 'Roll. Nothing can hit you'], ['R', 'Draw the sword or put it away'], ['X or L', 'Light the torch or put it out'], ['T', 'Greet, kneel, sit, or look out from the tower'], ['M', 'Map'], ['Esc', 'Let go of the view, or open this menu']],
-  touch: [['Left thumb', 'Touch and slide to walk. Push all the way to run'], ['Drag', 'Look around; pinch to zoom'], ['Red button', 'Slash. Tap again for combos'], ['Small ring', 'Stab, roll, guard (hold) and jump'], ['Top corner', 'Hold the view (you face where you look), torch, sword, map and this menu']]
+    ['C or E', 'Roll. Nothing can hit you'], ['R', 'Draw the sword or put it away'], ['X or L', 'Light the torch or put it out'], ['T', 'Greet, kneel, sit, or look out from the tower'], ['M', 'Map'], ['N', 'With friends: talk, or mute your microphone'], ['Esc', 'Let go of the view, or open this menu']],
+  touch: [['Left thumb', 'Touch and slide to walk. Push all the way to run'], ['Drag', 'Look around; pinch to zoom'], ['Red button', 'Slash. Tap again for combos'], ['Small ring', 'Stab, roll, guard (hold) and jump'], ['Top corner', 'Hold the view (you face where you look), torch, sword, map and this menu; with friends, your microphone']]
 };
 function drawControls() {
   const list = document.createElement('dl');

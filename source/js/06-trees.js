@@ -255,6 +255,7 @@ const willowTexture = canvasTexture(256, g => {
     // A few trees shelter the rocks outside Brackenford.
     for (const [a, r, k] of [[.4, 7.4, 2], [1.7, 6.6, 1], [3.9, 7.8, 0], [5.3, 6.9, 2]]) plant(CAVE.exit.x + Math.cos(a) * r, CAVE.exit.z + Math.sin(a) * r, k, .8 + r * .02, 3);
   });
+  for (const list of lists) for (let i = list.length - 1; i >= 0; i--) { const e = list[i].elements; if (passGap(e[12], e[14]) < 2.2) { const at = s => s[0] === e[12] && s[1] === e[14], k = darkTrees.findIndex(at); solids.splice(solids.findIndex(at), 1); if (k >= 0) darkTrees.splice(k, 1); list.splice(i, 1); } }      // the footpath to the pass
   // No two trees are quite the same green.
   const greens = (x, z) => { const n = Math.sin(x * 12.9 + z * 78.2), m = Math.sin(x * 39.3 - z * 11.1); return new THREE.Color(1 + n * .16, 1 + m * .08, .95 + n * .08); };
   kinds.forEach(([tree, bark, leaf], k) => forest.push({ near: [[tree.wood, bark], [tree.leaves, leaf, true]], plain: [[tree.plainWood, bark], [tree.plainLeaves, leaf, true]], list: lists[k], tint: greens, tone: [0x6f7a48, 0x6f7a48, 0x8b9450, 0x4f6a4c, 0x8a9658, 0x4f6a4c][k], middle: tree.middle }));
@@ -282,6 +283,7 @@ const willowTexture = canvasTexture(256, g => {
     for (let i = 0; i < 420; i++) { const x = between(MERE.x0, MERE.x1), z = between(MERE.z0, MERE.z1); if (openGround(x, z, .7) && rand() < (lakeGap(x, z) > 24 ? .45 : .14) && !(x > -206 && Math.abs(z - 27) < 5)) bushes.push(matrix(V(x, 0, z), rand() * 6.3, between(.6, 1.3))); }
     for (let i = 0; i < 17; i++) { const a = i / 17 * 6.283, r = between(4.3, 6.2); if (Math.abs(a - 5.4) < .5) continue; bushes.push(matrix(V(CAVE.exit.x + Math.cos(a) * r, 0, CAVE.exit.z + Math.sin(a) * r), rand() * 6.3, between(1.1, 1.8))); }     // a thicket round the rocks, with one gap
   });
+  for (let i = bushes.length - 1; i >= 0; i--) if (passGap(bushes[i].elements[12], bushes[i].elements[14]) < 1.6) bushes.splice(i, 1);
   const thinBush = bush.filter((_, i) => i % 3 === 0).map(g => { const p = g.attributes.position, c = V(0, 0, 0), v = V(0, 0, 0); for (let i = 0; i < p.count; i++) c.add(v.fromBufferAttribute(p, i)); c.divideScalar(p.count); return g.clone().translate(-c.x, -c.y, -c.z).scale(1.6, 1.6, 1.6).translate(c.x, c.y, c.z); });
   const mound = leafMat(oakLeaf, .03); forest.push({ near: [[merge(bush), mound]], plain: [[merge(thinBush), mound]], list: bushes, tint: () => new THREE.Color(1, 1, 1), tone: 0x6f7a48, middle: .1, low: true });
 }

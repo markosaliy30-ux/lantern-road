@@ -13,7 +13,7 @@ const fiend = (() => {
 })();
 const hunting = f => f.state === 'rise' || f.state === 'chase', seizing = f => f.state === 'snatch' || f.state === 'hold' || f.state === 'bite' || f.state === 'hurl';
 const d0 = f => Math.hypot(f.x - hero.x, f.z - hero.z);
-const reachable = a => !a.tower && a.x < -80 && !(a.down > 0) && !a.house;
+const reachable = a => !a.tower && a.x < -80 && !inVale(a) && !(a.down > 0) && !a.house;
 function fiendVanish(f, rest) { f.state = 'gone'; f.inside = true; f.angry = false; f.prey = null; f.rest = rest; f.vx = f.vz = f.speed = 0; f.swipe = f.freeze = f.stun = 0; f.tree = null; }
 // Whose eyes are where: from the camera behind each player (a.view: which way a friend's camera looks).
 const viewer = a => { const q = a === mine ? yaw : a.view ?? a.heading + Math.PI; return { q, x: a === mine ? camera.position.x : a.x + Math.sin(q) * 4.5, z: a === mine ? camera.position.z : a.z + Math.cos(q) * 4.5 }; };
@@ -52,9 +52,10 @@ function thinkFiend(f, dt) {
   if (f.dead) { f.vx = f.vz = f.speed = 0; if (f.dead.t < 1) { slide(f, dt); collide(f); } f.deadFor = (f.deadFor || 0) + dt; if ((day.dark < .05 || f.deadFor > 150) && (f.gone || d0(f) > 42)) { revive(f); f.gone = false; f.hp = f.max; f.deadFor = 0; fiendVanish(f, 10); } return; }
   if (f.state === 'gone' && friends.length && !inWood(hero)) { const lost = company().filter(inWood); if (lost.length) return asPlayer(lost[Math.floor(Math.random() * lost.length)], () => thinkFiend(f, dt)); }      // anybody at all under the trees will do
   const dx = hero.x - f.x, dz = hero.z - f.z, d = Math.hypot(dx, dz) || .01, toHero = Math.atan2(dx, dz), night = day.dark > .75;
+  const talk = d < 48 || f.state === 'gone' ? voiceCarries(hero) : 0;      // hook: vale-voice (it follows voices)
   let vx = 0, vz = 0, face = toHero, turn = 6;
   if (f.state === 'gone') {
-    f.inside = true; f.rest -= dt; if (!night) { f.hp = f.max; f.rest = Math.min(f.rest, 8); }
+    f.inside = true; f.rest -= dt * (1 + talk * 3); if (!night) { f.hp = f.max; f.rest = Math.min(f.rest, 8); }
     if (night && f.rest <= 0 && inWood(hero)) {
       const t = hidingTree(f, 22, 34, false); f.rest = 1;
       if (t) { f.tree = t; f.state = 'peek'; f.clock = 1.5 + Math.random() * 2; f.look = false; f.out = f.caught = 0; f.gone = false; f.side = Math.random() < .5 ? -1 : 1; f.nerve = f.looks = 0; f.brave = 30 + Math.random() * 18; f.inside = false; f.x = t[0]; f.z = t[1]; f.base = 0; f.call = 5 + Math.random() * 6; f.prey = hero; behind(f, 1); f.heading = toHero; }
@@ -63,7 +64,7 @@ function thinkFiend(f, dt) {
   }
   if (!night && f.state !== 'flee') { f.state = 'flee'; f.clock = 9; }
   if (f.state === 'peek') {
-    f.nerve += dt * (hero.drawn ? 1.3 : 1) * (hero.torch ? .85 : 1.15); f.angry = false; f.prey = hero;
+    f.nerve += dt * ((hero.drawn ? 1.3 : 1) * (hero.torch ? .85 : 1.15) + talk * 4); f.angry = false; f.prey = hero;
     const off = watched(f), v = viewer(hero); face = Math.atan2(v.x - f.x, v.z - f.z); turn = 9;
     // Out by the breadth of an eye, over three slow seconds; then not a hair's movement. Look its way, or come nearer, and it slips back.
     f.caught = f.look && off < .16 ? (f.caught || 0) + dt : 0;
@@ -73,11 +74,11 @@ function thinkFiend(f, dt) {
     const near = Math.max(12, 26 - f.nerve * .5);
     if (d < 5.5 || f.nerve > f.brave && d < 17 || f.nerve > f.brave + 26 && d < 26) fiendWakes();      // only from close by
     else if (!reachable(hero) || !inDarkwood(hero.x, hero.z, 8) || d > 48) { if (d > 40) fiendVanish(f, 12); else { f.state = 'flee'; f.clock = 6; } }
-    else if ((d > near + 4 || (hero.speed > .8 && f.nerve > 5)) && !f.out && !f.look && f.looks > 0 && off > .2) {
+    else if ((d > near + 4 || ((hero.speed > .8 || talk > .1) && f.nerve > 5)) && !f.out && !f.look && f.looks > 0 && off > .2) {
       const t = hidingTree(f, near, near + 9, true); if (t) { f.tree = t; f.state = 'creep'; f.clock = 11; f.looks = 0; }
     }
   } else if (f.state === 'creep') {
-    f.nerve += dt; f.out = 0;
+    f.nerve += dt * (1 + talk * 4); f.out = 0;
     const off = watched(f); f.gazed = off < .2 ? (f.gazed || 0) + dt : 0;
     const still = (hero.speed < .25 && d < 32 && f.nerve % 7 < 3.2) || (f.gazed > 0 && f.gazed < 3.5), [tx, tz] = hide(f);       // stands stock-still if you stop, or look
     if (still) f.clock += dt;

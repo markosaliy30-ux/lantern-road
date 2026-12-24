@@ -5,7 +5,7 @@ const LEVEL = [];                                     // [how far away a place i
   const swell = (x, z) => 1.6 * Math.sin(x * .052 + z * .031 + .6) + 1.15 * Math.sin(z * .068 - x * .027 + 2.1) + .6 * Math.sin(x * .089 + z * .047 + 4);
   const box = (x0, z0, x1, z1) => (x, z) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)), round = (a, b) => (x, z) => Math.hypot(x - a, z - b);
   LEVEL.push([box(-23, -61, 23, -26), 3, 20, 0], [box(-ARENA.half - 3, ARENA.far - 3, ARENA.half + 3, ARENA.gate + 6), 3, 18, 0], [round(PEAK.x, PEAK.z), PEAK.reach + 3, 28, 0],
-    [(x, z) => x < -150 ? lakeGap(x, z) : 99, 5, 34, 0], [box(-158, 3, -110, 37.5), 3, 24, swell(-134, 20) * .5], [round(CAVE.exit.x, CAVE.exit.z), 6, 14, 0]);
+    [(x, z) => x < -150 ? lakeGap(x, z) : 99, 5, 34, 0], [box(-158, 3, -110, 37.5), 3, 24, swell(-134, 20) * .5], [round(CAVE.exit.x, CAVE.exit.z), 6, 14, 0], [round(PASS.x, PASS.z), 7, 15, 0]);
   for (const p of PONDS) LEVEL.push([round(p.x, p.z), p.r * 1.24 + 1.5, 16, swell(p.x, p.z) * .5]);
   for (const [i, h] of [...HOMES, ...FARMS].entries()) { const near = h[6] === 'hamlet' ? [0, 55] : h[6] === 'far north' ? [0, -70] : h[6] === 'gate' ? null : [h[0], h[1]]; LEVEL.push([round(h[0], h[1]), h[3] * .82 + 1.2, 13, near ? swell(...near) * (near[1] === -70 ? .3 : .8) : 0]); }
   LEVEL.push([box(GARDEN[0] - GARDEN[2], GARDEN[1] - GARDEN[3], GARDEN[0] + GARDEN[2], GARDEN[1] + GARDEN[3]), 1, 12, swell(31, 30) * .8]);

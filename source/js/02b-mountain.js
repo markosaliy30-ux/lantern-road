@@ -22,7 +22,7 @@ function peakHeight(r, f) {
   }
   return low + (PEAK.H - low) * cliffy((out - r) / (out - s.edge || 1));
 }
-const groundAt = (x, z) => { const dx = x - PEAK.x, dz = z - PEAK.z, r = Math.hypot(dx, dz); return r > PEAK.reach ? 0 : peakHeight(r, peakTurn(dx, dz)); };
+const groundAt = (x, z) => { if (x < VALE.edge) return Math.max(0, valeFloor(x, z)); const dx = x - PEAK.x, dz = z - PEAK.z, r = Math.hypot(dx, dz); return r > PEAK.reach ? 0 : peakHeight(r, peakTurn(dx, dz)); };
 const nearPeak = (x, z, m = 0) => Math.hypot(x - PEAK.x, z - PEAK.z) < PEAK.reach + m;
 // Keep someone on a ledge, on the top or on the plain: whichever they already stand on.
 function walkPeak(a) {
