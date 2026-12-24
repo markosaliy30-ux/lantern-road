@@ -95,6 +95,7 @@
   #mic.live i{display:block;width:10px;height:10px;border-radius:50%;background:#ff5a2a;box-shadow:0 0 calc(3px + var(--v,0) * 16px) calc(1px + var(--v,0) * 5px) rgba(255,120,50,.8)} #mic.none span{display:none} #mic.none{padding:4px 9px}
   #touch [data-do=mic].off{color:#b9a47c} #touch [data-do=mic].lit{color:#ffb38a;border-color:#ff6a35;box-shadow:0 0 12px 2px rgba(255,100,40,.6)} body.touch:not(.menu) #mic,body.vision #mic,body.seated #mic.none,body.menu #mic.none{display:none} body.menu #mic{left:auto;right:16px;bottom:auto;top:max(14px,env(safe-area-inset-top))}
   .tag.talks::before{content:'';display:block;width:24px;height:20px;margin:0 auto 1px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 20' fill='none' stroke='%23ffcf73' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M4 8v4M8.500 4.500v11M13 7v6M17.500 2.500v15M21.500 8v4'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 1px 2px #000);animation:talks .5s ease-in-out infinite alternate} @keyframes talks{from{transform:scaleY(.6)}to{transform:none}}
+  #ver{opacity:.65;font-size:16px;margin-top:10px} .sheet #whichmic b{text-align:right;overflow-wrap:anywhere}
   .sheet .mate{display:flex;align-items:center;gap:12px} .sheet .mate small{flex:1} #menu .sheet .mate .seal{margin:0;padding:4px 14px;font-size:17px} .sheet .fill{display:block;height:10px;margin:8px 0;background:rgba(90,56,20,.2);position:relative} .sheet .fill::after{content:'';position:absolute;inset:0 auto 0 0;width:var(--w,0%);background:#8c2f16;transition:width .1s linear}
   /* Cheats */
   #decree,#typed{position:fixed;left:50%;transform:translateX(-50%);pointer-events:none;opacity:0;font-family:Fell,Georgia,serif;text-align:center}
@@ -149,6 +150,7 @@
   <h1>Lantern Road</h1>
   <svg class="rule" viewBox="0 0 330 26" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M0 13h140M190 13h140M12 9l-6 4 6 4M318 9l6 4-6 4"/><path d="M157 7h16l3 4v9h-22v-9zM161 7l4-5 4 5M165 11v9"/><path d="M146 13l4-3 4 3-4 3zM176 13l4-3 4 3-4 3z" fill="currentColor"/></svg>
   <nav id="mainmenu" hidden><button id="play">Start</button><button data-page="friends">Multiplayer</button><button data-page="settings">Settings</button><button data-page="controls">Controls</button></nav>
+  <small id="ver"></small>
   <section class="sheet" id="p-friends" hidden></section>
   <section class="sheet" id="p-settings" hidden>
     <h2>Settings</h2>

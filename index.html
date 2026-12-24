@@ -95,6 +95,7 @@
   #mic.live i{display:block;width:10px;height:10px;border-radius:50%;background:#ff5a2a;box-shadow:0 0 calc(3px + var(--v,0) * 16px) calc(1px + var(--v,0) * 5px) rgba(255,120,50,.8)} #mic.none span{display:none} #mic.none{padding:4px 9px}
   #touch [data-do=mic].off{color:#b9a47c} #touch [data-do=mic].lit{color:#ffb38a;border-color:#ff6a35;box-shadow:0 0 12px 2px rgba(255,100,40,.6)} body.touch:not(.menu) #mic,body.vision #mic,body.seated #mic.none,body.menu #mic.none{display:none} body.menu #mic{left:auto;right:16px;bottom:auto;top:max(14px,env(safe-area-inset-top))}
   .tag.talks::before{content:'';display:block;width:24px;height:20px;margin:0 auto 1px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 20' fill='none' stroke='%23ffcf73' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M4 8v4M8.500 4.500v11M13 7v6M17.500 2.500v15M21.500 8v4'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 1px 2px #000);animation:talks .5s ease-in-out infinite alternate} @keyframes talks{from{transform:scaleY(.6)}to{transform:none}}
+  #ver{opacity:.65;font-size:16px;margin-top:10px} .sheet #whichmic b{text-align:right;overflow-wrap:anywhere}
   .sheet .mate{display:flex;align-items:center;gap:12px} .sheet .mate small{flex:1} #menu .sheet .mate .seal{margin:0;padding:4px 14px;font-size:17px} .sheet .fill{display:block;height:10px;margin:8px 0;background:rgba(90,56,20,.2);position:relative} .sheet .fill::after{content:'';position:absolute;inset:0 auto 0 0;width:var(--w,0%);background:#8c2f16;transition:width .1s linear}
   /* Cheats */
   #decree,#typed{position:fixed;left:50%;transform:translateX(-50%);pointer-events:none;opacity:0;font-family:Fell,Georgia,serif;text-align:center}
@@ -149,6 +150,7 @@
   <h1>Lantern Road</h1>
   <svg class="rule" viewBox="0 0 330 26" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M0 13h140M190 13h140M12 9l-6 4 6 4M318 9l6 4-6 4"/><path d="M157 7h16l3 4v9h-22v-9zM161 7l4-5 4 5M165 11v9"/><path d="M146 13l4-3 4 3-4 3zM176 13l4-3 4 3-4 3z" fill="currentColor"/></svg>
   <nav id="mainmenu" hidden><button id="play">Start</button><button data-page="friends">Multiplayer</button><button data-page="settings">Settings</button><button data-page="controls">Controls</button></nav>
+  <small id="ver"></small>
   <section class="sheet" id="p-friends" hidden></section>
   <section class="sheet" id="p-settings" hidden>
     <h2>Settings</h2>
@@ -728,12 +730,12 @@ const GORGE = (() => {
 // Metres to the middle of the gorge, the height of its floor there, and the nearest place on it.
 const gorgeAt = (x, z) => {
   const i = (-318 - x) / 236 * 150; let gap = 99, y = 0, X = 0, Z = 0;
-  for (let k = Math.max(0, Math.floor(i) - 11); k < Math.min(150, i + 12); k++) { const a = GORGE[k], b = GORGE[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1), g = Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z); if (g < gap) { gap = g; y = a[2] + (b[2] - a[2]) * t; X = a[0] + dx * t; Z = a[1] + dz * t; } }
+  for (let k = Math.max(0, Math.floor(i) - 18); k < Math.min(150, i + 19); k++) { const a = GORGE[k], b = GORGE[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1), g = Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z); if (g < gap) { gap = g; y = a[2] + (b[2] - a[2]) * t; X = a[0] + dx * t; Z = a[1] + dz * t; } }
   return [gap, y, X, Z];
 };
 const valeFloor = (x, z) => {
-  const h = valeRaw(x, z); if (x < -554 || x > -300) return h; const [gap, y] = gorgeAt(x, z); if (gap > 15) return h;
-  return h + (y - h) * (1 - smooth(gap, 3, 15)) * smooth(x, -554, -540);
+  const h = valeRaw(x, z); if (x < -554 || x > -300) return h; const [gap, y] = gorgeAt(x, z); if (gap > 26) return h;
+  return h + (y - h) * (1 - smooth(gap, 5, 26)) * smooth(x, -554, -540);
 };
 // ---------- Pixel-art turf ----------
 // Drawn one texel at a time from a small palette: soft patches, then little tufts, each a few pixels tall.
@@ -1702,7 +1704,7 @@ function updateSheep(dt, time, p) {
   for (let side = 0; side < sides.length; side++) {
     const { p: P, q: T, l } = sides[side], N = Math.round(l / 2.8), o0 = push(side), o1 = push(side + 1), start = gone; gone += l / 1.6;
     const nick = (x, z) => x < -298 ? smooth(Math.abs(z + 36), 3.4, 11) : 1;      // the way into the gorge is cut through them
-    const place = (i, k) => { const p = rough(i, k), n = nick(p.x, p.z); if (n < 1) p.y = p.y * n - .5 * (1 - n); return p; };
+    const place = (i, k) => { const p = rough(i, k), n = nick(p.x, p.z); if (n < 1) p.y = p.y * n - .5 * (1 - n); if (i === 8 && p.x < -312) p.y = -1.2; return p; };      // their backs, seen from the gorge, come down to the ground
     const rough = (i, k) => {                          // ring i, step k along this side
       const t = k / N, low = (c, o) => { const near = Math.abs(c[1] + 64) < 5; return [c[0] + o[0] * (near && c[0] === SHIRE.x0 ? 4.6 * i / 8 : OUT[i]), c[1] + o[1] * (near && c[0] !== MERE.x0 ? 4.6 * i / 8 : OUT[i])]; }, [x0, z0] = low(P, o0), [x1, z1] = low(T, o1), tall = Math.max(P[0], T[0]) < -80 || Math.max(P[1], T[1]) < -100 ? 1.35 : 1;
       const h = height(i, (start + t * l / 1.6) % around), x = x0 + (x1 - x0) * t; let z = z0 + (z1 - z0) * t;
@@ -4561,7 +4563,7 @@ valeGround.onBeforeCompile = s => {
     c = mix(c, ${inkOf(0x2f666c)}, smoothstep(-2.0, -10.0, P.y));      // the deep bed goes dim and blue
     float snow = smoothstep(150.0, 205.0, P.y + (mid - .5) * 70.0) * smoothstep(.34, .52, flat1 + ragged * .8); c = mix(c, vec3(.86, .9, .97) * (.92 + .1 * dots), snow);
     // The shore: pale pebbles, dark where they are wet.
-    float beach = (1.0 - smoothstep(.75, 1.35, P.y + ragged * 1.6)) * step(-60.0, vLot.y) * step(vLot.y, 40.0); float far3 = smoothstep(9.0, 38.0, away), round3 = 1.0, peb2 = .5;
+    float beach = (1.0 - smoothstep(.75, 1.35, P.y + ragged * 1.6)) * step(-60.0, vLot.y) * step(vLot.y, 40.0) * step(P.x, -470.0); float far3 = smoothstep(9.0, 38.0, away), round3 = 1.0, peb2 = .5;
     if (beach > .01 && far3 < 1.0) {                   // every pebble has its own place, size and shade
       vec2 at3 = floor(P.xz * 34.0) / 34.0 * 5.2, cell = floor(at3); float d1 = 9.0, d2 = 9.0;
       for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 c2 = cell + vec2(float(i), float(j)); float h1 = fract(sin(dot(c2, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 91.7), h3 = fract(h1 * 517.3); vec2 q = at3 - c2 - .15 - .7 * vec2(h1, h2); float a3 = h3 * 6.28; q = vec2(q.x * cos(a3) - q.y * sin(a3), (q.x * sin(a3) + q.y * cos(a3)) * (1.1 + h2 * .7)); float d = length(q) + h3 * .14; if (d < d1) { d2 = d1; d1 = d; peb2 = h2; } else d2 = min(d2, d); }
@@ -4583,10 +4585,12 @@ function valeDrawn(a, s, rim, out) {
     const far = smooth(s, 40, 210), jag = rid(lump3((x - VALE_WAS) * .0105, 2, z * .0105)) ** 2 * 105 + rid(lump3((x - VALE_WAS) * .026, 5, z * .026)) ** 2 * 46 + rid(lump3((x - VALE_WAS) * .07, 9, z * .07)) * 15 + lump3((x - VALE_WAS) * .2, 3, z * .2) * 5; y += far * Math.min(1, w * 3) * (jag - 34) * (.5 + .5 * rough);
   }
   if (x > -470) y = valeFloor(x, z) + (y - valeFloor(x, z)) * valeFoot(x);
-  if (x > -556) { const [gap] = gorgeAt(x, z); if (gap < 26) { const h = valeFloor(x, z); y = h + (y - h) * smooth(gap, 12, 26) - 9 * (1 - smooth(gap, 15, 21)) * smooth(x, -556, -546); } }      // the gorge has a finer skin of its own
+  if (x > -556) { const [gap] = gorgeAt(x, z); if (gap < 40) { const h = valeFloor(x, z); y = h + (y - h) * smooth(gap, 26, 40); } }      // the gorge has a finer skin of its own
   return out.set(x, y, z, ao);
 }
 const VALE_ROWS = (() => { const r = [-330, -240, -170, -112, -84, -62, -46, -36, -28, -22, -17, -13, -10, -7.5, -5.5, -4, -2.7, -1.6, -.7, 0, .8, 1.8, 3, 4.4]; let s = 5.6; while (s < 60) { r.push(s); s += 1.25; } while (s < 90) { r.push(s); s += 2; } while (s < 132) { r.push(s); s += 3.2; } while (s < 190) { r.push(s); s += 5.5; } while (s < 335) { r.push(s); s += 10; } return r; })();
+// The middle of the gorge at x, without corners.
+const gorgeZ = x => { const u = clamp((-318 - x) / 236 * 150, 0, 150), k = Math.min(149, Math.floor(u)), p = i => GORGE[clamp(i, 0, 150)][1], t = u - k; return .5 * (2 * p(k) + (p(k + 1) - p(k - 1)) * t + (2 * p(k - 1) - 5 * p(k) + 4 * p(k + 1) - p(k + 2)) * t * t + (3 * p(k) - p(k - 1) - 3 * p(k + 1) + p(k + 2)) * t * t * t); };
 function* growValeLand() {
   // The map picture first: height, how much grass grows, how near a path is.
   const { x: x0, z: z0, size, n } = VMAP, data = valeMap.image.data, half = THREE.DataUtils.toHalfFloat, step = size / n, track = new Float32Array(n * n);
@@ -4607,17 +4611,20 @@ function* growValeLand() {
   for (let c = 0; c < N / W; c++) {
     const g = new THREE.BufferGeometry(), idx = [], cut = (src, last) => { const out = new Float32Array((W + 1) * S * 3); for (let i = 0; i <= W; i++) { const from = ((c * W + i) % N) * S * 3; out.set(src.subarray(from, from + S * 3), i * S * 3); } if (last && c === N / W - 1) for (let j = 0; j < S; j++) out[(W * S + j) * 3] = TURN * 420; return out; };
     g.setAttribute('position', new THREE.BufferAttribute(cut(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(cut(nor), 3)); g.setAttribute('lot', new THREE.BufferAttribute(cut(lot, true), 3));
-    for (let i = 0; i < W; i++) for (let j = 0; j < S - 1; j++) { const a = i * S + j, b = a + S; (i + j) % 2 ? idx.push(a, b, a + 1, b, b + 1, a + 1) : idx.push(a, b, b + 1, a, b + 1, a + 1); }
+    for (let i = 0; i < W; i++) for (let j = 0; j < S - 1; j++) { const a = i * S + j, b = a + S; for (const t of (i + j) % 2 ? [[a, b, a + 1], [b, b + 1, a + 1]] : [[a, b, b + 1], [a, b + 1, a + 1]]) if (!t.every(q => { const p = g.attributes.position, x = p.getX(q); return x > -546 && x < -319 && Math.abs(p.getZ(q) - gorgeZ(x)) < 32; })) idx.push(...t); }      // no coarse rock where the gorge has its own
     g.setIndex(idx); g.computeBoundingSphere(); const m = new THREE.Mesh(g, valeGround); m.receiveShadow = true; m.renderOrder = 8; (c < 3 || c > 14 ? vale.east : vale.root).add(m); yield;
   }
   // The gorge: a strip along the way, fine enough to walk on, its walls broken into ledges.
   {
-    const side = [-24, -20, -17, -14.5, -12.5, -10.5, -9, -7.6, -6.3, -5.2, -4.2, -3.2, -2, -1, 0, 1, 2, 3.2, 4.2, 5.2, 6.3, 7.6, 9, 10.5, 12.5, 14.5, 17, 20, 24], M = side.length, n = 210, ps = [], lots = [], idx = [];
-    for (let i = 0; i <= n; i++) { const u = i / n * 146, k = Math.floor(u), a = GORGE[k], b = GORGE[k + 1], t = u - k, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); side.forEach((o, j) => { const x = a[0] + dx * t - dz / l * o, z = a[1] + dz * t + dx / l * o, g = gorgeAt(x, z)[0], h = valeFloor(x, z), w = smooth(g, 3.4, 8) * valeFoot(x) * smooth(x, -552, -535); let y = h + w * (2.6 * lump3(x * .11, h * .05, z * .11) + 1.1 * lump3(x * .4, h * .2, z * .4) + 1.3 * Math.sin(h * .55 + lump3(x * .05, 2, z * .05) * 5)); if (Math.abs(o) > 21) y -= 12; ps.push(x, y, z); lots.push(i * 1.2, 90, clamp(1.02 - .3 * w * (1 - smooth(h - a[2], 2, 40)), .6, 1.1)); }); if (i % 30 === 0) yield; }
+    const half = [1.2, 2.6, 4, 5.2, 6.4, 7.6, 8.8, 10, 11.2, 12.5, 13.8, 15.2, 16.8, 18.5, 20.5, 22.5, 25, 28, 31.5, 35, 39], side = [...half.map(v => -v).reverse(), 0, ...half], M = side.length, n = 210, ps = [], lots = [], idx = [];
+    for (let i = 0; i <= n; i++) { const u = i / n * 146, k = Math.floor(u), a = GORGE[k], b = GORGE[k + 1], t = u - k, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); side.forEach((o, j) => { const x = a[0] + dx * t, z = a[1] + dz * t + o, g = gorgeAt(x, z)[0], h = valeFloor(x, z), w = smooth(g, 6, 13) * valeFoot(x) * smooth(x, -552, -535); let y = h + w * (2.6 * lump3(x * .11, h * .05, z * .11) + 1.1 * lump3(x * .4, h * .2, z * .4) + 1.3 * Math.sin(h * .55 + lump3(x * .05, 2, z * .05) * 5)); if (Math.abs(o) > 33) y -= (Math.abs(o) > 37 ? 14 : 2) * smooth(-x, 332, 350); ps.push(x, y, z); lots.push(i * 1.2, 90, clamp(1.02 - .3 * w * (1 - smooth(h - a[2], 2, 40)), .6, 1.1)); }); if (i % 30 === 0) yield; }
     for (let i = 0; i < n; i++) for (let j = 0; j < M - 1; j++) { const a = i * M + j, b = a + M; for (const [q, w, e] of [[a, b, a + 1], [b, b + 1, a + 1]]) if ((ps[w * 3] - ps[q * 3]) * (ps[e * 3 + 2] - ps[q * 3 + 2]) - (ps[w * 3 + 2] - ps[q * 3 + 2]) * (ps[e * 3] - ps[q * 3]) < 0) idx.push(q, w, e); }      // on the inside of a bend the strip folds over itself: leave the fold out
     const make = f => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)); g.setAttribute('lot', new THREE.Float32BufferAttribute(lots, 3)); g.setIndex(f ? idx.map((_, i) => idx[i - i % 3 + 2 - i % 3]) : idx); g.computeVertexNormals(); return g; }; let g = make(false); if (g.attributes.normal.getY((M - 1) / 2) < 0) g = make(true);
     const m = new THREE.Mesh(g, valeGround); m.receiveShadow = true; m.renderOrder = 7; vale.east.add(m); yield;
-    const rp = [], ru = [], rn = [], ri = [], G = [[-298, -36, 0], [-303, -36, 0], [-308, -36, 0], [-313, -36, 0], ...GORGE.slice(0, 146)], T = G.length - 2; for (let i = 0; i <= T; i++) { const a = G[i], b = G[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), w = .8 * (1 + .2 * Math.sin(i * 1.3)); for (const e of [-1, 0, 1]) { const x = a[0] + dz / l * w * e, z = a[1] - dx / l * w * e; rp.push(x, (x < -318 ? valeFloor(x, z) : 0) + .035, z); ru.push(x * .022, (z + e) * .03); rn.push(0, 1, 0); } if (i < T) for (const e of [0, 1]) { const q = i * 3 + e; ri.push(q, q + 3, q + 1, q + 1, q + 3, q + 4); } }
+    // Level ground under the seam between the two lands, a hand's breadth below both.
+    { const q = [], l = [], n2 = [], id = []; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 60; j++) { q.push(-338 + i * 6, -.12, -336 + j * 10); l.push(j * 10, 90, 1); n2.push(0, 1, 0); if (i < 8 && j < 60) { const a = i * 61 + j; id.push(a, a + 1, a + 61, a + 1, a + 62, a + 61); } }
+      const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); f.setAttribute('normal', new THREE.Float32BufferAttribute(n2, 3)); f.setAttribute('lot', new THREE.Float32BufferAttribute(l, 3)); f.setIndex(id); const seam = new THREE.Mesh(f, valeGround); seam.receiveShadow = true; seam.renderOrder = 9; vale.east.add(seam); }
+    const rp = [], ru = [], rn = [], ri = [], G = [[-298, -36, 0], [-303, -36, 0], [-308, -36, 0], [-313, -36, 0], ...Array.from({ length: 581 }, (_, i) => { const x = GORGE[0][0] - i * .393; return [x, gorgeZ(x)]; })], T = G.length - 2; for (let i = 0; i <= T; i++) { const a = G[i], b = G[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), w = .85 * (1 + .1 * Math.sin(a[0] * .9) + .07 * Math.sin(a[0] * 2.1)); for (const e of [-1, 0, 1]) { const x = a[0] + dz / l * w * e, z = a[1] - dx / l * w * e; rp.push(x, (x < -318 ? valeFloor(x, z) : 0) + .045, z); ru.push(x * .022, (z + e) * .03); rn.push(0, 1, 0); } if (i < T) for (const e of [0, 1]) { const q = i * 3 + e; ri.push(q, q + 3, q + 1, q + 1, q + 3, q + 4); } }
     const t = new THREE.BufferGeometry(); t.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); t.setAttribute('uv', new THREE.Float32BufferAttribute(ru, 2)); t.setAttribute('normal', new THREE.Float32BufferAttribute(rn, 3)); t.setIndex(ri); const path = new THREE.Mesh(t, townMaterials.dirt); path.receiveShadow = true; path.renderOrder = 6; vale.east.add(path); yield;
   }
   // The islands: small worn rocks standing up out of the deep.
@@ -4697,7 +4704,7 @@ function* growValeThings() {
   for (let i = 0; i < 12500; i++) {
     const deg = between(-68, 98), s = 5 + rand() ** .8 * 118, [x, z] = valeAt(deg, s); if (valeMild(x, z) < .55) continue;
     const grove = Math.sin((x - VALE_WAS) * .055 + 1.2) * Math.cos(z * .049 - .7) + .6 * Math.sin((x - VALE_WAS) * .021 - z * .033 + 2), high = smooth(s, 56, 82), y = valeFloor(x, z); if (y < 1.5 || rand() > (grove > .42 ? .85 : .035) + high * .8) continue;
-    if (valeSlope(x, z) > 2.7 || onVale(x, z, 2.5) || x > -556 && gorgeAt(x, z)[0] < 6.5 || vale.bare.some(b => Math.hypot(x - b[0], z - b[1]) < b[2] + 2) || Math.hypot(x - valeGate.x, z - valeGate.z) < 9 || clear(x, z, y) || !free(x, z, 3.1 - high * .6)) continue;
+    if (valeSlope(x, z) > 2.7 || onVale(x, z, 2.5) || x > -556 && gorgeAt(x, z)[0] < 9 || vale.bare.some(b => Math.hypot(x - b[0], z - b[1]) < b[2] + 2) || Math.hypot(x - valeGate.x, z - valeGate.z) < 9 || clear(x, z, y) || !free(x, z, 3.1 - high * .6)) continue;
     const old = rand() < .035 && s < 70; tree(x, z, y - .3, between(.62, 1.3) * (old ? .9 : 1), old ? between(-.3, .3) : between(-.03, .03), old ? 1 : 0); if (i % 300 === 0) yield;
   }
   // Out on the cliffs they hang on wherever there is a ledge.
@@ -4879,7 +4886,7 @@ function growVale(ms) {
 const VALE_STEEP = 1.95;
 function keepInVale(x, z, m) {                         // the bowl's edge: nobody, and no camera, goes over the mountains
   const s = valeShore(x, z), most = 116 - m; if (s <= most) return [x, z];
-  if (x > -556) { const [g, , X, Z] = gorgeAt(x, z), room = 4.4 + 9 * smooth(-x, 330, 360) - m; if (g <= room) return [x, z]; if (g < 40) return [X + (x - X) * room / g, Z + (z - Z) * room / g]; }
+  if (x > -556) { const [g, , X, Z] = gorgeAt(x, z), room = 5.5 + 12 * smooth(-x, 330, 360) - m; if (g <= room) return [x, z]; if (g < 40) return [X + (x - X) * room / g, Z + (z - Z) * room / g]; }
   const dx = x - VALE.x, dz = z - VALE.z, d = Math.hypot(dx, dz), q = Math.hypot(dx, dz * 1.12) / d, k = (d - (s - most) / q) / d; return [VALE.x + dx * k, VALE.z + dz * k];
 }
 function valeCollide(a) {
@@ -10889,6 +10896,7 @@ addEventListener('pagehide', () => net.peer?.destroy());
 document.addEventListener('visibilitychange', () => { if (net.host) toAll({ k: 'away', v: document.hidden ? 1 : 0 }); });
 
 // ----- The page in the menu, and the list in the corner -----
+$('ver').textContent = 'Version ' + GAME_VERSION + '. Friends need the same one';
 mine.name = SAVE.name ? cleanName(SAVE.name) : 'Traveller'; let typed = roomInLink;
 function drawParty() {
   showMic(); const p = $('party'); p.hidden = !net.on; if (!net.on) return;
@@ -12485,10 +12493,14 @@ function voiceNoise(a) {
 const voiceWord = a => a === mine ? !voice.on ? -2 : voice.track && !voice.muted ? near2(voice.level) : -1 : a.loud ?? -2;      // the number that travels with every packet
 function heardVoice(a, v) {
   if (!a || a === mine) return; const was = a.loud; a.loud = !num(v) || v < -1 ? undefined : v < 0 ? -1 : Math.min(1, v); a.loudAt = performance.now();
-  if ((was === undefined) !== (a.loud === undefined)) { if (a.loud === undefined) closeLink(a.id); redrawVoices(); }
+  if ((was === undefined) !== (a.loud === undefined)) {
+    if (a.loud === undefined) closeLink(a.id); else if (!voice.on && !voice.busy) note(a.name + ' wants to talk. ' + PRESSN + ' to turn on your voice too'); else if (voice.on) note(a.name + ' can talk with you now, when you are near each other');
+    redrawVoices();
+  }
 }
 
 // ----- What one player hears of another -----
+const PRESSN = matchMedia('(pointer: coarse)').matches ? 'Tap the microphone' : 'Press N';
 const sunken = a => inVale(a) && (a.base || 0) < -1.3 || a === mine && ['under', 'throat'].includes(a.fall?.stage);      // head under water
 function voicePath(a, me = mine) {                     // how loud, how dull (the highest tone that gets through), how much echo
   const dx = a.x - me.x, dz = a.z - me.z, dy = (a.base || 0) + (a.y || 0) - (me.base || 0) - (me.y || 0), d = Math.hypot(dx, dy, dz);
@@ -12507,28 +12519,56 @@ async function voiceOn() {
   const turn = ++voice.turn, ctx = new AudioContext(), stale = () => turn !== voice.turn || !net.on; ctx.resume().catch(() => {});      // made inside the click, or some browsers keep it silent
   voice.busy = true; voice.says = 'The browser is asking for your microphone…'; redrawVoices();
   let mic = null, says = '';
-  try {
-    if (!navigator.mediaDevices?.getUserMedia) throw { name: 'none' };
-    mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }, video: false });      // no automatic loudness: a whisper must stay a whisper
-  } catch (e) { says = MICTROUBLE[e?.name] || 'The microphone cannot be used here. You hear your friends, but they do not hear you.'; }
+  try { mic = await askMic(); } catch (e) { says = MICTROUBLE[e?.name] || 'The microphone cannot be used here. You hear your friends, but they do not hear you.'; }
   if (stale()) { mic?.getTracks().forEach(t => t.stop()); ctx.close().catch(() => {}); return; }
   Object.assign(voice, { on: true, busy: false, muted: false, level: 0, ctx, says }); voice.tries.clear();
   const out = voice.out = ctx.createGain(), guard = ctx.createDynamicsCompressor(); out.connect(guard).connect(ctx.destination);      // three friends shouting at once stay bearable
-  voice.echo = null; if (mic) wireMic(mic); redrawVoices(); drawParty();
+  voice.echo = null; if (mic) try { wireMic(mic); } catch { dropMic(); mic.getTracks().forEach(t => t.stop()); voice.says = 'The microphone cannot be used here. You hear your friends, but they do not hear you.'; }
+  await listMics(); redrawVoices(); drawParty(); if (turn !== voice.turn) return;
+  if (!voice.track) note(voice.says); else if (friends.some(a => a.loud !== undefined)) note('Your microphone is on. Stand near each other to talk'); else note('Your microphone is on. Your friends must turn on their voices too');
 }
+// The microphone the player chose, or the browser's own choice. If it is no longer there, any other.
+async function askMic(id = SAVE.micId) {
+  if (!navigator.mediaDevices?.getUserMedia) throw { name: 'none' };
+  const want = { echoCancellation: true, noiseSuppression: true, autoGainControl: false };      // no automatic loudness: a whisper must stay a whisper. learnVoice lifts quiet microphones instead
+  try { return await navigator.mediaDevices.getUserMedia({ audio: id ? { ...want, deviceId: { exact: id } } : want, video: false }); }
+  catch (e) { if (e?.name === 'NotAllowedError' || !id && e?.name === 'NotFoundError') throw e; return navigator.mediaDevices.getUserMedia({ audio: true, video: false }); }
+}
+async function listMics() { try { voice.mics = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'communications'); } catch { voice.mics = []; } }
+const micName = () => voice.mic?.getAudioTracks()[0]?.label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)$/i, '').slice(0, 40) || 'Microphone';
+async function nextMic() {                             // the next microphone in the list takes over; the lines to friends stay up
+  if (!voice.on || voice.busy) return; const turn = voice.turn; voice.busy = true; await listMics();
+  const l = voice.mics || [], now = voice.micId ?? voice.mic?.getAudioTracks()[0]?.getSettings().deviceId, to = l.length ? l[(l.findIndex(d => d.deviceId === now) + 1) % l.length] : null; let mic = null;
+  dropMic(); voice.says = '';                          // some headsets and laptops only open one microphone at a time
+  try { mic = await askMic(to?.deviceId); } catch (e) { voice.says = MICTROUBLE[e?.name] || 'That microphone cannot be used.'; }
+  if (turn !== voice.turn || !voice.on) { mic?.getTracks().forEach(t => t.stop()); voice.busy = false; return; }
+  voice.busy = false; if (mic) try { wireMic(mic); if (to) save('micId', voice.micId = to.deviceId); } catch { dropMic(); mic.getTracks().forEach(t => t.stop()); voice.says = 'That microphone cannot be used.'; }
+  voice.muted = false; redrawVoices();
+}
+navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (voice.on) listMics().then(redrawVoices); });      // a headset plugged in: it appears in the list
 function wireMic(mic) {
+  voice.floor = null; voice.said = voice.dumb = 0; if (!SAVE.voice) { ears.whisper = -52; ears.talk = -34; }
   const ctx = voice.ctx, from = ctx.createMediaStreamSource(mic), meter = ctx.createAnalyser(), lift = voice.lift = ctx.createGain(), guard = ctx.createDynamicsCompressor(), to = ctx.createMediaStreamDestination();
   meter.fftSize = 1024; from.connect(meter); from.connect(lift).connect(guard).connect(to); liftMic();
   Object.assign(voice, { mic, meter, heardNow: new Float32Array(1024), track: to.stream.getAudioTracks()[0] });
   mic.getAudioTracks()[0].onended = () => { if (voice.mic !== mic) return; dropMic(); voice.says = 'The microphone was unplugged or taken away. You still hear your friends.'; redrawVoices(); };
 }
-const liftMic = () => { if (voice.lift) voice.lift.gain.value = clamp(10 ** ((-24 - ears.talk) / 20), .7, 8); };      // quiet microphones are lifted, so that ordinary talk is equally loud from everybody
-function dropMic() { voice.mic?.getTracks().forEach(t => { t.onended = null; t.stop(); }); Object.assign(voice, { mic: null, track: null, meter: null, lift: null, level: 0, step: null }); }
+const liftMic = () => { if (voice.lift) voice.lift.gain.setTargetAtTime(clamp(10 ** (Math.min(-24 - ears.talk, Math.max(10, -46 - (voice.floor ?? -60))) / 20), .7, 50), voice.ctx.currentTime, .15); };      // quiet microphones are lifted, so that ordinary talk is equally loud from everybody
+// Every microphone is different: a headset can be thirty times quieter than another. The game learns from the talk itself what
+// ordinary talk is on this one, quickly at first and then slowly, so that a shout is still a shout and a whisper a whisper.
+function learnVoice(db, dt) {
+  if (db > -95) voice.floor = voice.floor == null ? db : voice.floor + (db - voice.floor) * (1 - Math.exp(-dt / (db < voice.floor ? .25 : 14)));
+  if (db < -78) voice.dumb += dt; else voice.dumb = 0;
+  if (voice.dumb > 8 && !voice.says) { voice.says = 'Nothing at all comes from this microphone. Is it muted on the headset? Or try another one: “Which microphone”.'; note('Your microphone is silent. Look in the menu, under Multiplayer'); redrawVoices(); } else if (!voice.dumb && voice.says.startsWith('Nothing at all')) { voice.says = ''; redrawVoices(); }
+  if (SAVE.voice || voice.step || voice.floor == null || db < voice.floor + 10 || db < -72) return;
+  voice.said += dt; if (voice.said < .25) return; const to = clamp(db, -64, -18); ears.talk += (to - ears.talk) * (1 - Math.exp(-dt / Math.min(10, .3 + voice.said * .6))); ears.whisper = ears.talk - 18; liftMic();
+}
+function dropMic() { voice.mic?.getTracks().forEach(t => { t.onended = null; t.stop(); }); Object.assign(voice, { mic: null, track: null, meter: null, lift: null, level: 0, step: null, db: -99 }); }
 function voiceOff() {                                  // everything is let go at once: lines, sound and microphone
   voice.turn++; voice.busy = false; for (const id of [...voice.links.keys()]) closeLink(id, true);
   dropMic(); voice.ctx?.close().catch(() => {}); Object.assign(voice, { on: false, muted: false, ctx: null, out: null, echo: null, says: '' }); showMic(); redrawVoices();
 }
-function muteMe(yes = !voice.muted) { if (!voice.track) return; voice.muted = yes; for (const t of voice.mic.getAudioTracks()) t.enabled = !yes; voice.level = 0; voice.step = null; showMic(); redrawVoices(); }
+function muteMe(yes = !voice.muted) { if (!voice.track) return; voice.muted = yes; for (const t of voice.mic.getAudioTracks()) t.enabled = !yes; voice.level = 0; voice.step = null; note(yes ? 'Muted. ' + PRESSN + ' to talk again' : 'Your microphone is on'); showMic(); redrawVoices(); }
 function micKey() {                                    // the key N, the button on the screen
   if (!net.on) return note('Voices are for playing with friends');
   if (!voice.on) return voice.busy ? undefined : void voiceOn(); if (!voice.track) return note('No microphone. Turn voices off and on in the menu to try again'); muteMe();
@@ -12606,7 +12646,7 @@ function placeVoice(l, a, soon = .06) {
 // ----- Each frame -----
 function measureMic(dt) {
   if (!voice.meter || voice.muted) { voice.level = 0; return; }
-  voice.meter.getFloatTimeDomainData(voice.heardNow); let sum = 0; for (const v of voice.heardNow) sum += v * v; const db = voice.db = 10 * Math.log10(sum / 1024 + 1e-10), want = loudnessOf(db);
+  voice.meter.getFloatTimeDomainData(voice.heardNow); let sum = 0; for (const v of voice.heardNow) sum += v * v; const db = voice.db = 10 * Math.log10(sum / 1024 + 1e-10), want = loudnessOf(db); learnVoice(db, dt);
   voice.level += (want - voice.level) * (1 - Math.exp(-dt / (want > voice.level ? .07 : .35))); if (voice.level < .005) voice.level = 0;
   const s = voice.step; if (!s) return;                // "Set my voice": three seconds of whispering, then three of talk; only the time while something is said counts
   s.wait -= dt; if (s.wait > 0) return; if (db > s.floor) { s.all.push(db); s.t += dt; } if ((s.past = (s.past || 0) + dt) < 14 && s.t < 3) return;
@@ -12628,7 +12668,7 @@ function updateVoice(dt) {
     }
     l.age += step; const state = l.pc.connectionState, up = state === 'connected';
     if (up) { l.good += step; l.bad = 0; if (l.good > 20) voice.tries.delete(id); } else l.bad += step;
-    if (l.dead || l.bad > (l.good ? 6 : 22)) { closeLink(id, true); const w = voice.tries.get(id) || { n: 0 }; w.n++; w.wait = Math.min(40, 2 * w.n * w.n); w.asked = true; voice.tries.set(id, w); redrawVoices(); continue; }      // broken: again, but ever less often
+    if (l.dead || l.bad > (l.good ? 6 : 22)) { closeLink(id, true); const w = voice.tries.get(id) || { n: 0 }; w.n++; w.wait = Math.min(40, 2 * w.n * w.n); w.asked = true; voice.tries.set(id, w); if (w.n === 2) note('Your voices cannot reach each other on this internet connection. Still trying'); redrawVoices(); continue; }      // broken: again, but ever less often
     if (l.ways) placeVoice(l, a);
     const far = voicePath(mine, a), sends = voice.track && (far.gain > 0 || far.d < EARSHOT + 8 && l.sends) ? voice.track : null;      // too far to be heard: nothing is sent at all
     if (l.send && l.sends !== sends) { l.sends = sends; l.send.replaceTrack(sends).catch(() => {}); }
@@ -12651,7 +12691,7 @@ DO.mic = () => micKey();
 function redrawVoices() {
   showMic(); if ($('menu').page !== 'friends' || !net.on) return; const s = $('p-friends'), at = s.scrollTop, had = document.activeElement?.id; drawFriends(); s.scrollTop = at; if (had && s.contains($(had))) $(had).focus({ preventScroll: true });
 }
-const linkSays = a => a.loud === undefined ? 'voices off' : !voice.on ? 'voices on' : voice.hushed.has(a.id) ? 'muted by you' : voice.links.get(a.id)?.pc.connectionState === 'connected' ? a.loud < 0 ? 'listening' : 'voices on' : voice.tries.get(a.id)?.n > 1 ? 'cannot be reached by voice' : 'connecting…';
+const linkSays = a => a.loud === undefined ? voice.on ? 'has voices off: they must turn them on too' : 'voices off' : !voice.on ? 'voices on' : voice.hushed.has(a.id) ? 'muted by you' : voice.links.get(a.id)?.pc.connectionState === 'connected' ? voicePath(a).gain <= 0 ? 'too far away to hear' : a.loud < 0 ? 'only listening: muted, or no microphone' : 'you can talk' : voice.tries.get(a.id)?.n > 1 ? 'cannot be reached by voice' : 'connecting…';
 function voiceFriend(a, li, el, button) {              // one friend's line in the list
   if (!voice.on && a.loud === undefined) return; li.className = 'mate'; li.append(el('small', linkSays(a)));
   if (voice.on && a.loud !== undefined) { const hush = voice.hushed.has(a.id), b = button(hush ? 'Unmute' : 'Mute', 'seal plain', () => { hush ? voice.hushed.delete(a.id) : voice.hushed.add(a.id); redrawVoices(); }); b.id = 'mute' + a.id; b.setAttribute('aria-label', b.textContent + ' ' + a.name); li.append(b); }
@@ -12661,13 +12701,16 @@ function voicePage(s, el, button) {
   row('voices', 'Talk with your voices', voice.on ? 'On' : voice.busy ? '…' : 'Off', () => voice.on || voice.busy ? voiceOff() : voiceOn());
   if (voice.track) {
     row('mymic', 'Your microphone', voice.muted ? 'Muted' : 'On', () => muteMe());
+    row('whichmic', 'Which microphone', micName(), () => nextMic());
+    if (!voice.step) { const p = el('p', 'Say something. The line moves when the game hears you:'), bar = el('i', '', 'fill'); bar.id = 'hearbar'; p.append(bar); s.append(p); }
     const st = voice.step, p = el('p'); if (st) { p.append(st.k === 'whisper' ? 'Now whisper, as softly as you would beside a sleeping monster, until the line is full.' : 'Now talk as you do to a friend, until the line is full.'); const bar = el('i', '', 'fill'); bar.id = 'voicebar'; p.append(bar); s.append(p, button('Leave it as it was', 'seal plain', () => { voice.step = null; redrawVoices(); })); }
     else row('setvoice', 'Teach the monsters your voice', 'Set', () => { if (voice.muted) muteMe(false); voice.says = ''; voice.step = { k: 'whisper', t: 0, wait: .5, all: [], floor: -75 }; redrawVoices(); });
   }
+  if (voice.on && !voice.track) row('whichmic', 'Which microphone', 'Try again', () => nextMic());
   if (voice.says) { const p = el('p', voice.says); p.id = 'voicesays'; p.setAttribute('role', 'status'); s.append(p); }
   const p = el('p'); p.append(el('small', voice.on ? 'Near friends are loud, far ones fade, and the monsters hear you too. Voices go directly between the players\' browsers and are never recorded. Wear headphones, or your friends will hear themselves.' : 'Off until you turn it on; then the browser asks for your microphone. Voices go directly between the players\' browsers and are never recorded. Wear headphones.')); s.append(p);
 }
-setInterval(() => { const bar = $('voicebar'); if (bar && voice.step) bar.style.setProperty('--w', Math.min(100, voice.step.t / 3 * 100) + '%'); }, 100);
+setInterval(() => { const h = $('hearbar'); if (h) h.style.setProperty('--w', Math.round(voice.level * 100) + '%'); const bar = $('voicebar'); if (bar && voice.step) bar.style.setProperty('--w', Math.min(100, voice.step.t / 3 * 100) + '%'); }, 100);
 
 // ----- Monsters hear you -----
 // How far a voice carries, 0..1: a whisper is nothing, talk is some of it, a shout all of it.

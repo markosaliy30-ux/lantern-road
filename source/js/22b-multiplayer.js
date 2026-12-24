@@ -297,6 +297,7 @@ addEventListener('pagehide', () => net.peer?.destroy());
 document.addEventListener('visibilitychange', () => { if (net.host) toAll({ k: 'away', v: document.hidden ? 1 : 0 }); });
 
 // ----- The page in the menu, and the list in the corner -----
+$('ver').textContent = 'Version ' + GAME_VERSION + '. Friends need the same one';
 mine.name = SAVE.name ? cleanName(SAVE.name) : 'Traveller'; let typed = roomInLink;
 function drawParty() {
   showMic(); const p = $('party'); p.hidden = !net.on; if (!net.on) return;

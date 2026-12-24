@@ -80,7 +80,7 @@ valeGround.onBeforeCompile = s => {
     c = mix(c, ${inkOf(0x2f666c)}, smoothstep(-2.0, -10.0, P.y));      // the deep bed goes dim and blue
     float snow = smoothstep(150.0, 205.0, P.y + (mid - .5) * 70.0) * smoothstep(.34, .52, flat1 + ragged * .8); c = mix(c, vec3(.86, .9, .97) * (.92 + .1 * dots), snow);
     // The shore: pale pebbles, dark where they are wet.
-    float beach = (1.0 - smoothstep(.75, 1.35, P.y + ragged * 1.6)) * step(-60.0, vLot.y) * step(vLot.y, 40.0); float far3 = smoothstep(9.0, 38.0, away), round3 = 1.0, peb2 = .5;
+    float beach = (1.0 - smoothstep(.75, 1.35, P.y + ragged * 1.6)) * step(-60.0, vLot.y) * step(vLot.y, 40.0) * step(P.x, -470.0); float far3 = smoothstep(9.0, 38.0, away), round3 = 1.0, peb2 = .5;
     if (beach > .01 && far3 < 1.0) {                   // every pebble has its own place, size and shade
       vec2 at3 = floor(P.xz * 34.0) / 34.0 * 5.2, cell = floor(at3); float d1 = 9.0, d2 = 9.0;
       for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 c2 = cell + vec2(float(i), float(j)); float h1 = fract(sin(dot(c2, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 91.7), h3 = fract(h1 * 517.3); vec2 q = at3 - c2 - .15 - .7 * vec2(h1, h2); float a3 = h3 * 6.28; q = vec2(q.x * cos(a3) - q.y * sin(a3), (q.x * sin(a3) + q.y * cos(a3)) * (1.1 + h2 * .7)); float d = length(q) + h3 * .14; if (d < d1) { d2 = d1; d1 = d; peb2 = h2; } else d2 = min(d2, d); }
@@ -102,10 +102,12 @@ function valeDrawn(a, s, rim, out) {
     const far = smooth(s, 40, 210), jag = rid(lump3((x - VALE_WAS) * .0105, 2, z * .0105)) ** 2 * 105 + rid(lump3((x - VALE_WAS) * .026, 5, z * .026)) ** 2 * 46 + rid(lump3((x - VALE_WAS) * .07, 9, z * .07)) * 15 + lump3((x - VALE_WAS) * .2, 3, z * .2) * 5; y += far * Math.min(1, w * 3) * (jag - 34) * (.5 + .5 * rough);
   }
   if (x > -470) y = valeFloor(x, z) + (y - valeFloor(x, z)) * valeFoot(x);
-  if (x > -556) { const [gap] = gorgeAt(x, z); if (gap < 26) { const h = valeFloor(x, z); y = h + (y - h) * smooth(gap, 12, 26) - 9 * (1 - smooth(gap, 15, 21)) * smooth(x, -556, -546); } }      // the gorge has a finer skin of its own
+  if (x > -556) { const [gap] = gorgeAt(x, z); if (gap < 40) { const h = valeFloor(x, z); y = h + (y - h) * smooth(gap, 26, 40); } }      // the gorge has a finer skin of its own
   return out.set(x, y, z, ao);
 }
 const VALE_ROWS = (() => { const r = [-330, -240, -170, -112, -84, -62, -46, -36, -28, -22, -17, -13, -10, -7.5, -5.5, -4, -2.7, -1.6, -.7, 0, .8, 1.8, 3, 4.4]; let s = 5.6; while (s < 60) { r.push(s); s += 1.25; } while (s < 90) { r.push(s); s += 2; } while (s < 132) { r.push(s); s += 3.2; } while (s < 190) { r.push(s); s += 5.5; } while (s < 335) { r.push(s); s += 10; } return r; })();
+// The middle of the gorge at x, without corners.
+const gorgeZ = x => { const u = clamp((-318 - x) / 236 * 150, 0, 150), k = Math.min(149, Math.floor(u)), p = i => GORGE[clamp(i, 0, 150)][1], t = u - k; return .5 * (2 * p(k) + (p(k + 1) - p(k - 1)) * t + (2 * p(k - 1) - 5 * p(k) + 4 * p(k + 1) - p(k + 2)) * t * t + (3 * p(k) - p(k - 1) - 3 * p(k + 1) + p(k + 2)) * t * t * t); };
 function* growValeLand() {
   // The map picture first: height, how much grass grows, how near a path is.
   const { x: x0, z: z0, size, n } = VMAP, data = valeMap.image.data, half = THREE.DataUtils.toHalfFloat, step = size / n, track = new Float32Array(n * n);
@@ -126,17 +128,20 @@ function* growValeLand() {
   for (let c = 0; c < N / W; c++) {
     const g = new THREE.BufferGeometry(), idx = [], cut = (src, last) => { const out = new Float32Array((W + 1) * S * 3); for (let i = 0; i <= W; i++) { const from = ((c * W + i) % N) * S * 3; out.set(src.subarray(from, from + S * 3), i * S * 3); } if (last && c === N / W - 1) for (let j = 0; j < S; j++) out[(W * S + j) * 3] = TURN * 420; return out; };
     g.setAttribute('position', new THREE.BufferAttribute(cut(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(cut(nor), 3)); g.setAttribute('lot', new THREE.BufferAttribute(cut(lot, true), 3));
-    for (let i = 0; i < W; i++) for (let j = 0; j < S - 1; j++) { const a = i * S + j, b = a + S; (i + j) % 2 ? idx.push(a, b, a + 1, b, b + 1, a + 1) : idx.push(a, b, b + 1, a, b + 1, a + 1); }
+    for (let i = 0; i < W; i++) for (let j = 0; j < S - 1; j++) { const a = i * S + j, b = a + S; for (const t of (i + j) % 2 ? [[a, b, a + 1], [b, b + 1, a + 1]] : [[a, b, b + 1], [a, b + 1, a + 1]]) if (!t.every(q => { const p = g.attributes.position, x = p.getX(q); return x > -546 && x < -319 && Math.abs(p.getZ(q) - gorgeZ(x)) < 32; })) idx.push(...t); }      // no coarse rock where the gorge has its own
     g.setIndex(idx); g.computeBoundingSphere(); const m = new THREE.Mesh(g, valeGround); m.receiveShadow = true; m.renderOrder = 8; (c < 3 || c > 14 ? vale.east : vale.root).add(m); yield;
   }
   // The gorge: a strip along the way, fine enough to walk on, its walls broken into ledges.
   {
-    const side = [-24, -20, -17, -14.5, -12.5, -10.5, -9, -7.6, -6.3, -5.2, -4.2, -3.2, -2, -1, 0, 1, 2, 3.2, 4.2, 5.2, 6.3, 7.6, 9, 10.5, 12.5, 14.5, 17, 20, 24], M = side.length, n = 210, ps = [], lots = [], idx = [];
-    for (let i = 0; i <= n; i++) { const u = i / n * 146, k = Math.floor(u), a = GORGE[k], b = GORGE[k + 1], t = u - k, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); side.forEach((o, j) => { const x = a[0] + dx * t - dz / l * o, z = a[1] + dz * t + dx / l * o, g = gorgeAt(x, z)[0], h = valeFloor(x, z), w = smooth(g, 3.4, 8) * valeFoot(x) * smooth(x, -552, -535); let y = h + w * (2.6 * lump3(x * .11, h * .05, z * .11) + 1.1 * lump3(x * .4, h * .2, z * .4) + 1.3 * Math.sin(h * .55 + lump3(x * .05, 2, z * .05) * 5)); if (Math.abs(o) > 21) y -= 12; ps.push(x, y, z); lots.push(i * 1.2, 90, clamp(1.02 - .3 * w * (1 - smooth(h - a[2], 2, 40)), .6, 1.1)); }); if (i % 30 === 0) yield; }
+    const half = [1.2, 2.6, 4, 5.2, 6.4, 7.6, 8.8, 10, 11.2, 12.5, 13.8, 15.2, 16.8, 18.5, 20.5, 22.5, 25, 28, 31.5, 35, 39], side = [...half.map(v => -v).reverse(), 0, ...half], M = side.length, n = 210, ps = [], lots = [], idx = [];
+    for (let i = 0; i <= n; i++) { const u = i / n * 146, k = Math.floor(u), a = GORGE[k], b = GORGE[k + 1], t = u - k, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); side.forEach((o, j) => { const x = a[0] + dx * t, z = a[1] + dz * t + o, g = gorgeAt(x, z)[0], h = valeFloor(x, z), w = smooth(g, 6, 13) * valeFoot(x) * smooth(x, -552, -535); let y = h + w * (2.6 * lump3(x * .11, h * .05, z * .11) + 1.1 * lump3(x * .4, h * .2, z * .4) + 1.3 * Math.sin(h * .55 + lump3(x * .05, 2, z * .05) * 5)); if (Math.abs(o) > 33) y -= (Math.abs(o) > 37 ? 14 : 2) * smooth(-x, 332, 350); ps.push(x, y, z); lots.push(i * 1.2, 90, clamp(1.02 - .3 * w * (1 - smooth(h - a[2], 2, 40)), .6, 1.1)); }); if (i % 30 === 0) yield; }
     for (let i = 0; i < n; i++) for (let j = 0; j < M - 1; j++) { const a = i * M + j, b = a + M; for (const [q, w, e] of [[a, b, a + 1], [b, b + 1, a + 1]]) if ((ps[w * 3] - ps[q * 3]) * (ps[e * 3 + 2] - ps[q * 3 + 2]) - (ps[w * 3 + 2] - ps[q * 3 + 2]) * (ps[e * 3] - ps[q * 3]) < 0) idx.push(q, w, e); }      // on the inside of a bend the strip folds over itself: leave the fold out
     const make = f => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)); g.setAttribute('lot', new THREE.Float32BufferAttribute(lots, 3)); g.setIndex(f ? idx.map((_, i) => idx[i - i % 3 + 2 - i % 3]) : idx); g.computeVertexNormals(); return g; }; let g = make(false); if (g.attributes.normal.getY((M - 1) / 2) < 0) g = make(true);
     const m = new THREE.Mesh(g, valeGround); m.receiveShadow = true; m.renderOrder = 7; vale.east.add(m); yield;
-    const rp = [], ru = [], rn = [], ri = [], G = [[-298, -36, 0], [-303, -36, 0], [-308, -36, 0], [-313, -36, 0], ...GORGE.slice(0, 146)], T = G.length - 2; for (let i = 0; i <= T; i++) { const a = G[i], b = G[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), w = .8 * (1 + .2 * Math.sin(i * 1.3)); for (const e of [-1, 0, 1]) { const x = a[0] + dz / l * w * e, z = a[1] - dx / l * w * e; rp.push(x, (x < -318 ? valeFloor(x, z) : 0) + .035, z); ru.push(x * .022, (z + e) * .03); rn.push(0, 1, 0); } if (i < T) for (const e of [0, 1]) { const q = i * 3 + e; ri.push(q, q + 3, q + 1, q + 1, q + 3, q + 4); } }
+    // Level ground under the seam between the two lands, a hand's breadth below both.
+    { const q = [], l = [], n2 = [], id = []; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 60; j++) { q.push(-338 + i * 6, -.12, -336 + j * 10); l.push(j * 10, 90, 1); n2.push(0, 1, 0); if (i < 8 && j < 60) { const a = i * 61 + j; id.push(a, a + 1, a + 61, a + 1, a + 62, a + 61); } }
+      const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); f.setAttribute('normal', new THREE.Float32BufferAttribute(n2, 3)); f.setAttribute('lot', new THREE.Float32BufferAttribute(l, 3)); f.setIndex(id); const seam = new THREE.Mesh(f, valeGround); seam.receiveShadow = true; seam.renderOrder = 9; vale.east.add(seam); }
+    const rp = [], ru = [], rn = [], ri = [], G = [[-298, -36, 0], [-303, -36, 0], [-308, -36, 0], [-313, -36, 0], ...Array.from({ length: 581 }, (_, i) => { const x = GORGE[0][0] - i * .393; return [x, gorgeZ(x)]; })], T = G.length - 2; for (let i = 0; i <= T; i++) { const a = G[i], b = G[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), w = .85 * (1 + .1 * Math.sin(a[0] * .9) + .07 * Math.sin(a[0] * 2.1)); for (const e of [-1, 0, 1]) { const x = a[0] + dz / l * w * e, z = a[1] - dx / l * w * e; rp.push(x, (x < -318 ? valeFloor(x, z) : 0) + .045, z); ru.push(x * .022, (z + e) * .03); rn.push(0, 1, 0); } if (i < T) for (const e of [0, 1]) { const q = i * 3 + e; ri.push(q, q + 3, q + 1, q + 1, q + 3, q + 4); } }
     const t = new THREE.BufferGeometry(); t.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); t.setAttribute('uv', new THREE.Float32BufferAttribute(ru, 2)); t.setAttribute('normal', new THREE.Float32BufferAttribute(rn, 3)); t.setIndex(ri); const path = new THREE.Mesh(t, townMaterials.dirt); path.receiveShadow = true; path.renderOrder = 6; vale.east.add(path); yield;
   }
   // The islands: small worn rocks standing up out of the deep.
@@ -216,7 +221,7 @@ function* growValeThings() {
   for (let i = 0; i < 12500; i++) {
     const deg = between(-68, 98), s = 5 + rand() ** .8 * 118, [x, z] = valeAt(deg, s); if (valeMild(x, z) < .55) continue;
     const grove = Math.sin((x - VALE_WAS) * .055 + 1.2) * Math.cos(z * .049 - .7) + .6 * Math.sin((x - VALE_WAS) * .021 - z * .033 + 2), high = smooth(s, 56, 82), y = valeFloor(x, z); if (y < 1.5 || rand() > (grove > .42 ? .85 : .035) + high * .8) continue;
-    if (valeSlope(x, z) > 2.7 || onVale(x, z, 2.5) || x > -556 && gorgeAt(x, z)[0] < 6.5 || vale.bare.some(b => Math.hypot(x - b[0], z - b[1]) < b[2] + 2) || Math.hypot(x - valeGate.x, z - valeGate.z) < 9 || clear(x, z, y) || !free(x, z, 3.1 - high * .6)) continue;
+    if (valeSlope(x, z) > 2.7 || onVale(x, z, 2.5) || x > -556 && gorgeAt(x, z)[0] < 9 || vale.bare.some(b => Math.hypot(x - b[0], z - b[1]) < b[2] + 2) || Math.hypot(x - valeGate.x, z - valeGate.z) < 9 || clear(x, z, y) || !free(x, z, 3.1 - high * .6)) continue;
     const old = rand() < .035 && s < 70; tree(x, z, y - .3, between(.62, 1.3) * (old ? .9 : 1), old ? between(-.3, .3) : between(-.03, .03), old ? 1 : 0); if (i % 300 === 0) yield;
   }
   // Out on the cliffs they hang on wherever there is a ledge.
@@ -398,7 +403,7 @@ function growVale(ms) {
 const VALE_STEEP = 1.95;
 function keepInVale(x, z, m) {                         // the bowl's edge: nobody, and no camera, goes over the mountains
   const s = valeShore(x, z), most = 116 - m; if (s <= most) return [x, z];
-  if (x > -556) { const [g, , X, Z] = gorgeAt(x, z), room = 4.4 + 9 * smooth(-x, 330, 360) - m; if (g <= room) return [x, z]; if (g < 40) return [X + (x - X) * room / g, Z + (z - Z) * room / g]; }
+  if (x > -556) { const [g, , X, Z] = gorgeAt(x, z), room = 5.5 + 12 * smooth(-x, 330, 360) - m; if (g <= room) return [x, z]; if (g < 40) return [X + (x - X) * room / g, Z + (z - Z) * room / g]; }
   const dx = x - VALE.x, dz = z - VALE.z, d = Math.hypot(dx, dz), q = Math.hypot(dx, dz * 1.12) / d, k = (d - (s - most) / q) / d; return [VALE.x + dx * k, VALE.z + dz * k];
 }
 function valeCollide(a) {

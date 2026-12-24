@@ -14,7 +14,7 @@
   for (let side = 0; side < sides.length; side++) {
     const { p: P, q: T, l } = sides[side], N = Math.round(l / 2.8), o0 = push(side), o1 = push(side + 1), start = gone; gone += l / 1.6;
     const nick = (x, z) => x < -298 ? smooth(Math.abs(z + 36), 3.4, 11) : 1;      // the way into the gorge is cut through them
-    const place = (i, k) => { const p = rough(i, k), n = nick(p.x, p.z); if (n < 1) p.y = p.y * n - .5 * (1 - n); return p; };
+    const place = (i, k) => { const p = rough(i, k), n = nick(p.x, p.z); if (n < 1) p.y = p.y * n - .5 * (1 - n); if (i === 8 && p.x < -312) p.y = -1.2; return p; };      // their backs, seen from the gorge, come down to the ground
     const rough = (i, k) => {                          // ring i, step k along this side
       const t = k / N, low = (c, o) => { const near = Math.abs(c[1] + 64) < 5; return [c[0] + o[0] * (near && c[0] === SHIRE.x0 ? 4.6 * i / 8 : OUT[i]), c[1] + o[1] * (near && c[0] !== MERE.x0 ? 4.6 * i / 8 : OUT[i])]; }, [x0, z0] = low(P, o0), [x1, z1] = low(T, o1), tall = Math.max(P[0], T[0]) < -80 || Math.max(P[1], T[1]) < -100 ? 1.35 : 1;
       const h = height(i, (start + t * l / 1.6) % around), x = x0 + (x1 - x0) * t; let z = z0 + (z1 - z0) * t;

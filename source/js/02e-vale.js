@@ -56,10 +56,10 @@ const GORGE = (() => {
 // Metres to the middle of the gorge, the height of its floor there, and the nearest place on it.
 const gorgeAt = (x, z) => {
   const i = (-318 - x) / 236 * 150; let gap = 99, y = 0, X = 0, Z = 0;
-  for (let k = Math.max(0, Math.floor(i) - 11); k < Math.min(150, i + 12); k++) { const a = GORGE[k], b = GORGE[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1), g = Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z); if (g < gap) { gap = g; y = a[2] + (b[2] - a[2]) * t; X = a[0] + dx * t; Z = a[1] + dz * t; } }
+  for (let k = Math.max(0, Math.floor(i) - 18); k < Math.min(150, i + 19); k++) { const a = GORGE[k], b = GORGE[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1), g = Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z); if (g < gap) { gap = g; y = a[2] + (b[2] - a[2]) * t; X = a[0] + dx * t; Z = a[1] + dz * t; } }
   return [gap, y, X, Z];
 };
 const valeFloor = (x, z) => {
-  const h = valeRaw(x, z); if (x < -554 || x > -300) return h; const [gap, y] = gorgeAt(x, z); if (gap > 15) return h;
-  return h + (y - h) * (1 - smooth(gap, 3, 15)) * smooth(x, -554, -540);
+  const h = valeRaw(x, z); if (x < -554 || x > -300) return h; const [gap, y] = gorgeAt(x, z); if (gap > 26) return h;
+  return h + (y - h) * (1 - smooth(gap, 5, 26)) * smooth(x, -554, -540);
 };

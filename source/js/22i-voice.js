@@ -20,10 +20,14 @@ function voiceNoise(a) {
 const voiceWord = a => a === mine ? !voice.on ? -2 : voice.track && !voice.muted ? near2(voice.level) : -1 : a.loud ?? -2;      // the number that travels with every packet
 function heardVoice(a, v) {
   if (!a || a === mine) return; const was = a.loud; a.loud = !num(v) || v < -1 ? undefined : v < 0 ? -1 : Math.min(1, v); a.loudAt = performance.now();
-  if ((was === undefined) !== (a.loud === undefined)) { if (a.loud === undefined) closeLink(a.id); redrawVoices(); }
+  if ((was === undefined) !== (a.loud === undefined)) {
+    if (a.loud === undefined) closeLink(a.id); else if (!voice.on && !voice.busy) note(a.name + ' wants to talk. ' + PRESSN + ' to turn on your voice too'); else if (voice.on) note(a.name + ' can talk with you now, when you are near each other');
+    redrawVoices();
+  }
 }
 
 // ----- What one player hears of another -----
+const PRESSN = matchMedia('(pointer: coarse)').matches ? 'Tap the microphone' : 'Press N';
 const sunken = a => inVale(a) && (a.base || 0) < -1.3 || a === mine && ['under', 'throat'].includes(a.fall?.stage);      // head under water
 function voicePath(a, me = mine) {                     // how loud, how dull (the highest tone that gets through), how much echo
   const dx = a.x - me.x, dz = a.z - me.z, dy = (a.base || 0) + (a.y || 0) - (me.base || 0) - (me.y || 0), d = Math.hypot(dx, dy, dz);
@@ -42,28 +46,56 @@ async function voiceOn() {
   const turn = ++voice.turn, ctx = new AudioContext(), stale = () => turn !== voice.turn || !net.on; ctx.resume().catch(() => {});      // made inside the click, or some browsers keep it silent
   voice.busy = true; voice.says = 'The browser is asking for your microphone…'; redrawVoices();
   let mic = null, says = '';
-  try {
-    if (!navigator.mediaDevices?.getUserMedia) throw { name: 'none' };
-    mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }, video: false });      // no automatic loudness: a whisper must stay a whisper
-  } catch (e) { says = MICTROUBLE[e?.name] || 'The microphone cannot be used here. You hear your friends, but they do not hear you.'; }
+  try { mic = await askMic(); } catch (e) { says = MICTROUBLE[e?.name] || 'The microphone cannot be used here. You hear your friends, but they do not hear you.'; }
   if (stale()) { mic?.getTracks().forEach(t => t.stop()); ctx.close().catch(() => {}); return; }
   Object.assign(voice, { on: true, busy: false, muted: false, level: 0, ctx, says }); voice.tries.clear();
   const out = voice.out = ctx.createGain(), guard = ctx.createDynamicsCompressor(); out.connect(guard).connect(ctx.destination);      // three friends shouting at once stay bearable
-  voice.echo = null; if (mic) wireMic(mic); redrawVoices(); drawParty();
+  voice.echo = null; if (mic) try { wireMic(mic); } catch { dropMic(); mic.getTracks().forEach(t => t.stop()); voice.says = 'The microphone cannot be used here. You hear your friends, but they do not hear you.'; }
+  await listMics(); redrawVoices(); drawParty(); if (turn !== voice.turn) return;
+  if (!voice.track) note(voice.says); else if (friends.some(a => a.loud !== undefined)) note('Your microphone is on. Stand near each other to talk'); else note('Your microphone is on. Your friends must turn on their voices too');
 }
+// The microphone the player chose, or the browser's own choice. If it is no longer there, any other.
+async function askMic(id = SAVE.micId) {
+  if (!navigator.mediaDevices?.getUserMedia) throw { name: 'none' };
+  const want = { echoCancellation: true, noiseSuppression: true, autoGainControl: false };      // no automatic loudness: a whisper must stay a whisper. learnVoice lifts quiet microphones instead
+  try { return await navigator.mediaDevices.getUserMedia({ audio: id ? { ...want, deviceId: { exact: id } } : want, video: false }); }
+  catch (e) { if (e?.name === 'NotAllowedError' || !id && e?.name === 'NotFoundError') throw e; return navigator.mediaDevices.getUserMedia({ audio: true, video: false }); }
+}
+async function listMics() { try { voice.mics = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'communications'); } catch { voice.mics = []; } }
+const micName = () => voice.mic?.getAudioTracks()[0]?.label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)$/i, '').slice(0, 40) || 'Microphone';
+async function nextMic() {                             // the next microphone in the list takes over; the lines to friends stay up
+  if (!voice.on || voice.busy) return; const turn = voice.turn; voice.busy = true; await listMics();
+  const l = voice.mics || [], now = voice.micId ?? voice.mic?.getAudioTracks()[0]?.getSettings().deviceId, to = l.length ? l[(l.findIndex(d => d.deviceId === now) + 1) % l.length] : null; let mic = null;
+  dropMic(); voice.says = '';                          // some headsets and laptops only open one microphone at a time
+  try { mic = await askMic(to?.deviceId); } catch (e) { voice.says = MICTROUBLE[e?.name] || 'That microphone cannot be used.'; }
+  if (turn !== voice.turn || !voice.on) { mic?.getTracks().forEach(t => t.stop()); voice.busy = false; return; }
+  voice.busy = false; if (mic) try { wireMic(mic); if (to) save('micId', voice.micId = to.deviceId); } catch { dropMic(); mic.getTracks().forEach(t => t.stop()); voice.says = 'That microphone cannot be used.'; }
+  voice.muted = false; redrawVoices();
+}
+navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (voice.on) listMics().then(redrawVoices); });      // a headset plugged in: it appears in the list
 function wireMic(mic) {
+  voice.floor = null; voice.said = voice.dumb = 0; if (!SAVE.voice) { ears.whisper = -52; ears.talk = -34; }
   const ctx = voice.ctx, from = ctx.createMediaStreamSource(mic), meter = ctx.createAnalyser(), lift = voice.lift = ctx.createGain(), guard = ctx.createDynamicsCompressor(), to = ctx.createMediaStreamDestination();
   meter.fftSize = 1024; from.connect(meter); from.connect(lift).connect(guard).connect(to); liftMic();
   Object.assign(voice, { mic, meter, heardNow: new Float32Array(1024), track: to.stream.getAudioTracks()[0] });
   mic.getAudioTracks()[0].onended = () => { if (voice.mic !== mic) return; dropMic(); voice.says = 'The microphone was unplugged or taken away. You still hear your friends.'; redrawVoices(); };
 }
-const liftMic = () => { if (voice.lift) voice.lift.gain.value = clamp(10 ** ((-24 - ears.talk) / 20), .7, 8); };      // quiet microphones are lifted, so that ordinary talk is equally loud from everybody
-function dropMic() { voice.mic?.getTracks().forEach(t => { t.onended = null; t.stop(); }); Object.assign(voice, { mic: null, track: null, meter: null, lift: null, level: 0, step: null }); }
+const liftMic = () => { if (voice.lift) voice.lift.gain.setTargetAtTime(clamp(10 ** (Math.min(-24 - ears.talk, Math.max(10, -46 - (voice.floor ?? -60))) / 20), .7, 50), voice.ctx.currentTime, .15); };      // quiet microphones are lifted, so that ordinary talk is equally loud from everybody
+// Every microphone is different: a headset can be thirty times quieter than another. The game learns from the talk itself what
+// ordinary talk is on this one, quickly at first and then slowly, so that a shout is still a shout and a whisper a whisper.
+function learnVoice(db, dt) {
+  if (db > -95) voice.floor = voice.floor == null ? db : voice.floor + (db - voice.floor) * (1 - Math.exp(-dt / (db < voice.floor ? .25 : 14)));
+  if (db < -78) voice.dumb += dt; else voice.dumb = 0;
+  if (voice.dumb > 8 && !voice.says) { voice.says = 'Nothing at all comes from this microphone. Is it muted on the headset? Or try another one: “Which microphone”.'; note('Your microphone is silent. Look in the menu, under Multiplayer'); redrawVoices(); } else if (!voice.dumb && voice.says.startsWith('Nothing at all')) { voice.says = ''; redrawVoices(); }
+  if (SAVE.voice || voice.step || voice.floor == null || db < voice.floor + 10 || db < -72) return;
+  voice.said += dt; if (voice.said < .25) return; const to = clamp(db, -64, -18); ears.talk += (to - ears.talk) * (1 - Math.exp(-dt / Math.min(10, .3 + voice.said * .6))); ears.whisper = ears.talk - 18; liftMic();
+}
+function dropMic() { voice.mic?.getTracks().forEach(t => { t.onended = null; t.stop(); }); Object.assign(voice, { mic: null, track: null, meter: null, lift: null, level: 0, step: null, db: -99 }); }
 function voiceOff() {                                  // everything is let go at once: lines, sound and microphone
   voice.turn++; voice.busy = false; for (const id of [...voice.links.keys()]) closeLink(id, true);
   dropMic(); voice.ctx?.close().catch(() => {}); Object.assign(voice, { on: false, muted: false, ctx: null, out: null, echo: null, says: '' }); showMic(); redrawVoices();
 }
-function muteMe(yes = !voice.muted) { if (!voice.track) return; voice.muted = yes; for (const t of voice.mic.getAudioTracks()) t.enabled = !yes; voice.level = 0; voice.step = null; showMic(); redrawVoices(); }
+function muteMe(yes = !voice.muted) { if (!voice.track) return; voice.muted = yes; for (const t of voice.mic.getAudioTracks()) t.enabled = !yes; voice.level = 0; voice.step = null; note(yes ? 'Muted. ' + PRESSN + ' to talk again' : 'Your microphone is on'); showMic(); redrawVoices(); }
 function micKey() {                                    // the key N, the button on the screen
   if (!net.on) return note('Voices are for playing with friends');
   if (!voice.on) return voice.busy ? undefined : void voiceOn(); if (!voice.track) return note('No microphone. Turn voices off and on in the menu to try again'); muteMe();
@@ -141,7 +173,7 @@ function placeVoice(l, a, soon = .06) {
 // ----- Each frame -----
 function measureMic(dt) {
   if (!voice.meter || voice.muted) { voice.level = 0; return; }
-  voice.meter.getFloatTimeDomainData(voice.heardNow); let sum = 0; for (const v of voice.heardNow) sum += v * v; const db = voice.db = 10 * Math.log10(sum / 1024 + 1e-10), want = loudnessOf(db);
+  voice.meter.getFloatTimeDomainData(voice.heardNow); let sum = 0; for (const v of voice.heardNow) sum += v * v; const db = voice.db = 10 * Math.log10(sum / 1024 + 1e-10), want = loudnessOf(db); learnVoice(db, dt);
   voice.level += (want - voice.level) * (1 - Math.exp(-dt / (want > voice.level ? .07 : .35))); if (voice.level < .005) voice.level = 0;
   const s = voice.step; if (!s) return;                // "Set my voice": three seconds of whispering, then three of talk; only the time while something is said counts
   s.wait -= dt; if (s.wait > 0) return; if (db > s.floor) { s.all.push(db); s.t += dt; } if ((s.past = (s.past || 0) + dt) < 14 && s.t < 3) return;
@@ -163,7 +195,7 @@ function updateVoice(dt) {
     }
     l.age += step; const state = l.pc.connectionState, up = state === 'connected';
     if (up) { l.good += step; l.bad = 0; if (l.good > 20) voice.tries.delete(id); } else l.bad += step;
-    if (l.dead || l.bad > (l.good ? 6 : 22)) { closeLink(id, true); const w = voice.tries.get(id) || { n: 0 }; w.n++; w.wait = Math.min(40, 2 * w.n * w.n); w.asked = true; voice.tries.set(id, w); redrawVoices(); continue; }      // broken: again, but ever less often
+    if (l.dead || l.bad > (l.good ? 6 : 22)) { closeLink(id, true); const w = voice.tries.get(id) || { n: 0 }; w.n++; w.wait = Math.min(40, 2 * w.n * w.n); w.asked = true; voice.tries.set(id, w); if (w.n === 2) note('Your voices cannot reach each other on this internet connection. Still trying'); redrawVoices(); continue; }      // broken: again, but ever less often
     if (l.ways) placeVoice(l, a);
     const far = voicePath(mine, a), sends = voice.track && (far.gain > 0 || far.d < EARSHOT + 8 && l.sends) ? voice.track : null;      // too far to be heard: nothing is sent at all
     if (l.send && l.sends !== sends) { l.sends = sends; l.send.replaceTrack(sends).catch(() => {}); }
@@ -186,7 +218,7 @@ DO.mic = () => micKey();
 function redrawVoices() {
   showMic(); if ($('menu').page !== 'friends' || !net.on) return; const s = $('p-friends'), at = s.scrollTop, had = document.activeElement?.id; drawFriends(); s.scrollTop = at; if (had && s.contains($(had))) $(had).focus({ preventScroll: true });
 }
-const linkSays = a => a.loud === undefined ? 'voices off' : !voice.on ? 'voices on' : voice.hushed.has(a.id) ? 'muted by you' : voice.links.get(a.id)?.pc.connectionState === 'connected' ? a.loud < 0 ? 'listening' : 'voices on' : voice.tries.get(a.id)?.n > 1 ? 'cannot be reached by voice' : 'connecting…';
+const linkSays = a => a.loud === undefined ? voice.on ? 'has voices off: they must turn them on too' : 'voices off' : !voice.on ? 'voices on' : voice.hushed.has(a.id) ? 'muted by you' : voice.links.get(a.id)?.pc.connectionState === 'connected' ? voicePath(a).gain <= 0 ? 'too far away to hear' : a.loud < 0 ? 'only listening: muted, or no microphone' : 'you can talk' : voice.tries.get(a.id)?.n > 1 ? 'cannot be reached by voice' : 'connecting…';
 function voiceFriend(a, li, el, button) {              // one friend's line in the list
   if (!voice.on && a.loud === undefined) return; li.className = 'mate'; li.append(el('small', linkSays(a)));
   if (voice.on && a.loud !== undefined) { const hush = voice.hushed.has(a.id), b = button(hush ? 'Unmute' : 'Mute', 'seal plain', () => { hush ? voice.hushed.delete(a.id) : voice.hushed.add(a.id); redrawVoices(); }); b.id = 'mute' + a.id; b.setAttribute('aria-label', b.textContent + ' ' + a.name); li.append(b); }
@@ -196,13 +228,16 @@ function voicePage(s, el, button) {
   row('voices', 'Talk with your voices', voice.on ? 'On' : voice.busy ? '…' : 'Off', () => voice.on || voice.busy ? voiceOff() : voiceOn());
   if (voice.track) {
     row('mymic', 'Your microphone', voice.muted ? 'Muted' : 'On', () => muteMe());
+    row('whichmic', 'Which microphone', micName(), () => nextMic());
+    if (!voice.step) { const p = el('p', 'Say something. The line moves when the game hears you:'), bar = el('i', '', 'fill'); bar.id = 'hearbar'; p.append(bar); s.append(p); }
     const st = voice.step, p = el('p'); if (st) { p.append(st.k === 'whisper' ? 'Now whisper, as softly as you would beside a sleeping monster, until the line is full.' : 'Now talk as you do to a friend, until the line is full.'); const bar = el('i', '', 'fill'); bar.id = 'voicebar'; p.append(bar); s.append(p, button('Leave it as it was', 'seal plain', () => { voice.step = null; redrawVoices(); })); }
     else row('setvoice', 'Teach the monsters your voice', 'Set', () => { if (voice.muted) muteMe(false); voice.says = ''; voice.step = { k: 'whisper', t: 0, wait: .5, all: [], floor: -75 }; redrawVoices(); });
   }
+  if (voice.on && !voice.track) row('whichmic', 'Which microphone', 'Try again', () => nextMic());
   if (voice.says) { const p = el('p', voice.says); p.id = 'voicesays'; p.setAttribute('role', 'status'); s.append(p); }
   const p = el('p'); p.append(el('small', voice.on ? 'Near friends are loud, far ones fade, and the monsters hear you too. Voices go directly between the players\' browsers and are never recorded. Wear headphones, or your friends will hear themselves.' : 'Off until you turn it on; then the browser asks for your microphone. Voices go directly between the players\' browsers and are never recorded. Wear headphones.')); s.append(p);
 }
-setInterval(() => { const bar = $('voicebar'); if (bar && voice.step) bar.style.setProperty('--w', Math.min(100, voice.step.t / 3 * 100) + '%'); }, 100);
+setInterval(() => { const h = $('hearbar'); if (h) h.style.setProperty('--w', Math.round(voice.level * 100) + '%'); const bar = $('voicebar'); if (bar && voice.step) bar.style.setProperty('--w', Math.min(100, voice.step.t / 3 * 100) + '%'); }, 100);
 
 // ----- Monsters hear you -----
 // How far a voice carries, 0..1: a whisper is nothing, talk is some of it, a shout all of it.
