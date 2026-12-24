@@ -37,7 +37,7 @@
   @font-face{font-family:Fell;src:url(data:font/woff2;base64,/*FONT*/) format('woff2')}
   #map{position:fixed;inset:0;z-index:3;display:grid;place-items:center;pointer-events:none;visibility:hidden;opacity:0;background:rgba(12,8,4,.45);transition:opacity .22s,visibility .22s}
   #map.open{visibility:visible;opacity:1}
-  #map div{position:relative;height:min(95vh,43vw);aspect-ratio:3360/1500;transform:rotate(-1.2deg) translateY(30px) scale(.94);transition:transform .28s cubic-bezier(.2,.9,.3,1);filter:drop-shadow(0 14px 22px rgba(0,0,0,.6))}
+  #map div{position:relative;height:min(95vh,60vw);aspect-ratio:3400/2160;transform:rotate(-1.2deg) translateY(30px) scale(.94);transition:transform .28s cubic-bezier(.2,.9,.3,1);filter:drop-shadow(0 14px 22px rgba(0,0,0,.6))}
   #map.open div{transform:rotate(-1.2deg)} #map canvas{position:absolute;inset:0;width:100%;height:100%;transition:transform .16s ease-out}
   @media (prefers-reduced-motion:reduce){#map,#map div{transition:none}}
   #msg{position:fixed;left:0;right:0;bottom:7vh;text-align:center;pointer-events:none;z-index:6;font:20px Fell,Georgia,serif;color:#e9d9b4}

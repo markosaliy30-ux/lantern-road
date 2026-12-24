@@ -1,7 +1,7 @@
 // ---------- The Deep One ----------
 // Our own Umibozu: black, smooth, bald, as tall as a cathedral, two pale eyes and no mouth. It sits in the pit with its face
 // turned up, so that whoever comes down takes it for the floor. It harms nobody. Asked, it tells how the kingdoms came to be.
-const DEEP_ONE = { x: -848, y: -133, z: -90, tall: 64, hear: 46 }, TILT = -1.05;      // y: the root of the neck
+const DEEP_ONE = { x: VALE.pit.x + 7, y: valeFloor(VALE.pit.x + 7, VALE.pit.z + 5) + 16, z: VALE.pit.z + 5, tall: 64, hear: 46 }, TILT = -1.05;      // y: the root of the neck
 const deepOne = { shore: false, t: 0, x: DEEP_ONE.x, y: DEEP_ONE.y, z: DEEP_ONE.z, heading: Math.PI / 2, nod: TILT, open: 0, gaze: [0, 0], kit: null, wait: 30, night: false, near: 99, told: 0, seq: 0, heard: 0, busy: 0 };
 const TALE = [
   'You carry a light. So did they. Come nearer, little one. Nobody has asked me anything in nine hundred years.',
@@ -126,7 +126,7 @@ function updateWatcher(dt, time) {
   if (!w.on) {
     w.show = Math.max(0, w.show - dt * 9); w.wait -= dt * (his && chase < .1 ? 1 : 0);
     if (w.wait <= 0 && his) {                          // at the very edge of what you see, in open water, a little below or above
-      w.wait = 1.5; camera.getWorldDirection(frontWay); const side = Math.random() < .5 ? -1 : 1, half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), way = Math.atan2(frontWay.x, frontWay.z) - side * half * .84, r = 30 - 17 * w.near, x = c.x + Math.sin(way) * r, z = c.z + Math.cos(way) * r, y = clamp(c.y + frontWay.y * r + (Math.random() - .5) * r * .35, -146, -12);
+      w.wait = 1.5; camera.getWorldDirection(frontWay); const side = Math.random() < .5 ? -1 : 1, half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), way = Math.atan2(frontWay.x, frontWay.z) - side * half * .84, r = 30 - 17 * w.near, x = c.x + Math.sin(way) * r, z = c.z + Math.cos(way) * r, y = clamp(c.y + frontWay.y * r + (Math.random() - .5) * r * .35, VALE.bed + 4, -12);
       if (valeFloor(x, z) < y - 2 && deepGap(x, y, z) > 1.5) { w.at.set(x, y, z); w.on = true; w.t = 0; w.life = 4 + Math.random() * 6; w.seen++; }
     }
   } else {
@@ -141,7 +141,7 @@ function updateWatcher(dt, time) {
 // ---------- The Sleeper ----------
 // At the very bottom, against the eastern wall of the pit: something older than the vale, asleep with its knees drawn up. It only
 // breathes. If you are loud, one eye half opens, finds you, and after a while closes again. It never moves otherwise.
-const sleeper = { x: -822, y: -144.6, z: -101, turn: -Math.PI / 2 + .25, open: 0, kit: null };
+const sleeper = { x: VALE.pit.x + 36, y: valeFloor(VALE.pit.x + 36, VALE.pit.z - 8) + .4, z: VALE.pit.z - 8, turn: -Math.PI / 2 + .25, open: 0, kit: null };
 function buildSleeper() { return aside(9015, () => {
   const k = beastKit(1, 1), HIDE = 0x4d5a4a, DARK = 0x252d28, PALE = 0x7d8a72, P = Math.PI, skin = (x, y, z, ny) => blend3(HIDE, DARK, .5 + .5 * Math.sin(x * 1.3 + Math.sin(y * .9) * 2) * Math.sin(z * 1.1 + y * .7)).lerp(new THREE.Color(PALE), clamp(ny, 0, 1) * .25);
   const chest = k.bone(0, 0, 9, -2), head = k.bone(chest, 0, 16.5, 1.5), upright = (rows, seg = 22, bump = null) => hulk(rows, seg, 3, bump).applyMatrix4(new THREE.Matrix4().makeRotationX(-P / 2)), folds2 = (a, z) => .04 * Math.sin(z * 2.4 + Math.sin(a * 3)) + .03 * Math.sin(a * 7);

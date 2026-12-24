@@ -112,6 +112,7 @@ class SeaCourse {                                      // points [x, y, z] of a 
   }
   at(t, shift, out) { const k = (((t / DAY * this.laps + shift) % 1) + 1) % 1 * 320, i = Math.floor(k); return out.lerpVectors(this.p[i % 320], this.p[(i + 1) % 320], k - i); }
 }
+const seaRoute = (way, laps) => new SeaCourse(way.map(lakeP), laps * .6);      // ways are written in the old measures; twice the way, and not quite so many rounds
 const seaGo = V(0, 0, 0), seaP2 = V(0, 0, 0), seaS = V(1, 1, 1);
 // Turn, tilt and drive a body toward a place. k: { turn, bank, push, dive, clear (above the bed), top (below the surface), long }.
 function seaSwim(b, gx, gy, gz, want, dt, k = b.kin) {
@@ -143,8 +144,8 @@ function seaWave(b, names, axis, amp, lag, grow, bend) {
 const seaFleeFrom = V(0, 0, 0);
 // While something hunts in the lake every animal makes for the outer water, away from it, and is lost from sight.
 function seaFlee(b, dt, speed) {
-  let x = -840, z = -90, near = 1e9; if (typeof giants !== 'undefined') for (const g of giants) { const d = Math.hypot(g.x - b.x, g.z - b.z); if (d < near && !(g.state === 'gone' || g.state === 'asleep')) { near = d; x = g.x; z = g.z; } }
-  if (near > 200) { x = mine.x - Math.sin(b.seed * 6.3) * 9; z = mine.z - Math.cos(b.seed * 6.3) * 9; }
+  let x = VALE.pit.x, z = VALE.pit.z, near = 1e9; if (typeof giants !== 'undefined') for (const g of giants) { const d = Math.hypot(g.x - b.x, g.z - b.z); if (d < near && !(g.state === 'gone' || g.state === 'asleep')) { near = d; x = g.x; z = g.z; } }
+  if (near > 75) { x = mine.x - Math.sin(b.seed * 6.3) * 9; z = mine.z - Math.cos(b.seed * 6.3) * 9; }
   b.wayFor = (b.wayFor || 0) - dt; if (b.wayFor <= 0) {      // the way out: away from it, but over deep water
     b.wayFor = .5 + Math.random() * .4; const a = Math.atan2(b.x - x, b.z - z); let best = -9; for (let i = -3; i <= 3; i++) { const w = a + i * .55 + (b.seed - .5) * .5, wet = r => clamp(-valeFloor(b.x + Math.sin(w) * r, b.z + Math.cos(w) * r) / (b.kin.clear * 2 + 3), -.5, 1), q = Math.cos(i * .55) * .8 + wet(9) * 1.6 + wet(22) + wet(40) * .6; if (q > best) { best = q; b.wayOut = w; } }
   }
@@ -354,6 +355,7 @@ const SHOALS = [
   { name: 'moon bream', n: 110, size: .55, deep: .29, wide: .09, tones: [0x4a5668, 0xc0c8d0, 0xe8e8e4, 0x70788a], mark: 'scales', spread: [3.2, 2.4], step: 1.7, wag: 5, laps: 4, flash: 0xc0d0f0, way: [[-680, -24, -40], [-668, -28, -10], [-685, -22, 14], [-715, -26, 6], [-725, -30, -30], [-705, -26, -60]] },
   { name: 'lantern minnow', n: 260, size: .12, deep: .16, wide: .08, tones: [0x10202c, 0x20445a, 0x58e0d0, 0x2a5a68], mark: 'lamps', glow: true, spread: [3.2, 2.2], step: 1.4, wag: 10, laps: 5, flash: 0x50d8d0, way: [[-810, -46, -60], [-840, -54, -52], [-880, -58, -80], [-870, -62, -120], [-830, -56, -125], [-805, -50, -95]] }
 ];
+for (const k of SHOALS.slice()) SHOALS.push({ ...k, n: Math.ceil(k.n * .8), way: k.way.map(lakeAcross) });      // and as many on the far side
 function seaFishSpec(k) {
   const [back, side, belly, fin] = k.tones.map(seaHex), ink = [12, 14, 18], D = k.deep, W = k.wide;
   const paint = (p, u, v) => {
@@ -374,7 +376,7 @@ function seaMakeShoal(k, kind) {
   const uniforms = { uTrail: { value: Array.from({ length: SEA_TRAIL }, () => V(0, 0, 0)) }, uWho: seaWho, uHome: { value: V(0, 0, 0) }, uShoal: { value: new THREE.Vector4(k.spread[0], k.spread[1], 0, seaHash(k.n, 2, 2) * 6) }, uFin: { value: new THREE.Vector2(k.size, k.wag) }, uSea: { value: 0 }, uFlash: { value: new THREE.Color(k.flash).multiplyScalar(k.glow ? .5 : .85) } };
   const mesh = new THREE.Mesh(geo, seaStuff({ map: kind.map, color: new THREE.Color(1.55, 1.5, 1.45), side: THREE.DoubleSide, grain: 0, ...(k.glow ? { glow: .8 } : {}) }, seaFishShape, 'fish', uniforms)); mesh.visible = false; sealife.root.add(mesh);
   const long = (SEA_TRAIL - 1) * k.step; geo.boundingSphere = new THREE.Sphere(V(0, 0, 0), long + k.spread[0] * 3 + 4);
-  const c = new SeaCourse(k.way, k.laps), b = { kind: 'shoal', k, mesh, uniforms, course: c, seed: seaHash(k.n, 1, 1), reach: 62, long, kin: { turn: 1.5, bank: 0, push: 2, dive: .7, clear: k.spread[1] + 1.2, top: k.spread[1] * .8 + .5, long: 2, pace: 1, ease: 4 }, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, v: 1, w: 0, wp: 0, over: -99, under: -99, shy: 0, burst: 0, trail: Array.from({ length: SEA_TRAIL * 4 }, () => V(0, 0, 0)), since: 0 };
+  const c = seaRoute(k.way, k.laps), b = { kind: 'shoal', k, mesh, uniforms, course: c, seed: seaHash(k.n, 1, 1), reach: 62, long, kin: { turn: 1.5, bank: 0, push: 2, dive: .7, clear: k.spread[1] + 1.2, top: k.spread[1] * .8 + .5, long: 2, pace: 1, ease: 4 }, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, v: 1, w: 0, wp: 0, over: -99, under: -99, shy: 0, burst: 0, trail: Array.from({ length: SEA_TRAIL * 4 }, () => V(0, 0, 0)), since: 0 };
   sealife.shoals.push(b); return b;
 }
 function seaSnapShoal(b) {
@@ -406,8 +408,8 @@ function seaRegard(b, at, dt, most = .7) {
 const SEA_WHALES = [
   { name: 'mother', scale: 1, shift: 0, way: 0, y: 0 }, { name: 'calf', scale: .37, shift: 0, way: 0, calf: true }, { name: 'old bull', scale: 1.16, old: true, shift: 0, way: 1 }
 ];
-const seaWhaleWays = () => [new SeaCourse([[-890, -34, -88], [-866, -30, -62], [-830, -31, -52], [-792, -34, -51], [-755, -33, -46], [-716, -31, -32], [-684, -33, -4], [-666, -36, -22], [-688, -38, -52], [-730, -34, -56], [-780, -39, -62], [-822, -42, -84], [-848, -44, -118], [-880, -42, -118]], 5),
-  new SeaCourse([[-812, -52, -100], [-834, -56, -124], [-866, -52, -126], [-892, -48, -98], [-880, -40, -72], [-850, -36, -58], [-822, -44, -62]], 4)];
+const seaWhaleWays = () => [seaRoute([[-890, -34, -88], [-866, -30, -62], [-830, -31, -52], [-792, -34, -51], [-755, -33, -46], [-716, -31, -32], [-684, -33, -4], [-666, -36, -22], [-688, -38, -52], [-730, -34, -56], [-780, -39, -62], [-822, -42, -84], [-848, -44, -118], [-880, -42, -118]], 5),
+  seaRoute([[-812, -52, -100], [-834, -56, -124], [-866, -52, -126], [-892, -48, -98], [-880, -40, -72], [-850, -36, -58], [-822, -44, -62]], 4)];
 const seaBack = V(0, 0, 0);
 function seaMoveWhale(b, dt) {
   const c = b.course, near = seaNearest(b, 60 * Math.max(.6, b.scale)); let goal = c.at(sealife.t, 16 / c.len, seaGo);
@@ -625,7 +627,7 @@ function seaSmallSpec(name) {
 }
 const seaM = new THREE.Matrix4(), seaQ = new THREE.Quaternion(), seaE = new THREE.Euler(), seaN2 = V(0, 0, 0), seaQ2 = new THREE.Quaternion();
 function seaMakeSmall(k, kind) {
-  const mat = seaStuff({ map: kind.map, grain: 0, ...(k.look || {}) }), groups = k.spots.map((s, g) => {
+  const mat = seaStuff({ map: kind.map, grain: 0, ...(k.look || {}) }), groups = k.spots.map(lakeP).map((s, g) => {
     const n = Math.ceil(k.n / k.spots.length), m = new THREE.InstancedMesh(kind.geo, mat, n), each = []; m.visible = false; m.castShadow = false; for (let i = 0; i < n; i++) { let x, z, f; for (let j = 0; j < 9; j++) { const a = seaHash(i, g, 1 + j * 8) * 6.283, r = Math.sqrt(seaHash(i, g, 2 + j * 8)) * s[3]; x = s[0] + Math.sin(a) * r; z = s[2] + Math.cos(a) * r; f = valeFloor(x, z); if (deepGap(x, f + .8, z) > .4) break; } each.push({ x, y: k.floor === undefined ? s[1] + (seaHash(i, g, 3) - .5) * 10 : f + k.floor, z, a: seaHash(i, g, 4) * 6.283, s: k.name === 'jelly' ? .7 + seaHash(i, g, 5) * 1.9 : k.name === 'starfish' ? .7 + seaHash(i, g, 5) : k.name === 'seahorse' ? 1 + seaHash(i, g, 5) * .7 : 1 + seaHash(i, g, 5) * .8, q: seaHash(i, g, 6), run: 0 }); }
     m.boundingSphere = new THREE.Sphere(V(s[0], each.reduce((q, e) => q + e.y, 0) / n, s[2]), s[3] + 9); if (k.name !== 'jelly') for (let i = 0; i < n; i++) m.setColorAt(i, new THREE.Color().setHSL(.0, 0, .7 + .3 * seaHash(i, g, 7))); sealife.root.add(m); return { k, m, each, laid: false }; }); sealife.small.push(...groups);
 }
@@ -670,13 +672,13 @@ function* seaBuild() {
     const n = i % 4, r = SEAL_ROCKS[n], j = Math.floor(i / 4), [ix, iz, ir] = VALE.isles[[0, 0, 2, 3][n]], ring = Array.from({ length: 7 }, (_, q) => { const a = q / 7 * 6.283 * (i & 1 ? 1 : -1), d = ir + 9 + 5 * Math.sin(q * 2.4 + i); return [ix + Math.sin(a) * d, -2.4 - 2 * Math.sin(q * 1.7 + i), iz + Math.cos(a) * d]; });
     const pup = i === 6; seaBeast(seal, 'seal', coats[pup ? 2 : [0, 1, 3, 0, 1][i % 5]], { i, rock: r, bed: beds[j], lie: r.turn + 1.2 + j * 1.9, side: i & 1 ? 1 : -1, course: new SeaCourse(ring, 11), shift: i * .37, scale: pup ? .66 : 1 + .16 * seaHash(i, 4, 4), reach: 65, seen: 120, move: seaMoveSeal, kin: { turn: 2.6, bank: .55, push: 2.6, dive: 1.1, clear: .9, top: .28, long: 1.6, pace: 1.6, ease: 5 } }); yield;
   }
-  const dolphin = yield* seaGrow(seaDolphinSpec()), dm = seaStuff({ map: dolphin.map, grain: .025, rough: .16 }), pod = new SeaCourse([[-785, -2.2, 34], [-745, -3, 24], [-725, -2.4, -12], [-712, -3.4, -58], [-718, -2.6, -108], [-755, -4, -118], [-785, -3, -96], [-800, -6, -58], [-850, -4, -52], [-862, -3, -4], [-850, -2.4, 40], [-822, -3, 58], [-800, -2.4, 48]], 10);
+  const dolphin = yield* seaGrow(seaDolphinSpec()), dm = seaStuff({ map: dolphin.map, grain: .025, rough: .16 }), pod = seaRoute([[-785, -2.2, 34], [-745, -3, 24], [-725, -2.4, -12], [-712, -3.4, -58], [-718, -2.6, -108], [-755, -4, -118], [-785, -3, -96], [-800, -6, -58], [-850, -4, -52], [-862, -3, -4], [-850, -2.4, 40], [-822, -3, 58], [-800, -2.4, 48]], 10);
   for (let i = 0; i < 6; i++) { seaBeast(dolphin, 'dolphin', dm, { i, course: pod, shift: -(i * 2.6 + (i % 2) * 1.2) / pod.len, scale: i === 5 ? .68 : .95 + .1 * seaHash(i, 9, 9), reach: 70, seen: 260, move: seaMoveDolphin, kin: { turn: 1.7, bank: .5, push: 1.6, dive: .9, clear: 1.4, top: .45, long: 2.4, pace: 3, ease: 4 } }); yield; }
   const steed = yield* seaGrow(seaSteedSpec()), sk = { ...RIDE, turn: .7 }, sways = [[[-730, -.16, 8], [-705, -.5, -20], [-700, -.16, -60], [-722, -4, -84], [-760, -3, -62], [-788, -.4, -44], [-796, -.16, 0], [-775, -.16, 34]], [[-852, -.3, 30], [-862, -.16, 4], [-850, -3, -30], [-810, -5, -70], [-800, -.2, -110], [-830, -.2, -140], [-862, -3, -126], [-900, -.3, -80], [-912, -.2, -20], [-890, -.2, 24]]];
-  for (let i = 0; i < 2; i++) { L.steeds.push(seaBeast(steed, 'steed', seaStuff({ map: steed.map, grain: .025, rough: .2, color: i ? 0xe0c8a8 : 0xffffff }), { i, course: new SeaCourse(sways[i], 5), scale: i ? 1.08 : 1, reach: 80, seen: 260, state: 'roam', move: seaMoveSteed, kin: sk })); yield; }
-  const turtle = yield* seaGrow(seaTurtleSpec()), tm = seaStuff({ map: turtle.map, grain: 0 }), tw = [new SeaCourse([[-636, -4, -52], [-646, -5, -20], [-640, -4, 14], [-662, -6, 42], [-684, -8, 20], [-666, -7, -30]], 5), new SeaCourse([[-744, -5, 46], [-768, -4, 34], [-790, -6, 20], [-806, -6, 48], [-775, -5, 62]], 7)]; for (let i = 0; i < 5; i++) seaBeast(turtle, 'turtle', tm, { i, course: tw[i % 2], shift: i * .29, scale: [1.15, 1, .8, 1.3, .7][i], reach: 42, move: seaMoveTurtle, kin: { turn: .8, bank: .6, push: 1, dive: .7, clear: .9, top: .2, long: 1.2, pace: .8, ease: 2.5 } }); yield;
-  const ray = yield* seaGrow(seaRaySpec()), rm = seaStuff({ map: ray.map, grain: 0 }), rw = [new SeaCourse([[-668, -12, -52], [-680, -16, -22], [-672, -12, 12], [-698, -17, 26], [-725, -20, 10], [-705, -20, -40]], 6), new SeaCourse([[-810, -20, -52], [-840, -26, -40], [-870, -20, -66], [-852, -30, -120], [-805, -24, -110]], 6)]; for (let i = 0; i < 5; i++) seaBeast(ray, 'ray', rm, { i, course: rw[i % 2], shift: i * .23 + (i >> 1) * .02, scale: [1.5, 1.2, 1, 2.1, .8][i], reach: 55, move: seaMoveRay, kin: { turn: .8, bank: .7, push: 1.2, dive: .6, clear: 1.3, top: 1, long: 2, pace: 1.4, ease: 2.5 } }); yield;
-  const octo = yield* seaGrow(seaOctopusSpec()); for (let i = 0; i < 4; i++) { const [x, z] = [[-634, -38], [-646, 14], [-740, 45], [-759, -106]][i], mat = seaStuff({ map: octo.map, grain: 0 }), spots = [0, 1, 2].map(j => [x + Math.sin(j * 2.1 + i) * 5, z + Math.cos(j * 2.1 + i) * 5]); seaBeast(octo, 'octopus', mat, { i, mat, spots, scale: .9 + .35 * seaHash(i, 5, 1), reach: 36, move: seaMoveOctopus, kin: {} }); yield; }
+  for (let i = 0; i < 2; i++) { L.steeds.push(seaBeast(steed, 'steed', seaStuff({ map: steed.map, grain: .025, rough: .2, color: i ? 0xe0c8a8 : 0xffffff }), { i, course: seaRoute(sways[i], 5), scale: i ? 1.08 : 1, reach: 80, seen: 260, state: 'roam', move: seaMoveSteed, kin: sk })); yield; }
+  const turtle = yield* seaGrow(seaTurtleSpec()), tm = seaStuff({ map: turtle.map, grain: 0 }), tw = [seaRoute([[-636, -4, -52], [-646, -5, -20], [-640, -4, 14], [-662, -6, 42], [-684, -8, 20], [-666, -7, -30]], 5), seaRoute([[-744, -5, 46], [-768, -4, 34], [-790, -6, 20], [-806, -6, 48], [-775, -5, 62]], 7), seaRoute([[-940, -6, -30], [-925, -7, 10], [-900, -5, 40], [-890, -8, 0], [-915, -7, -40]], 6)]; for (let i = 0; i < 8; i++) seaBeast(turtle, 'turtle', tm, { i, course: tw[i % 3], shift: i * .29, scale: [1.15, 1, .8, 1.3, .7, 1.2, .9, 1.4][i], reach: 42, move: seaMoveTurtle, kin: { turn: .8, bank: .6, push: 1, dive: .7, clear: .9, top: .2, long: 1.2, pace: .8, ease: 2.5 } }); yield;
+  const ray = yield* seaGrow(seaRaySpec()), rm = seaStuff({ map: ray.map, grain: 0 }), rw = [seaRoute([[-668, -12, -52], [-680, -16, -22], [-672, -12, 12], [-698, -17, 26], [-725, -20, 10], [-705, -20, -40]], 6), seaRoute([[-810, -20, -52], [-840, -26, -40], [-870, -20, -66], [-852, -30, -120], [-805, -24, -110]], 6), seaRoute([[-690, -26, -120], [-730, -30, -150], [-770, -24, -170], [-810, -30, -150], [-760, -34, -110]], 5)]; for (let i = 0; i < 9; i++) seaBeast(ray, 'ray', rm, { i, course: rw[i % 3], shift: i * .23 + (i >> 1) * .02, scale: [1.5, 1.2, 1, 2.1, .8, 2.6, 1.4, 1, 1.8][i], reach: 55, move: seaMoveRay, kin: { turn: .8, bank: .7, push: 1.2, dive: .6, clear: 1.3, top: 1, long: 2, pace: 1.4, ease: 2.5 } }); yield;
+  const octo = yield* seaGrow(seaOctopusSpec()); for (let i = 0; i < 4; i++) { const [x, z] = (([x, z]) => [lakeX(x), lakeZ(z)])([[-634, -38], [-646, 14], [-740, 45], [-759, -106]][i]), mat = seaStuff({ map: octo.map, grain: 0 }), spots = [0, 1, 2].map(j => [x + Math.sin(j * 2.1 + i) * 5, z + Math.cos(j * 2.1 + i) * 5]); seaBeast(octo, 'octopus', mat, { i, mat, spots, scale: .9 + .35 * seaHash(i, 5, 1), reach: 36, move: seaMoveOctopus, kin: {} }); yield; }
   const pike = yield* seaGrow(seaPikeSpec()), pm = seaStuff({ map: pike.map, grain: 0 }); [0, 1, 3, 5].forEach((n, i) => seaBeast(pike, 'pike', pm, { i, prey: L.shoals[n], scale: [1, .9, 1.35, 1.6][i], reach: 48, move: seaMovePike, kin: { turn: 2.2, bank: .15, push: 2.4, dive: .7, clear: 1, top: .6, long: 1.8, pace: 1.2, ease: 5 } })); yield;
   for (const k of SEA_SMALL) { seaMakeSmall(k, yield* seaGrow(seaSmallSpec(k.name))); yield; }
   L.built = true;

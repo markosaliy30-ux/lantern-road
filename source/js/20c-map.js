@@ -2,9 +2,9 @@
 // Drawn once, the first time it is opened. After that only the ink marks on top change.
 const MAP = { k: 4.4, left: 118, top: 128, w: Math.round(236 + (LAND.x1 - LAND.x0) * 4.4), h: Math.round(214 + (LAND.z1 - LAND.z0) * 4.4), drawn: false, open: false };
 const mapX = x => MAP.left + (x - LAND.x0) * MAP.k, mapY = z => MAP.top + (z - LAND.z0) * MAP.k;
-// One sheet for the whole world, 2.6 to the metre. Each country is drawn in measures of its own (MAP.w by MAP.h, the old land's or the
+// One sheet for the whole world, 2 to the metre. Each country is drawn in measures of its own (MAP.w by MAP.h, the old land's or the
 // vale's) and laid down in its true place; a new country gets its own drawing and one more line in drawSheet.
-const SHEET = { k: 2.6, x0: -1127, z0: -363, w: 3360, h: 1500 }, sheetX = x => (x - SHEET.x0) * SHEET.k, sheetY = z => (z - SHEET.z0) * SHEET.k;
+const SHEET = { k: 2, x0: -1545, z0: -610, w: 3400, h: 2160 }, sheetX = x => (x - SHEET.x0) * SHEET.k, sheetY = z => (z - SHEET.z0) * SHEET.k;
 const MAP_FONT = '"Fell", Georgia, serif', INK = '#3b2614';
 function drawSheet(g) {
   let s = 77; const R = (a = 0, b = 1) => { s = (s * 16807) % 2147483647; return a + s / 2147483647 * (b - a); }, k = MAP.k; let { w, h } = SHEET, big = 1;
@@ -27,7 +27,7 @@ function drawSheet(g) {
 
   const country = (scale, x, z, atX, atY) => { g.save(); g.translate(sheetX(x) - atX * scale, sheetY(z) - atY * scale); g.scale(scale, scale); w = MAP.w; h = MAP.h; }, done = () => { g.restore(); w = SHEET.w; h = SHEET.h; big = 1; };
   country(SHEET.k / VMAPK, VALE.x, VALE.z, valeMapX(VALE.x), valeMapY(VALE.z)); big = 1.12; drawValePage({ g, line, pen, shape, words, R, w, h }); done();
-  country(SHEET.k / k, LAND.x0, LAND.z0, MAP.left, MAP.top); big = 1.14; {
+  country(SHEET.k / k, LAND.x0, LAND.z0, MAP.left, MAP.top); big = 1.36; {
   // Fields: soft washes with furrows, each crop its own.
   const crops = { wheat: ['rgba(196,146,48,.42)', 7], barley: ['rgba(186,160,84,.42)', 8], cabbage: ['rgba(104,124,62,.38)', 10], stubble: ['rgba(170,128,72,.3)', 12], plough: ['rgba(116,76,42,.36)', 6], pasture: ['rgba(120,136,74,.3)', 0] };
   for (const [a, b, c, d, crop] of FIELDS) {
@@ -129,13 +129,13 @@ function drawSheet(g) {
   done();
   // The gorge, and the mountains it goes through.
   { const top = (x, y, z) => { const L = [[x - z * .6, y], [x - z * .3, y - z * .55], [x, y - z], [x + z * .28, y - z * .5], [x + z * .6, y]]; shape(L, '#cfb988'); shape([L[2], L[3], L[4], [x + z * .08, y]], 'rgba(90,64,30,.34)'); pen(2); line(...L); if (z > 74) { const S = [[x - z * .13, y - z * .76], [x, y - z], [x + z * .13, y - z * .77], [x + z * .05, y - z * .7], [x - z * .04, y - z * .79]]; shape(S, '#f6ecd0'); pen(1.2); line(...S, S[0]); } };
-    for (let z = -285; z < 188; z += 17) for (let x = -500; x < -335; x += 46) { const X = x + R(-17, 17) + (z % 34 ? 23 : 0), Z = z + R(-7, 7); if (R() < .2) continue; if (gorgeAt(X, Z - 8)[0] > 17 && gorgeAt(X, Z)[0] > 13) top(sheetX(X), sheetY(Z), R(52, 118) * smooth(-X, 290, 420)); }
+    for (let z = -560; z < 440; z += 22) for (let x = -505; x < -330; x += 50) { const X = x + R(-17, 17) + (z % 34 ? 23 : 0), Z = z + R(-7, 7); if (R() < .2) continue; if (gorgeAt(X, Z - 8)[0] > 17 && gorgeAt(X, Z)[0] > 13) top(sheetX(X), sheetY(Z), R(52, 118) * smooth(-X, 290, 420)); }
     const p = [...PASS.way, ...GORGE.filter((_, i) => i % 5 === 0)].map(([x, z]) => [sheetX(x), sheetY(z)]); pen(7, 'rgba(59,38,20,.7)'); line(...p); pen(4, '#e2cd9e'); line(...p); words('The Gorge', sheetX(-420), sheetY(2), 30, 0, '#7a1c12'); }
   // Country nobody has drawn yet.
-  { const x = sheetX(-70), y = h - 172; words('Here the map-maker laid down the pen', x, y, 38, -.02, 'rgba(59,38,20,.75)'); words('There is more of the world than this', x, y + 48, 25, -.02, 'rgba(59,38,20,.6)'); }
+  { const x = sheetX(-70), y = h - 330; words('Here the map-maker laid down the pen', x, y, 38, -.02, 'rgba(59,38,20,.75)'); words('There is more of the world than this', x, y + 48, 25, -.02, 'rgba(59,38,20,.6)'); }
   pen(4); line([40, 40], [w - 40, 40], [w - 40, h - 40], [40, h - 40], [40, 40]); pen(1.5); line([51, 51], [w - 51, 51], [w - 51, h - 51], [51, h - 51], [51, 51]);
   // Crumpling: small facets of paper, each catching the light its own way, then two old folds.
-  const nx = 22, ny = 11, P = []; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) P.push([(i + R(-.42, .42)) * w / nx, (j + R(-.42, .42)) * h / ny, R(-1, 1)]);
+  const nx = 22, ny = 14, P = []; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) P.push([(i + R(-.42, .42)) * w / nx, (j + R(-.42, .42)) * h / ny, R(-1, 1)]);
   const facet = (a, b, c) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = (b[2] - a[2]) * 34, vx = c[0] - a[0], vy = c[1] - a[1], vz = (c[2] - a[2]) * 34, n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx], l = Math.hypot(...n) * Math.sign(n[2]), light = (n[0] * -.6 + n[1] * -.7) / l;
     shape([a, b, c], light > 0 ? `rgba(255,243,212,${Math.min(.34, light * .62)})` : `rgba(62,36,12,${Math.min(.34, -light * .56)})`); };
   const lift = document.createElement('canvas'); lift.width = w; lift.height = h; const keep = g; g = lift.getContext('2d');

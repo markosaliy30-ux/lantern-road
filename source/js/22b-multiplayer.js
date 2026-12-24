@@ -2,7 +2,7 @@
 // Players connect to each other directly (WebRTC). A public meeting server (PeerJS) only introduces them, by room code.
 // Everything that arrives is checked before use: numbers must be numbers, and names must be ones this game knows.
 const PEER_LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', PEER_HASH = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
-const LETTERS_OK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAME_VERSION = 10, MOST = 4, near2 = v => Math.round(v * 100) / 100;
+const LETTERS_OK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAME_VERSION = 11, MOST = 4, near2 = v => Math.round(v * 100) / 100;
 const roomInLink = (location.hash.match(/room=([A-Za-z0-9]{5})\b/) || [])[1]?.toUpperCase() || '';
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => typeof v === 'number' && Number.isFinite(v);
 const cleanName = s => String(s ?? '').replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 14) || 'Traveller';
@@ -40,7 +40,7 @@ function heardBody(a, s) {
   const [x, z] = s[13] < -20 || s[0] < VALE.edge ? [s[0], s[1]] : keepOnLand(s[0], s[1], 0), p = a.to, now = performance.now() / 1000, gap = p ? clamp(now - p.at, .03, 1.2) : 1;
   if (p && Math.hypot(x - p.x, z - p.z) > 14 && Math.hypot(x - p.x, z - p.z) > 32 * gap) p.x = x, p.z = z;      // put somewhere else, not running
   const vx = p ? clamp((x - p.x) / gap, -30, 30) : 0, vz = p ? clamp((z - p.z) / gap, -30, 30) : 0;
-  a.to = { x, z, y: clamp(s[2], 0, s[13] < -20 ? 40 : 60), h: s[3], speed: clamp(s[4], 0, 9), along: [clamp(s[5], -1, 1), clamp(s[6], -1, 1)], base: s[0] < VALE.edge ? clamp(s[13], -160, 300) : clamp(s[13], -60, 90), vx, vz, at: now, age: 0 };
+  a.to = { x, z, y: clamp(s[2], 0, s[13] < -20 ? 40 : 60), h: s[3], speed: clamp(s[4], 0, 9), along: [clamp(s[5], -1, 1), clamp(s[6], -1, 1)], base: s[0] < VALE.edge ? clamp(s[13], -420, 300) : clamp(s[13], -60, 90), vx, vz, at: now, age: 0 };
   if (!p || Math.hypot(a.x - x, a.z - z) > 5) { a.x = x; a.z = z; a.heading = s[3]; a.base = a.to.base; }
   if (s[8] !== a.heard) { a.heard = s[8]; if (s[7]) { start(a, s[7]); a.t = clamp(s[9], 0, MOVES[s[7]].length); a.wasAir = false; } else a.move = null; }
   else if (!s[7] && a.move && a.t < MOVES[a.move].length - .3) a.move = null;       // they were interrupted

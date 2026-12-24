@@ -23,7 +23,7 @@ const VALE_WAYS = [
 const onVale = (x, z, r) => { for (const w of VALE_WAYS) for (let i = 0; i < w.length; i += 2) if (Math.abs(w[i][0] - x) < r && Math.hypot(w[i][0] - x, w[i][1] - z) < r) return true; return false; };
 
 // ----- Pictures shared by everything here: soft noise, and the lie of the land for the water and the grass -----
-const VMAP = { x: -1092, z: -372, size: 624, n: 512 };
+const VMAP = { x: -1490, z: -650, size: 1180, n: 768 };
 const valeMap = new THREE.DataTexture(new Uint16Array(VMAP.n * VMAP.n * 4), VMAP.n, VMAP.n, THREE.RGBAFormat, THREE.HalfFloatType); valeMap.minFilter = valeMap.magFilter = THREE.LinearFilter;      // height, grass, path, tint
 const valeNoiseTex = (() => {                            // r: billows, g: finer billows, b: streaks, a: single dots
   const n = 256, d = new Uint8Array(n * n * 4); let s = 90210; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -58,7 +58,7 @@ valeGround.onBeforeCompile = s => {
   s.vertexShader = 'attribute vec3 lot; varying vec3 vLot, vSpot, vFace;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLot = lot; vSpot = position; vFace = normal;');
   s.fragmentShader = 'varying vec3 vLot, vSpot, vFace;\n' + VALE_GLSL + s.fragmentShader.replace('#include <color_fragment>', `
     vec3 P = vSpot, N = normalize(vFace); float flat1 = N.y, away = distance(cameraPosition, P);
-    vec4 land = landAt(P.xz); float inMap = step(-1090.0, P.x) * step(-370.0, P.z) * step(P.z, 250.0) * step(P.x, -470.0);
+    vec4 land = landAt(P.xz); float inMap = step(-1488.0, P.x) * step(-648.0, P.z) * step(P.z, 528.0) * step(P.x, -470.0);
     float big = texture2D(uSoft, P.xz * .0061).r, mid = texture2D(uSoft, P.xz * .043).g, dots = texture2D(uGrain, P.xz * .125).g, speck = texture2D(uGrain, P.xz * .125).a;
     // Rock: beds of stone lying one on another, a little tipped, stained by water running down.
     float beds = P.y + (big - .5) * 13.0 + sin(vLot.x * .013) * 6.0 + (mid - .5) * 1.6;
@@ -94,7 +94,7 @@ valeGround.onBeforeCompile = s => {
 // How the mountains look: valeFloor where people walk, broken up into buttresses, gullies and ledges where nobody can.
 function valeDrawn(a, s, rim, out) {
   const all = (s + rim.r) / rim.q, d = rim.c > 0 ? Math.min(all, (-324 - VALE.x) / rim.c) : all, x = VALE.x + rim.c * d, z = VALE.z + rim.s * d; let y = valeFloor(x, z), ao = 1; if (s < 5) return out.set(x, s < -60 ? Math.min(y - 5, -16) : y, z, ao);      // the deep bed is only a dark floor: it stays below the islands' feet
-  const mild = valeMild(x, z), rough = 1 - smooth(mild, .38, .84), up = smooth(s, 98, 155), w = Math.max(rough, up) * smooth(s, 5, 15), X = rim.c * 230, Z = rim.s * 230, rid = v => 1 - Math.abs(v);
+  const mild = valeMild(x, z), rough = 1 - smooth(mild, .38, .84), up = smooth(s, 98, 155), w = Math.max(rough, up) * smooth(s, 5, 15), X = rim.c * 420, Z = rim.s * 420, rid = v => 1 - Math.abs(v);
   if (w > .001) {
     const b0 = lump3(X * .0085, 8, Z * .0085), b1 = rid(lump3(X * .022, 1.5, Z * .022)), b2 = rid(lump3(X * .062 + 7, y * .006, Z * .062)), b3 = lump3(X * .19, y * .02, Z * .19), gully = w * (24 * b0 * smooth(s, 12, 34) + 15 * (b1 * b1 - .35) + 6 * (b2 - .5) + 2 * b3) * (1 - .4 * up); ao = clamp(1.04 - (gully - w * 20 * b0) * .024, .6, 1.14);
     const e = Math.max(s - gully, 2 + s * .1), k = (e + rim.r) / rim.q, sh = valeFloor(VALE.x + rim.c * k, VALE.z + rim.s * k); y += (sh * (1 + .34 * lump3(X * .013, 11, Z * .013) * smooth(s, 14, 44)) - y) * w;
@@ -105,7 +105,7 @@ function valeDrawn(a, s, rim, out) {
   if (x > -556) { const [gap] = gorgeAt(x, z); if (gap < 26) { const h = valeFloor(x, z); y = h + (y - h) * smooth(gap, 12, 26) - 9 * (1 - smooth(gap, 15, 21)) * smooth(x, -556, -546); } }      // the gorge has a finer skin of its own
   return out.set(x, y, z, ao);
 }
-const VALE_ROWS = (() => { const r = [-150, -112, -84, -62, -46, -36, -28, -22, -17, -13, -10, -7.5, -5.5, -4, -2.7, -1.6, -.7, 0, .8, 1.8, 3, 4.4]; let s = 5.6; while (s < 60) { r.push(s); s += 1.25; } while (s < 90) { r.push(s); s += 2; } while (s < 132) { r.push(s); s += 3.2; } while (s < 190) { r.push(s); s += 5.5; } while (s < 335) { r.push(s); s += 10; } return r; })();
+const VALE_ROWS = (() => { const r = [-330, -240, -170, -112, -84, -62, -46, -36, -28, -22, -17, -13, -10, -7.5, -5.5, -4, -2.7, -1.6, -.7, 0, .8, 1.8, 3, 4.4]; let s = 5.6; while (s < 60) { r.push(s); s += 1.25; } while (s < 90) { r.push(s); s += 2; } while (s < 132) { r.push(s); s += 3.2; } while (s < 190) { r.push(s); s += 5.5; } while (s < 335) { r.push(s); s += 10; } return r; })();
 function* growValeLand() {
   // The map picture first: height, how much grass grows, how near a path is.
   const { x: x0, z: z0, size, n } = VMAP, data = valeMap.image.data, half = THREE.DataUtils.toHalfFloat, step = size / n, track = new Float32Array(n * n);
@@ -118,13 +118,13 @@ function* growValeLand() {
   } if (j % 6 === 0) yield; }
   valeMap.needsUpdate = true;
   // One great ring of land, laid out along the shore, in eighteen pieces.
-  const N = 720, S = VALE_ROWS.length, pos = new Float32Array(N * S * 3), lot = new Float32Array(N * S * 3), v = new THREE.Vector4();
-  for (let i = 0; i < N; i++) { const a = i / N * TURN, rim = valeRim(a); for (let j = 0; j < S; j++) { valeDrawn(a, VALE_ROWS[j], rim, v); const k = (i * S + j) * 3; pos[k] = v.x; pos[k + 1] = v.y; pos[k + 2] = v.z; lot[k] = a * 230; lot[k + 1] = VALE_ROWS[j]; lot[k + 2] = v.w; } if (i % 5 === 0) yield; }
+  const N = 900, S = VALE_ROWS.length, pos = new Float32Array(N * S * 3), lot = new Float32Array(N * S * 3), v = new THREE.Vector4();
+  for (let i = 0; i < N; i++) { const a = i / N * TURN, rim = valeRim(a); for (let j = 0; j < S; j++) { valeDrawn(a, VALE_ROWS[j], rim, v); const k = (i * S + j) * 3; pos[k] = v.x; pos[k + 1] = v.y; pos[k + 2] = v.z; lot[k] = a * 420; lot[k + 1] = VALE_ROWS[j]; lot[k + 2] = v.w; } if (i % 5 === 0) yield; }
   const nor = new Float32Array(N * S * 3), P = (i, j, c) => pos[(((i + N) % N) * S + clamp(j, 0, S - 1)) * 3 + c];
   for (let i = 0; i < N; i++) { for (let j = 0; j < S; j++) { const u = [0, 1, 2].map(c => P(i + 1, j, c) - P(i - 1, j, c)), w = [0, 1, 2].map(c => P(i, j + 1, c) - P(i, j - 1, c)), q = [u[2] * w[1] - u[1] * w[2], u[0] * w[2] - u[2] * w[0], u[1] * w[0] - u[0] * w[1]], l = -Math.hypot(...q), k = (i * S + j) * 3; nor[k] = q[0] / l; nor[k + 1] = q[1] / l; nor[k + 2] = q[2] / l; if (nor[k + 1] < 0) { nor[k] *= -1; nor[k + 1] *= -1; nor[k + 2] *= -1; } } if (i % 30 === 0) yield; }
-  const W = 40;
+  const W = 50;
   for (let c = 0; c < N / W; c++) {
-    const g = new THREE.BufferGeometry(), idx = [], cut = (src, last) => { const out = new Float32Array((W + 1) * S * 3); for (let i = 0; i <= W; i++) { const from = ((c * W + i) % N) * S * 3; out.set(src.subarray(from, from + S * 3), i * S * 3); } if (last && c === N / W - 1) for (let j = 0; j < S; j++) out[(W * S + j) * 3] = TURN * 230; return out; };
+    const g = new THREE.BufferGeometry(), idx = [], cut = (src, last) => { const out = new Float32Array((W + 1) * S * 3); for (let i = 0; i <= W; i++) { const from = ((c * W + i) % N) * S * 3; out.set(src.subarray(from, from + S * 3), i * S * 3); } if (last && c === N / W - 1) for (let j = 0; j < S; j++) out[(W * S + j) * 3] = TURN * 420; return out; };
     g.setAttribute('position', new THREE.BufferAttribute(cut(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(cut(nor), 3)); g.setAttribute('lot', new THREE.BufferAttribute(cut(lot, true), 3));
     for (let i = 0; i < W; i++) for (let j = 0; j < S - 1; j++) { const a = i * S + j, b = a + S; (i + j) % 2 ? idx.push(a, b, a + 1, b, b + 1, a + 1) : idx.push(a, b, b + 1, a, b + 1, a + 1); }
     g.setIndex(idx); g.computeBoundingSphere(); const m = new THREE.Mesh(g, valeGround); m.receiveShadow = true; m.renderOrder = 8; (c < 3 || c > 14 ? vale.east : vale.root).add(m); yield;
@@ -160,13 +160,13 @@ const valeWater = new THREE.ShaderMaterial({
       vec2 a = texture2D(uSoft, P.xz * .021 + uTime * vec2(.006, .004)).rg, b = texture2D(uSoft, P.xz * .087 - uTime * vec2(.011, -.008)).gr; vec2 c = texture2D(uGrain, P.xz * .31 + uTime * vec2(.02, .013)).rg;
       vec2 wave = (a - .5) * .10 + (b - .5) * .11 * smoothstep(420.0, 30.0, away) + (c - .5) * .10 * smoothstep(60.0, 4.0, away); vec3 N = normalize(vec3(wave.x, 1.0, wave.y));
       float cloud = cloudShade(P.xz); vec3 light = uLight * mix(cloud, 1.0, .25) * mix(1.0, .5, stars);
-      vec3 body = mix(${inkOf(0x63bfb2)}, ${inkOf(0x2f9fae)}, smoothstep(.2, 4.5, deep)); body = mix(body, ${inkOf(0x1a7189)}, smoothstep(5.0, 34.0, deep)); body = mix(body, ${inkOf(0x0d4860)}, smoothstep(45.0, 88.0, deep)); body = mix(body, ${inkOf(0x062b40)}, smoothstep(88.0, 145.0, deep));
+      vec3 body = mix(${inkOf(0x63bfb2)}, ${inkOf(0x2f9fae)}, smoothstep(.2, 4.5, deep)); body = mix(body, ${inkOf(0x1a7189)}, smoothstep(5.0, 50.0, deep)); body = mix(body, ${inkOf(0x0d4860)}, smoothstep(70.0, 170.0, deep)); body = mix(body, ${inkOf(0x062b40)}, smoothstep(180.0, 350.0, deep));
       body *= light * (.86 + .28 * a.r);
       float face = max(dot(N, V), 0.0), fres = .03 + .97 * pow(1.0 - face, 5.0); fres = min(fres, .78);
       vec3 R = reflect(-V, N); R.y = abs(R.y);
       vec3 skyc = mix(haze, top, smoothstep(0.0, .6, R.y));
       // The mountains stand upside down in it: how high they reach in the direction of the reflection.
-      vec2 way = normalize(R.xz + 1e-5), m = P.xz - vec2(${VALE.x.toFixed(1)}, ${VALE.z.toFixed(1)}); float along = dot(m, way), reach = -along + sqrt(max(along * along - dot(m, m) + 57600.0, 0.0)); vec2 hit = (m + way * reach) / 240.0;
+      vec2 way = normalize(R.xz + 1e-5), m = P.xz - vec2(${VALE.x.toFixed(1)}, ${VALE.z.toFixed(1)}); float along = dot(m, way), reach = -along + sqrt(max(along * along - dot(m, m) + 180625.0, 0.0)); vec2 hit = (m + way * reach) / 425.0;
       float mild = smoothstep(-.15, .55, hit.x * .976 + hit.y * .218), rise1 = R.y / max(length(R.xz), .05) * reach, crest = mix(205.0, 120.0, mild) + (texture2D(uSoft, hit * .9).r - .5) * 150.0;
       vec3 hills = mix(${inkOf(0x6e767a)}, ${inkOf(0x55703c)}, mild) * (.7 + .6 * texture2D(uSoft, vec2(hit.x + hit.y, rise1 * .006)).g) * uLight; skyc = mix(skyc, mix(hills, haze, .3), smoothstep(crest + 50.0, crest - 50.0, rise1));
       vec3 col = mix(body, skyc, fres);
@@ -182,7 +182,7 @@ const valeWater = new THREE.ShaderMaterial({
     }`
 });
 function growValeWater() {
-  const N = 144, rows = [1.6, 0, -2, -5, -10, -18, -30, -48, -72, -100, -132, -158], pos = [], idx = [];
+  const N = 216, rows = [1.6, 0, -2, -5, -10, -18, -30, -48, -72, -100, -140, -190, -250, -320], pos = [], idx = [];
   for (let i = 0; i < N; i++) { const rim = valeRim(i / N * TURN); for (const s of rows) { const d = Math.max(0, (s + rim.r) / rim.q); pos.push(VALE.x + rim.c * d, 0, VALE.z + rim.s * d); } }
   const S = rows.length, mid = N * S; pos.push(VALE.x, 0, VALE.z);
   for (let i = 0; i < N; i++) { const n = (i + 1) % N; for (let j = 0; j < S - 1; j++) idx.push(i * S + j, i * S + j + 1, n * S + j, n * S + j, i * S + j + 1, n * S + j + 1); idx.push(i * S + S - 1, mid, n * S + S - 1); }
@@ -213,7 +213,7 @@ function* growValeThings() {
   const tree = (x, z, y, size, lean = 0, kind = 0) => { const t = { x, y, z, s: size, kind, m: matrix(V(x, y, z), rand() * 6.3, V(size * .8, size * between(1.28, 1.62), size * .8), lean, lean * .6), c: new THREE.Color(between(.72, .95), between(.78, .98), between(.74, .9)) }; stand.push(t); const id = Math.floor(x / 5) * 1000 + Math.floor(z / 5); (cells.get(id) || cells.set(id, []).get(id)).push(t); if (kind < 2) valeSolid(x, z, .3 * size, 6); };
   const L = VALE.ledge, clear = (x, z, y) => { const out = L.x + 4 - x; return out > 0 && Math.abs(z - L.z - 2) < 9 + out * .95 && y > 41 - out * .62 - 9; };      // nothing may stand in the first view of the lake
   for (const [x, z, s, l] of [[-557.5, -44.5, 1.35, .03], [-553.5, -49, 1.15, 0], [-560.5, -50.5, 1.05, -.04], [-551, -9.5, 1.25, .02], [-547, -5, 1.05, 0], [-545, -44, .9, 0]]) tree(x, z, valeFloor(x, z) - .25, s, l);
-  for (let i = 0; i < 9000; i++) {
+  for (let i = 0; i < 12500; i++) {
     const deg = between(-68, 98), s = 5 + rand() ** .8 * 118, [x, z] = valeAt(deg, s); if (valeMild(x, z) < .55) continue;
     const grove = Math.sin((x - VALE_WAS) * .055 + 1.2) * Math.cos(z * .049 - .7) + .6 * Math.sin((x - VALE_WAS) * .021 - z * .033 + 2), high = smooth(s, 56, 82), y = valeFloor(x, z); if (y < 1.5 || rand() > (grove > .42 ? .85 : .035) + high * .8) continue;
     if (valeSlope(x, z) > 2.7 || onVale(x, z, 2.5) || x > -556 && gorgeAt(x, z)[0] < 6.5 || vale.bare.some(b => Math.hypot(x - b[0], z - b[1]) < b[2] + 2) || Math.hypot(x - valeGate.x, z - valeGate.z) < 9 || clear(x, z, y) || !free(x, z, 3.1 - high * .6)) continue;
@@ -221,11 +221,11 @@ function* growValeThings() {
   }
   // Out on the cliffs they hang on wherever there is a ledge.
   const spot = new THREE.Vector4(), next = new THREE.Vector4();
-  for (let i = 0; i < 5200; i++) {
-    const a = between(70, 300) * Math.PI / 180, s = between(4, 96), rim = valeRim(a); valeDrawn(a, s, rim, spot); valeDrawn(a, s + 1.6, rim, next); const climb = (next.y - spot.y) / 1.6; if (climb > 1.25 || climb < -.8 || valeMild(spot.x, spot.z) > .55 || spot.y > 135 || rand() > .7 || !free(spot.x, spot.z, 2.2)) continue;
+  for (let i = 0; i < 7000; i++) {
+    const a = between(70, 300) * Math.PI / 180, s = between(4, 96), rim = valeRim(a); valeDrawn(a, s, rim, spot); valeDrawn(a, s + 1.6, rim, next); const climb = (next.y - spot.y) / 1.6; if (climb > 1.25 || climb < -.8 || valeMild(spot.x, spot.z) > .55 || spot.y > 170 || rand() > .7 || !free(spot.x, spot.z, 2.2)) continue;
     tree(spot.x, spot.z, spot.y - .3, between(.4, .95), 0, 2); if (i % 200 === 0) yield;
   }
-  VALE.isles.forEach(([ix, iz, r], n) => { for (let i = 0, put = 0; i < 40 && put < [5, 4, 4, 3, 4][n]; i++) { const a = rand() * TURN, q = Math.sqrt(rand()) * r * .74, x = ix + Math.cos(a) * q, z = iz + Math.sin(a) * q; if (n === 0 && q < 5 || !free(x, z, 2.6)) continue; put++; tree(x, z, valeFloor(x, z) - .25, between(.5, .92), between(-.12, .12), rand() < .2 ? 1 : 0); } });
+  VALE.isles.forEach(([ix, iz, r], n) => { for (let i = 0, put = 0; i < 40 && put < [13, 8, 9, 6, 7, 5, 6, 4][n]; i++) { const a = rand() * TURN, q = Math.sqrt(rand()) * r * .74, x = ix + Math.cos(a) * q, z = iz + Math.sin(a) * q; if (n === 0 && q < 5 || !free(x, z, 2.6)) continue; put++; tree(x, z, valeFloor(x, z) - .25, between(.5, .92), between(-.12, .12), rand() < .2 ? 1 : 0); } });
   yield;
   // Three shapes: as in the old land close by, its plainer form further off, and a handful of ragged cones beyond.
   const leafless = g => { const o = new THREE.BufferGeometry(); for (const k in g.attributes) if (k !== 'aFade') o.setAttribute(k, g.attributes[k]); if (g.index) o.setIndex(g.index); return o; };
@@ -308,7 +308,7 @@ function growValeStone() {
 }
 
 // ----- Waterfalls: white ribbons down the cliffs, and the spray where they land -----
-const VALE_FALLS = [[138, 2.6, 118], [171, 4.4, 150], [203, 2.2, 128], [237, 3.6, 140], [262, 1.8, 96]];      // degrees, width, how high up it starts
+const VALE_FALLS = [[138, 5, 150], [156, 3, 120], [171, 9, 190], [203, 4.4, 165], [221, 2.6, 120], [237, 7, 180], [262, 3.6, 125]];      // degrees, width, how high up it starts
 const valeSpray = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: wind, uHigh: { value: 360 }, uLight: daylight, haze: skyLook.haze, uFog: valeWater.uniforms.uFog },
   vertexShader: 'attribute vec4 seed; uniform float uTime, uHigh; uniform vec2 uFog; varying float vA, vF; void main(){ float t = fract(uTime * (.05 + seed.x * .05) + seed.y); vec3 p = position + vec3((seed.z - .5) * 6.0 * (1.0 + t), t * (4.0 + seed.w * 5.0), (seed.w - .5) * 6.0 * (1.0 + t)); vec4 v = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * v; vF = smoothstep(uFog.x, uFog.y, -v.z); vA = sin(t * 3.1416) * .17; gl_PointSize = min(uHigh * .6, uHigh * (4.0 + t * 6.0) / -v.z); }',
   fragmentShader: 'uniform vec3 uLight, haze; varying float vA, vF; void main(){ float a = smoothstep(.5, .05, length(gl_PointCoord - .5)) * vA; gl_FragColor = vec4(mix(vec3(.86, .92, .96) * uLight, haze, vF), a);\n#include <colorspace_fragment>\n}' });
@@ -339,7 +339,7 @@ function growValeFalls() {
 }
 
 // ----- Big white clouds over the peaks -----
-const valeClouds = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 10, 0, TURN, 0, Math.PI / 2 - .02), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, uniforms: { ...valeLook, ...skyLook, uLight: daylight, uDark: { value: 0 } },
+const valeClouds = new THREE.Mesh(new THREE.SphereGeometry(1600, 32, 10, 0, TURN, 0, Math.PI / 2 - .02), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, uniforms: { ...valeLook, ...skyLook, uLight: daylight, uDark: { value: 0 } },
   vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `uniform vec3 top, haze, sun, glow, moon, uLight; uniform float stars, uDark; varying vec3 d; ${VALE_GLSL}
     float puff(vec2 p) { return texture2D(uSoft, p).r * .62 + texture2D(uSoft, p * 3.1 + .37).g * .27 + texture2D(uGrain, p * 7.0).g * .11; }
@@ -460,7 +460,7 @@ function valeView(look, dt) {
   if (!vale.sight) { if (vale.wide) { vale.wide = false; camera.fov = 55; camera.updateProjectionMatrix(); } return; }
   if (!inVale(mine)) { vale.sight = 0; return; }
   vale.gaze += dt; if (vale.gaze > 4.2 || mine.speed > 1 && vale.gaze > 1.6) vale.sight = Math.max(0, vale.sight - dt / 2.6);
-  const k = smooth(vale.sight, 0, 1), L = VALE.ledge, g = Math.min(vale.gaze, 8); valeEye.set(L.x - 5 - g * .35, L.y + 14 - g * .45, L.z + 7 - g * .5); valeAim.set(-810, 22, -62 - g * 1.5); camera.position.lerp(valeEye, k); look.lerp(valeAim, k);
+  const k = smooth(vale.sight, 0, 1), L = VALE.ledge, g = Math.min(vale.gaze, 8); valeEye.set(L.x - 5 - g * .35, L.y + 14 - g * .45, L.z + 7 - g * .5); valeAim.set(-860, 14, -62 - g * 1.5); camera.position.lerp(valeEye, k); look.lerp(valeAim, k);
   camera.fov = 55 + 11 * k; camera.updateProjectionMatrix(); vale.wide = true;
 }
 // Only one land is in the picture. Called at the start and the end of draw().
@@ -476,9 +476,9 @@ function updateVale(dt, time) {
   { const p = player.position; valeWay.visible = p.x > HALFWAY && Math.hypot(Math.max(p.x + 172, 0), p.z + 37) < scene.fog.far + 12; }
   valePass(); const here = vale.here = mine.x < HALFWAY, under = typeof deep !== 'undefined' && deep.under; vale.east.visible = !under && !mine.cave && (player.position.x < -170 || day.view > .02);
   if (!vale.built) { if (here) growVale(1e9); else if (!menu) { const gap = Math.hypot(mine.x - PASS.x, mine.z - PASS.z); vale.idle += dt; if (inVale(mine)) growVale(9); else if (gap < 110) growVale(4); else if (vale.idle > 45) growVale(1); } }
-  const was = vale.shown; vale.shown = here && !nukeCamera(); if (was && !vale.shown) { valeQuiet(); for (const l of candleLights) l.color.set(0xff9a3c); } vale.root.visible = vale.shown && !under; if (!vale.shown) return;
+  const was = vale.shown; vale.shown = here && !nukeCamera(); if (was !== vale.shown) { camera.far = vale.shown ? 1700 : 900; camera.updateProjectionMatrix(); } if (was && !vale.shown) { valeQuiet(); for (const l of candleLights) l.color.set(0xff9a3c); } vale.root.visible = vale.shown && !under; if (!vale.shown) return;
   // Great distances: the haze stands much further off than in the old land.
-  const f = scene.fog; if (doomsday.ruined) valeClear(); const k = smooth(f.far, 74, 125); const open = smooth(-mine.x, -HALFWAY, 525); f.near += (40 + 110 * k - f.near) * open; f.far += (620 + 1150 * k - f.far) * open; valeWater.uniforms.uFog.value.set(f.near, f.far); setReach();
+  const f = scene.fog; if (doomsday.ruined) valeClear(); const k = smooth(f.far, 74, 125); const open = smooth(-mine.x, -HALFWAY, 525); f.near += (50 + 140 * k - f.near) * open; f.far += (820 + 1500 * k - f.far) * open; valeWater.uniforms.uFog.value.set(f.near, f.far); setReach();
   sunAt.y *= 1 - .34 * open; hemi.intensity *= 1 + (.12 + .5 * day.dark) * open; sun.intensity *= 1 + .8 * day.dark * open;                // in here the light comes in lower, along the lake, and finds the cliffs
   valeSound(dt, time); valeLamplight(time); updateValeTrees(); updateValeGrass(player.position); valeClouds.position.set(camera.position.x, camera.position.y - 60, camera.position.z); valeClouds.material.uniforms.uDark.value = day.dark; valeSpray.uniforms.uHigh.value = worldTarget.height;
   vale.boat.position.y = .05 + Math.sin(time * 1.1) * .035; vale.boat.rotation.z = Math.sin(time * .9) * .035; vale.boat.rotation.x = Math.sin(time * .7 + 1) * .02; vale.brew.material.color.setRGB(.05, .3, .27).multiplyScalar(1 + .25 * Math.sin(time * 3)); vale.runes.material.color.setRGB(.13, .8, .72).multiplyScalar((.35 + .9 * day.dark) * (.8 + .2 * Math.sin(time * 1.3)));
@@ -506,7 +506,7 @@ function valeQuiet() { for (const id of ['valegale', 'valefalls']) { const l = s
 function valeClear() { const was = doomsday.ruined; doomsday.ruined = false; try { updateDay(0); } finally { doomsday.ruined = was; } }      // the smoke of the old land does not come over the mountains
 
 // ----- The page of the map that shows the vale -----
-const VMAPK = 3.42, valeMapX = x => MAP.w / 2 + (x + 800) * VMAPK + 18, valeMapY = z => MAP.h / 2 + (z + 62) * VMAPK + 40;
+const VMAPK = 1.9, valeMapX = x => MAP.w / 2 + (x - VALE.x) * VMAPK + 18, valeMapY = z => MAP.h / 2 + (z + 62) * VMAPK + 40;
 function drawValePage({ g, line, pen, shape, words, R, w, h }) {
   const at = (deg, s) => { const [x, z] = valeAt(deg, s); return [valeMapX(x), valeMapY(z)]; }, ring = s => Array.from({ length: 181 }, (_, i) => at(i * 2, s)), cx = valeMapX(VALE.x), cy = valeMapY(VALE.z);
   // Meadows, then the lake, darker toward the pit.

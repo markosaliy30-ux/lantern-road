@@ -38,7 +38,7 @@ In a room, each player can turn on voices from the **Multiplayer** page of the m
 
 ## The vale
 
-A signposted path near Brackenford leads through an open gorge to a mountain lake: one world, one map, no loading. It is deep, it is darker the deeper you go, and it is not empty. Pick moonbells and brew them in the cauldron on the shore to breathe under water, and look on the islands for a light.
+A signposted path near Brackenford leads through an open gorge to a great mountain lake, 740 metres across and nearly 400 deep: one world, one map, no loading. It is deep, it is darker the deeper you go, and it is not empty. Pick moonbells and brew them in the cauldron on the shore to breathe under water, and look on the islands for a light.
 
 ## Changing the game
 

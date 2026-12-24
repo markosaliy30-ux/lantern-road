@@ -3,9 +3,9 @@
 // height of the body. Nothing here is drawn, moved or counted while the player's camera is above water, except the flowers on the shore.
 const deep = { root: new THREE.Group(), built: false, under: false, depth: 0, air: 1, potion: 0, flasks: 0, bells: 0, spell: false, learned: false, glow: 0 };
 deep.root.visible = false; scene.add(deep.root);
-// Daylight left at a height: 1 at the surface, a fifth at -50, nothing from -112 down. Less by night. The shaders use the same sum.
+// Daylight left at a height: 1 at the surface, a fifth at -125, nothing from -270 down. Less by night. The shaders use the same sum.
 const deepSun = { value: 1 };
-const deepLight = y => Math.pow(clamp(1 + y / 112, 0, 1), 2.6) * deepSun.value;
+const deepLight = y => Math.pow(clamp(1 - y / VALE.light.none, 0, 1), 2.6) * deepSun.value;
 
 // ----- One material for everything under water -----
 // deepMaterial({ color, map, vertexColors, side, transparent, opacity, alphaTest, depthWrite, blending,
@@ -18,7 +18,7 @@ const deepLight = y => Math.pow(clamp(1 + y / 112, 0, 1), 2.6) * deepSun.value;
 const spellLights = { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 999, 0, 0)) }, spellColor = { value: new THREE.Color(.62, .88, 1) }, sunRay = { value: V(.3, .9, .3) };
 const DEEP_GL = `
   uniform vec4 uSpell[4]; uniform vec3 uSpellColor, uSunRay; uniform float uDeepSun, uDeepTime;
-  float dayAt(float y) { return pow(clamp(1.0 + y / 112.0, 0.0, 1.0), 2.6); }
+  float dayAt(float y) { return pow(clamp(1.0 + y / ${(-VALE.light.none).toFixed(1)}, 0.0, 1.0), 2.6); }
   vec3 waterAt(float y) {                              // the colour of open water at a height: turquoise, blue, then nothing
     float l = dayAt(y); vec3 c = mix(vec3(.0015, .0125, .036), vec3(.006, .092, .205), smoothstep(.0, .19, l));
     c = mix(c, vec3(.045, .400, .440), smoothstep(.22, 1.0, l)); return c * smoothstep(.0, .07, l) * uDeepSun;
@@ -110,7 +110,9 @@ function hollow(x, z, r, kind, lift = .42, turn = 0, wide = .68) {
 [[-629, -44, 2.3, 'coral'], [-643, 8, 2.5, 'coral'], [-651, -96, 2.6, 'coral'], [-664, 40, 2.4, 'coral'], [-738, 40, 2.5, 'coral'], [-757, -112, 2.5, 'coral'], [-952, -24, 2.6, 'coral'], [-862, 71, 2.6, 'coral'],
  [-661, -34, 3.2, 'stone'], [-734, -128, 3.3, 'stone'], [-708, 28, 3.2, 'stone'], [-834, 47, 3.2, 'stone'], [-908, 2, 3.3, 'stone'], [-884, -158, 3.3, 'stone'], [-762, -56, 3.4, 'stone'],
  [-722, -84, 3.6, 'stone'], [-784, -26, 3.5, 'stone'], [-772, -140, 3.6, 'carved'], [-803, -62, 3.7, 'stone'], [-706, -10, 3.5, 'stone'], [-756, -141, 3.5, 'stone'], [-906, -112, 3.6, 'stone'],
- [-876, -88, 3.8, 'carved'], [-826, -118, 3.8, 'stone'], [-840, -62, 3.8, 'stone'], [-816, -84, 3.8, 'carved']].forEach(h => hollow(...h));
+ [-876, -88, 3.8, 'carved'], [-826, -118, 3.8, 'stone'], [-840, -62, 3.8, 'stone'], [-816, -84, 3.8, 'carved']].forEach(([x, z, ...h]) => hollow(lakeX(x), lakeZ(z), ...h));
+// The far half of the lake has as many again.
+{ const far = [[-641, -30], [-664, 40], [-738, 40], [-757, -112], [-661, -34], [-708, 28], [-722, -84], [-706, -10], [-762, -56], [-700, -70], [-690, 10], [-725, -140], [-748, 20], [-745, -20]]; for (const [X, Z] of far) { const [x, , z] = lakeP(lakeAcross([X, 0, Z])), y = valeFloor(x, z); if (y > -5 || y < -240 || VALE.isles.some(i => Math.hypot(i[0] - x, i[1] - z) < i[2] + 14)) continue; hollow(x, z, y > -30 ? 2.6 : 3.5, y > -30 ? 'coral' : 'stone'); } }
 // How well somebody is hidden: 0 not at all, .55 in a hollow with the spell burning, 1 with it out.
 const hiddenAt = a => { const y = a.base ?? a.y ?? 0; for (const h of deepHides) { const x = a.x - h.x, z = a.z - h.z; if (x * x + z * z < 30 && Math.hypot(x, y - h.y, z) < h.r * 1.02) return a.spell ? .55 : 1; } return 0; };
 // What can be heard and felt of a diver: 0 still, 1 swimming hard. The spell draws the eye.
@@ -285,7 +287,7 @@ function learnSpell() {
 }
 // ----- Moonbells: small pale flowers that give off their own light -----
 const moonbells = [], bellMesh = { root: null, flower: null };
-{ const at = (x, z) => moonbells.push({ x, z, y: valeFloor(x, z), wait: 0 }), shore = q => { for (let r = 130; r < 260; r += .5) { const x = VALE.x + Math.cos(q) * r, z = VALE.z + Math.sin(q) * r; if (valeShore(x, z) > 2.4 + 2 * Math.sin(q * 37)) return at(x, z); } };
+{ const at = (x, z) => moonbells.push({ x, z, y: valeFloor(x, z), wait: 0 }), shore = q => { for (let r = 300; r < 470; r += .5) { const x = VALE.x + Math.cos(q) * r, z = VALE.z + Math.sin(q) * r; if (valeShore(x, z) > 2.4 + 2 * Math.sin(q * 37)) return at(x, z); } };
   for (const q of [-.62, -.3, -.02, .2, .37, .66, .98]) shore(q); for (const [i, q, k] of [[0, .5, .62], [0, 2.6, .55], [1, 1, .5], [2, 0, .5], [3, 4, .45], [4, 1.7, .5]]) { const [x, z, r] = VALE.isles[i]; at(x + Math.cos(q) * r * k, z + Math.sin(q) * r * k); } }
 function growBells() {
   const leaf = (a, l, c) => paint(new THREE.ConeGeometry(.035, l, 4).scale(1, 1, .35).translate(0, l / 2, 0).rotateX(.5).rotateY(a), c), g = [leaf(0, .34, 0x2f5a3a), leaf(2.1, .3, 0x3a6a44), leaf(4.2, .32, 0x2a5236)];
@@ -297,7 +299,7 @@ function growBells() {
 function showBells() { if (!bellMesh.root) return; moonbells.forEach((b, i) => { bellMesh.flower.setMatrixAt(i, matrix(V(b.x, b.y, b.z), b.x * 7, b.wait > 0 ? 0 : 1.25)); bellMesh.halo.geometry.attributes.position.setY(i, b.wait > 0 ? -999 : b.y + .5); }); bellMesh.flower.instanceMatrix.needsUpdate = true; bellMesh.halo.geometry.attributes.position.needsUpdate = true; }
 
 // ----- Drowning -----
-const valeBeach = (() => { for (let r = 130; r < 260; r += .5) { const x = VALE.x + Math.cos(.16) * r, z = VALE.z + Math.sin(.16) * r; if (valeShore(x, z) > 2.2) return { x, z }; } })();
+const valeBeach = (() => { for (let r = 300; r < 470; r += .5) { const x = VALE.x + Math.cos(.16) * r, z = VALE.z + Math.sin(.16) * r; if (valeShore(x, z) > 2.2) return { x, z }; } })();
 function wakeOnBeach() {
   const p = valeBeach; Object.assign(mine, { x: p.x, z: p.z, dive: false, spell: false, base: valeFloor(p.x, p.z), y: 0, vy: 0, speed: 0, kx: 0, kz: 0, diveK: 0, limpK: 0, dry: 0, torch: false }); mine.dv?.set(0, 0, 0); heading = mine.heading = -Math.PI / 2; yaw = Math.PI / 2; pitch = .24; float3.on = false; deep.air = 1; deep.potion = 0; deep.lost = false; deep.wake = 1;
   if (!deep.toldBeach) { deep.toldBeach = true; tell('The lake has given you back'); }
@@ -381,58 +383,59 @@ function strew(geo, mat, list, reach, size = 30) {     // many of one shape, kep
 const slopeAt = (x, z) => Math.hypot(valeFloor(x + .8, z) - valeFloor(x - .8, z), valeFloor(x, z + .8) - valeFloor(x, z - .8)) / 1.6;
 const clearOf = (x, z, more = 1.5) => deepHides.every(h => Math.hypot(x - h.x, z - h.z) > h.r + more);
 function* sow(count, x0, x1, z0, z1, fits, tries = 14) { for (let n = 0, t = 0; n < count && t < count * tries; t++) { const x = dice(x0, x1), z = dice(z0, z1), y = valeFloor(x, z); if (y > -1 || !fits(x, y, z)) continue; n++; yield [x, y, z]; } }
-const SHIP = { x: -697, z: 24, turn: .35, list: .34 };
-const WHOLE = [-992, -606, -238, 118];                // the box the lake lies in
+const SHIP = { x: lakeX(-697), z: lakeZ(24), turn: .35, list: .34 };
+const SHIP2 = { x: lakeX(-896), z: lakeZ(22), turn: 2.5, list: -.3 };
+const WHOLE = [-1380, -596, -420, 300];                // the box the lake lies in
 function* buildDeep() {
   const rockMat = deepMaterial({ vertexColors: true, grain: .16, rough: .34 }), livingMat = deepMaterial({ vertexColors: true, grain: .05, rough: .22, side: THREE.DoubleSide, sway: .02, high: 1 }), bigMat = deepMaterial({ vertexColors: true, grain: .11, rough: .4, side: THREE.DoubleSide });
   // The bed, in squares. Pale sand on the shelf, weed on what is level, bare rock where it is steep, grey silt in the dark.
-  const S = 2.5, CH = 16;
+  const S = 3.5, CH = 16;
   for (let bx = WHOLE[0]; bx < WHOLE[1]; bx += S * CH) { for (let bz = WHOLE[2]; bz < WHOLE[3]; bz += S * CH) {
     let low = 99; const pos = [], nor = [], col = [], idx = [], W = CH + 1; for (let k = 0; k < W; k++) for (let i = 0; i < W; i++) {
       const x = bx + i * S, z = bz + k * S, y = valeFloor(x, z), gx = (valeFloor(x + .7, z) - valeFloor(x - .7, z)) / 1.4, gz = (valeFloor(x, z + .7) - valeFloor(x, z - .7)) / 1.4, l = Math.hypot(gx, 1, gz), up = 1 / l, n = deepLump((x - VALE_WAS) * .16, y * .1, z * .16), band = Math.sin(y * 1.1 + n * 1.6); low = Math.min(low, y);
       pos.push(x - bx, Math.min(y, 3), z - bz); nor.push(-gx / l, up, -gz / l);
-      const sand = mix2(0xd8c794, 0xb7a878, .5 + n * .4), weed = mix2(0x6f8a4a, 0x4f7a5a, .5 + n * .5), rock = mix2(mix2(0x6a7070, 0x868a80, .5 + band * .5), 0x4e5a58, smooth(-y, 20, 80) * .8), silt = mix2(0x5a5a5c, 0x46484e, .5 + n * .4), soft = mix2(mix2(sand, weed, smooth(n, .1, .9) * .75), silt, smooth(-y, 26, 72));
+      const sand = mix2(0xd8c794, 0xb7a878, .5 + n * .4), weed = mix2(0x6f8a4a, 0x4f7a5a, .5 + n * .5), rock = mix2(mix2(0x6a7070, 0x868a80, .5 + band * .5), 0x4e5a58, smooth(-y, 28, 185) * .8), silt = mix2(0x5a5a5c, 0x46484e, .5 + n * .4), soft = mix2(mix2(sand, weed, smooth(n, .1, .9) * .75), silt, smooth(-y, 42, 165));
       deepC.set(mix2(rock, soft, smooth(up, .66, .88))); col.push(deepC.r, deepC.g, deepC.b);
     }
     for (let k = 0; k < CH; k++) for (let i = 0; i < CH; i++) { const a = k * W + i; if (pos[a * 3 + 1] > 1 && pos[(a + W + 1) * 3 + 1] > 1 && pos[(a + 1) * 3 + 1] > 1) continue; idx.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); }
-    if (low < 0 && idx.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); place3(g, rockMat, bx, 0, bz, 92); }
+    if (low < 0 && idx.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); place3(g, rockMat, bx, 0, bz, 96); }
     yield; }
   }
   // Hollows.
   for (const h of deepHides) if (h.rock) { place3(yield* shellShape(h), h.kind === 'coral' ? livingMat : bigMat, h.rock.x, h.rock.y, h.rock.z, 66); yield; }
   // Boulders and slabs: thick at the feet of the slopes, lying like steps in the blue.
   const stones = [0, 1, 2].map(i => fuse([tinge(boulder(1, 1, i * 13 + 3, .8), stoneTint)])), slab = fuse([tinge(lumpy(new THREE.BoxGeometry(2, .7, 1.5, 3, 2, 3), .16, 1.7, 5), stoneTint)]), heaps = [[], [], []], steps = [];
-  for (const [x, y, z] of sow(560, ...WHOLE, (x, y, z) => deepLump((x - VALE_WAS) * .07, 0, z * .07) > .1 && clearOf(x, z))) { if (++deepState.tick % 8 === 0) yield;  const s = dice(.35, 1) ** 2 * (y < -20 ? 3.4 : 1.9) + .25; heaps[Math.floor(dice(0, 2.99))].push([x, y - s * .15, z, dice(0, 6), V(s, s * dice(.7, 1.25), s)]); if (s > 1) addRock({ x, y: y - s * .1, z, r: s * .84 }); }
+  for (const [x, y, z] of sow(1700, ...WHOLE, (x, y, z) => deepLump((x - VALE_WAS) * .07, 0, z * .07) > .1 && clearOf(x, z))) { if (++deepState.tick % 8 === 0) yield;  const s = dice(.35, 1) ** 2 * (y < -20 ? 3.4 : 1.9) + .25; heaps[Math.floor(dice(0, 2.99))].push([x, y - s * .15, z, dice(0, 6), V(s, s * dice(.7, 1.25), s)]); if (s > 1) addRock({ x, y: y - s * .1, z, r: s * .84 }); }
   for (let i = 0; i < 3; i++) { strew(stones[i], rockMat, heaps[i], 62); yield; }
-  for (const [x, y, z] of sow(210, ...WHOLE, (x, y, z) => y < -18 && y > -92 && slopeAt(x, z) > .55 && clearOf(x, z, 3))) { if (++deepState.tick % 8 === 0) yield;  const s = dice(1.6, 4.2), e = 1.5, way = Math.atan2(valeFloor(x + e, z) - valeFloor(x - e, z), valeFloor(x, z + e) - valeFloor(x, z - e)); steps.push([x, y + dice(-.3, .5), z, way + dice(-.3, .3), V(s, dice(1, 2.6), s * .8), dice(-.08, .08), dice(-.08, .08)]); }
+  for (const [x, y, z] of sow(640, ...WHOLE, (x, y, z) => y < -18 && y > -215 && slopeAt(x, z) > .55 && clearOf(x, z, 3))) { if (++deepState.tick % 8 === 0) yield;  const s = dice(1.6, 4.2), e = 1.5, way = Math.atan2(valeFloor(x + e, z) - valeFloor(x - e, z), valeFloor(x, z + e) - valeFloor(x, z - e)); steps.push([x, y + dice(-.3, .5), z, way + dice(-.3, .3), V(s, dice(1, 2.6), s * .8), dice(-.08, .08), dice(-.08, .08)]); }
   strew(slab, rockMat, steps, 66); yield;
   // The reef: gardens along the eastern shelf and round the islands.
-  const gardens = (x, y, z) => y < -2.6 && y > -19 && slopeAt(x, z) < .9 && (x > -705 || Math.hypot(x + 768, z + 8) < 46 || Math.hypot(x + 944, z + 92) < 36 || deepLump((x - VALE_WAS) * .05, 3, z * .05) > .75), reefAt = (x, z) => deepLump((x - VALE_WAS) * .09 + 4, 1, z * .09);
+  const gardens = (x, y, z) => y < -2.6 && y > -19 && slopeAt(x, z) < .9 && (x > -795 || VALE.isles.some(i => Math.hypot(x - i[0], z - i[1]) < i[2] + 32) || Math.hypot(x - lakeX(-944), z - lakeZ(-92)) < 72 || deepLump((x - VALE_WAS) * .05, 3, z * .05) > .75), reefAt = (x, z) => deepLump((x - VALE_WAS) * .09 + 4, 1, z * .09);
   const clumps = []; for (let i = 0; i < 5; i++) { clumps.push([growth(1.7), []]); yield; }
-  for (const [x, y, z] of sow(215, ...WHOLE, (x, y, z) => gardens(x, y, z) && reefAt(x, z) > .22 && clearOf(x, z, .8), 40)) { if (++deepState.tick % 8 === 0) yield;  const s = dice(.75, 1.7); anyOf3(clumps)[1].push([x, y - .1, z, dice(0, 6), s]); addRock({ x, y: y + .1, z, r: s * .95 }); }
+  for (const [x, y, z] of sow(900, ...WHOLE, (x, y, z) => gardens(x, y, z) && reefAt(x, z) > .22 && clearOf(x, z, .8), 40)) { if (++deepState.tick % 8 === 0) yield;  const s = dice(.75, 1.7); anyOf3(clumps)[1].push([x, y - .1, z, dice(0, 6), s]); addRock({ x, y: y + .1, z, r: s * .95 }); }
   for (const [g, list] of clumps) { strew(g, livingMat, list, 56, 26); yield; }
   const singles = [branches(1, ...REEF[0]), branches(1.1, ...REEF[4]), fan3(1.3, ...REEF[2]), fan3(1.2, ...REEF[3]), brain(.6, 0xd8b45a, 0x6a5a2a), tubes(6, 1, ...REEF[1]), anemone(.35, ...REEF[5]), table(.8, .5, ...REEF[6])].map(g => [g, []]);
-  for (const [x, y, z] of sow(520, ...WHOLE, (x, y, z) => gardens(x, y, z) && reefAt(x, z) > -.25, 30)) { if (++deepState.tick % 8 === 0) yield; anyOf3(singles)[1].push([x, y, z, dice(0, 6), dice(.45, 1.15)]); }
+  for (const [x, y, z] of sow(2600, ...WHOLE, (x, y, z) => gardens(x, y, z) && reefAt(x, z) > -.25, 30)) { if (++deepState.tick % 8 === 0) yield; anyOf3(singles)[1].push([x, y, z, dice(0, 6), dice(.45, 1.15)]); }
   for (const [g, list] of singles) { strew(g, livingMat, list, 40, 34); yield; }
   // Arches grown over with coral, to swim through.
-  for (const [ax, az, span, high, turn] of [[-636, -22, 8, 5, .3], [-646, -70, 10, 6.4, 1.2], [-652, 24, 9, 6, -.5], [-659, -110, 8, 5, .9], [-789, 12, 7, 5, .4], [-746, -112, 8, 5, 2], [-946, -50, 9, 5.5, .2], [-685, 47, 8, 5, 1.7]]) {
+  for (const [ax, az, span, high, turn] of [[-636, -22, 8, 5, .3], [-646, -70, 10, 6.4, 1.2], [-652, 24, 9, 6, -.5], [-659, -110, 8, 5, .9], [-789, 12, 7, 5, .4], [-746, -112, 8, 5, 2], [-946, -50, 9, 5.5, .2], [-685, 47, 8, 5, 1.7], [-641, -46, 12, 8, .8], [-650, -2, 14, 9, 2.4], [-862, 60, 10, 6, 1.1]].map(([x, z, ...a]) => [lakeX(x), lakeZ(z), ...a])) {
     const P = [], R = [], cx = Math.cos(turn), sz = Math.sin(turn), base = Math.min(valeFloor(ax - cx * span / 2, az - sz * span / 2), valeFloor(ax + cx * span / 2, az + sz * span / 2)); for (let i = 0; i <= 14; i++) { const q = i / 14 * Math.PI, k = Math.cos(q); P.push(V(-k * span / 2 * cx, Math.sin(q) * high - 1.2 * Math.abs(k) ** 6 + deepLump(i * .6, ax, 0) * .25, -k * span / 2 * sz + deepLump(ax, i * .7, 0) * .35)); R.push(1.35 - .55 * Math.sin(q) + deepLump(i, 2, az) * .18); }
     const list = [limbOf(P, R, 10, reefTint, false)]; for (let i = 0; i < 46; i++) { if (++deepState.tick % 8 === 0) yield; const k = dice(1, 13), j = Math.floor(k), p = P[j].clone().lerp(P[j + 1], k - j), d = V(dice(-1, 1), dice(-.3, 1), dice(-1, 1)).normalize(); p.addScaledVector(d, R[j] * .85); list.push(anyOf3([() => branches(dice(.9, 1.6), ...anyOf3(REEF)), () => fan3(dice(1.1, 1.9), ...anyOf3(REEF)), () => brain(dice(.35, .75), ...anyOf3(REEF)), () => tubes(4, dice(.7, 1.3), ...anyOf3(REEF)), () => anemone(.42, ...anyOf3(REEF)), () => table(dice(.5, .9), .35, ...anyOf3(REEF))])().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d)).translate(p.x, p.y, p.z)); }
     place3(fuse(list), livingMat, ax, base, az, 60); for (let i = 0; i < 14; i += 2) addRock({ x: ax + P[i].x, y: base + P[i].y, z: az + P[i].z, X: ax + P[i + 2].x, Y: base + P[i + 2].y, Z: az + P[i + 2].z, r: R[i + 1] * .92 }); yield;
   }
   // Sea grass on the sand.
   { const g = fuse(Array.from({ length: 9 }, (_, i) => { const h = dice(.45, 1), a = dice(0, 6), r = dice(0, .3), b = new THREE.PlaneGeometry(.075, h, 1, 3).translate(0, h / 2, 0), p = b.attributes.position; for (let k = 0; k < p.count; k++) { const t = p.getY(k) / h; p.setX(k, p.getX(k) * (1 - t * .75)); p.setZ(k, t * t * .16); } b.rotateY(a).translate(Math.cos(a * 3) * r, 0, Math.sin(a * 3) * r); b.computeVertexNormals(); const n = b.attributes.normal; for (let k = 0; k < n.count; k++) n.setXYZ(k, 0, 1, 0); return tinge(b, (x, y) => mix2(0x2f5a34, 0xa8c860, y)); })), list = [];
-    for (const [x, y, z] of sow(3200, ...WHOLE, (x, y, z) => y > -15 && y < -1.4 && deepLump((x - VALE_WAS) * .13 + 9, 0, z * .13) > -.05 && reefAt(x, z) < .7 && slopeAt(x, z) < .7, 12)) { if (++deepState.tick % 8 === 0) yield; list.push([x, y - .03, z, dice(0, 6), dice(.7, 1.5)]); }
+    for (const [x, y, z] of sow(8200, ...WHOLE, (x, y, z) => y > -15 && y < -1.4 && deepLump((x - VALE_WAS) * .13 + 9, 0, z * .13) > -.05 && reefAt(x, z) < .7 && slopeAt(x, z) < .7, 12)) { if (++deepState.tick % 8 === 0) yield; list.push([x, y - .03, z, dice(0, 6), dice(.7, 1.5)]); }
     strew(g, deepMaterial({ vertexColors: true, side: THREE.DoubleSide, grain: 0, sway: .16, high: 1, reach: 34 }), list, 34, 34); yield; }
   // The kelp forest: whole trees of weed, from the slope up towards the light.
   { const H = 15, P = Array.from({ length: 11 }, (_, i) => V(Math.sin(i * .9) * .16, i / 10 * H, Math.cos(i * .7) * .16)), leaf = [limbOf(P, P.map((_, i) => .07 - i * .004), 4, (x, y) => mix2(0x4a4a1e, 0x8a7a2c, y / H))];
     for (let i = 0; i < 40; i++) { const y = .8 + i / 40 * (H - .8), a = i * 2.4, l = 1.15 + .5 * Math.sin(i * 1.7) - (y / H) ** 4 * .4, b = new THREE.PlaneGeometry(l, .22, 3, 1).translate(l / 2, 0, 0), p = b.attributes.position; for (let k = 0; k < p.count; k++) { const t = p.getX(k) / l; p.setY(k, p.getY(k) * (1 - t * .8) * (.6 + t) + t * .5 - t * t * .75); p.setZ(k, Math.sin(t * 5 + i) * .1); } b.rotateY(a).translate(Math.sin(y) * .1, y, 0); b.computeVertexNormals(); leaf.push(tinge(b, (x, Y) => mix2(0x5a6a24, 0xc0a23c, Y / H * .9 + .1 * Math.sin(i)))); }
-    const list = [], wood = (x, z) => deepLump((x - VALE_WAS) * .06 + 2, 0, z * .06 + 5); for (const [x, y, z] of sow(560, ...WHOLE, (x, y, z) => y < -15 && y > -50 && (x > -730 || deepLump((x - VALE_WAS) * .03, 7, z * .03) > .4) && wood(x, z) > .05 && clearOf(x, z, 2) && Math.hypot(x - SHIP.x, z - SHIP.z) > 15, 30)) { if (++deepState.tick % 8 === 0) yield;  const s = Math.min(dice(.65, 1.5), (-y - 3) / H); list.push([x, y - .2, z, dice(0, 6), V(.9 + s * .3, s, .9 + s * .3)]); }
+    const list = [], wood = (x, z) => deepLump((x - VALE_WAS) * .06 + 2, 0, z * .06 + 5); for (const [x, y, z] of sow(1500, ...WHOLE, (x, y, z) => y < -14 && y > -78 && (x > -845 || deepLump((x - VALE_WAS) * .03, 7, z * .03) > .4) && wood(x, z) > .05 && clearOf(x, z, 2) && Math.hypot(x - SHIP.x, z - SHIP.z) > 15 && Math.hypot(x - SHIP2.x, z - SHIP2.z) > 15, 30)) { if (++deepState.tick % 8 === 0) yield;  const s = Math.min(dice(.65, 1.5), (-y - 3) / H); list.push([x, y - .2, z, dice(0, 6), V(.9 + s * .3, s, .9 + s * .3)]); }
     strew(fuse(leaf), deepMaterial({ vertexColors: true, side: THREE.DoubleSide, grain: .07, rough: .2, sway: 1.1, high: H }), list, 64, 26); yield; }
-  yield* buildWreck(bigMat); yield* buildDrowned(bigMat, rockMat); yield* buildDark(bigMat, rockMat);
+  yield* buildWreck(bigMat, SHIP); yield* buildWreck(bigMat, SHIP2); yield* buildDrowned(bigMat, rockMat); yield* buildDark(bigMat, rockMat);
 }
 // ----- The ship: a round-bellied trader, lying on her side against the slope -----
-function* buildWreck(mat) {
+function* buildWreck(mat, SHIP) {
   const L = 19, half = 3.3, high = 4.6, wood = (x, y, z) => mix2(mix2(0x4a3826, 0x6a5236, .5 + .5 * Math.sin(Math.floor((y + 9) * 2.6) * 2.2)), 0x5a7058, smooth(deepLump(x * .6, y * .6, z * .6), .2, 1.1) * .7), skin = (t, q) => { const w = half * Math.pow(Math.sin(Math.PI * (.06 + .9 * t)), .55), sheer = high * (.86 + .5 * (t * 2 - 1) ** 2 * .7), a = q * Math.PI / 2; return V((t - .5) * L * (1 + .08 * q), sheer * Math.pow(1 - Math.cos(a), .75), w * Math.sin(a) ** .7); };
   const list = [], T = 22, G = 9; for (const s of [-1, 1]) { const pos = [], idx = []; for (let i = 0; i <= T; i++) for (let j = 0; j <= G; j++) { const p = skin(i / T, j / G); pos.push(p.x, p.y, p.z * s); }
     for (let i = 0; i < T; i++) for (let j = 0; j < G; j++) { const gone = s > 0 && Math.hypot((i - 13) / 3.2, (j - 5) / 2.6) < 1 || (deepLump(i * .62 + s * 7, j * .9, 1) > .85 || deepLump(i * 3.1, j * 4.7, s * 5) > 1.25) && j > 1; if (gone) continue; const a = i * (G + 1) + j; idx.push(a, a + 1, a + G + 1, a + 1, a + G + 2, a + G + 1); }
@@ -456,7 +459,7 @@ function* buildWreck(mat) {
   const c = V(-.8, 1.9, 0).applyMatrix4(at); deepHides.push({ x: SHIP.x + c.x, y: y + c.y, z: SHIP.z + c.z, r: 2.5, kind: 'wreck' });
 }
 // ----- Twilight: bones, and a temple older than the lake -----
-const LYING = { x: -701, z: -46, turn: 1.25 }, TEMPLE = { x: -784, z: -141, turn: .5 };
+const LYING = { x: lakeX(-701), z: lakeZ(-46), turn: 1.25 }, TEMPLE = { x: lakeX(-784), z: lakeZ(-141), turn: .5 };
 function* buildDrowned(mat, rockMat) {
   const bone = (x, y, z) => mix2(0xa8a48e, 0x5e665e, .35 + deepLump(x * .7, y * .7, z * .7) * .4), list = [], c = Math.cos(LYING.turn), s = Math.sin(LYING.turn), g0 = valeFloor(LYING.x, LYING.z), world = p => { const x = LYING.x + p.x * c + p.z * s, z = LYING.z - p.x * s + p.z * c; return V(x, 0, z); }, bed = p => { const w = world(p); return valeFloor(w.x, w.z) - g0; };
   for (let i = 0; i < 26; i++) { const x = -17 + i * 1.5, r = 1.05 * Math.sin((i + 5) / 34 * Math.PI) + .18, y = bed(V(x, 0, 0)) + r * .5; list.push(tinge(new THREE.CylinderGeometry(r * .8, r * .8, 1.05, 8).rotateZ(1.57).translate(x, y, 0), bone), block(.3, r * 1.5, .22, x, y + r * 1.2, 0, 0x8c8a78, 0, 0, dice(-.3, .1)), block(.4, .24, r * 3, x, y, 0, 0x8c8a78, dice(-.12, .12))); }
@@ -472,26 +475,26 @@ function* buildDrowned(mat, rockMat) {
   [-8, -4, 0, 4, 8].forEach((x, i) => { column(x, -5, [9, 9, 9, 3.2, 6][i], i < 3); column(x, 5, [4.6, 9, 2.2, 9, 9][i], i === 1 || i > 2); }); T.push(block(9.4, 1.2, 2, -4, 11.1, -5, 0x7e827a), block(5.4, 1.2, 2, 6, 11.1, 5, 0x7e827a)); solid(-8, 11.1, -5, 0, 11.1, -5, 1); solid(4, 11.1, 5, 8, 11.1, 5, 1);
   for (const [x, z, a] of [[3, -2.5, .6], [-2, 9.5, -.4], [12, 1, 1.9]]) { const h = 6, y = valeFloor(TEMPLE.x + x, TEMPLE.z + z) - ty; T.push(tinge(new THREE.CylinderGeometry(.72, .82, h, 10, 4).rotateZ(1.57).rotateY(a).translate(x, Math.max(y, Math.abs(x) < 9 && Math.abs(z) < 6 ? 1.2 : -9) + .6, z), pale)); }
   place3(fuse(T).rotateY(TEMPLE.turn), mat, TEMPLE.x, ty, TEMPLE.z, 72); yield;
-  const face = (x, z, size, turn, tilt, roll, sink) => { turn += Math.atan2(valeFloor(x - 3, z) - valeFloor(x + 3, z), valeFloor(x, z - 3) - valeFloor(x, z + 3));      // they look out over the edge
+  const face = (x, z, size, turn, tilt, roll, sink) => { x = lakeX(x); z = lakeZ(z); turn += Math.atan2(valeFloor(x - 3, z) - valeFloor(x + 3, z), valeFloor(x, z - 3) - valeFloor(x, z + 3));      // they look out over the edge
     const g = new THREE.SphereGeometry(1, 34, 26), p = g.attributes.position, bump = (X, Y, x0, y0, w, h) => Math.exp(-(((X - x0) / w) ** 2) - ((Y - y0) / h) ** 2);
     for (let i = 0; i < p.count; i++) { let X = p.getX(i), Y = p.getY(i), Z = p.getZ(i); const f = smooth(Z, .1, .75), ax = Math.abs(X); let d = f * (.30 * bump(X, Y, 0, -.02, .11, .28) + .13 * bump(X, Y, 0, -.2, .17, .09) + .10 * bump(ax, Y, .3, .26, .26, .08) - .17 * bump(ax, Y, .31, .1, .16, .09) + .10 * bump(ax, Y, .31, .09, .12, .045) + .12 * bump(X, Y, 0, -.42, .24, .05) + .10 * bump(X, Y, 0, -.53, .2, .05) - .10 * bump(X, Y, 0, -.475, .27, .02) + .08 * bump(X, Y, 0, -.75, .2, .13)); const jaw = 1 - .24 * smooth(-Y, .15, 1); p.setXYZ(i, X * .8 * jaw * (1 + (Y > .42 ? .08 : 0)), Y * 1.14 + (Y > .42 ? .05 : 0), Z * .9 + d); }
     g.computeVertexNormals(); tinge(g, (X, Y, Z, nx, ny, nz) => mix2(0x949588, 0x505a56, .35 + deepLump(X * 4, Y * 4, Z * 4) * .3 - ny * .1 + (Y > .5 ? .25 : 0))); const y = valeFloor(x, z) + size * (.75 - sink); place3(plain3(g.scale(size, size, size).rotateZ(roll).rotateX(tilt).rotateY(turn)), mat, x, y, z, 72); addRock({ x, y, z, r: size * .92 }); };
   face(-775, -124, 3.4, .3, -.35, .45, .3); yield; face(-797, -152, 2.6, -.5, -.9, -.3, .35); yield; face(-812, -78, 7.5, .1, -.3, -.22, .3); yield;
   // Cold springs, and the few small things that make their own light down here.
-  const mounds = [], vents = [[-804, -128], [-808, -124], [-801, -131], [-816, -58], [-812, -54], [-734, -70], [-730, -66]]; for (const [x, z] of vents) { const y = valeFloor(x, z), h = 2 + dice(0, 1.8); mounds.push(limbOf([V(0, -.5, 0), V(.1, h * .5, .1), V(0, h, -.1), V(0, h * .9, -.1), V(0, h * .4, 0)], [1.3, .8, .5, .3, .2], 8, (X, Y) => mix2(0x4a4e52, 0xc4d4d0, smooth(Y, h * .55, h) * .8), false).translate(x + 770, y, z + 100)); addRock({ x, y, z, X: x, Y: y + h - .3, Z: z, r: .8 }); }
-  place3(fuse(mounds), mat, -770, 0, -100, 200);
+  const mounds = [], vents = [[-804, -128], [-808, -124], [-801, -131], [-816, -58], [-812, -54], [-734, -70], [-730, -66]].map(([x, z], i) => [lakeX(x) + (i % 3) * 3, lakeZ(z)]); for (const [x, z] of vents) { const y = valeFloor(x, z), h = 2 + dice(0, 1.8); mounds.push(limbOf([V(0, -.5, 0), V(.1, h * .5, .1), V(0, h, -.1), V(0, h * .9, -.1), V(0, h * .4, 0)], [1.3, .8, .5, .3, .2], 8, (X, Y) => mix2(0x4a4e52, 0xc4d4d0, smooth(Y, h * .55, h) * .8), false).translate(x - lakeX(-770), y, z - lakeZ(-100))); addRock({ x, y, z, X: x, Y: y + h - .3, Z: z, r: .8 }); }
+  place3(fuse(mounds), mat, lakeX(-770), 0, lakeZ(-100), 200);
   const lamp = fuse([limbOf([V(0, -.1, 0), V(.04, .35, 0), V(0, .75, .05)], [.02, .016, .012], 4, 0x24404a), tinge(new THREE.SphereGeometry(.13, 7, 5).scale(1, .8, 1).translate(0, .8, .05), 0xffffff), ...Array.from({ length: 5 }, (_, i) => limbOf([V(Math.cos(i * 1.26) * .08, .74, .05 + Math.sin(i * 1.26) * .08), V(Math.cos(i * 1.26) * .17, .55, .05 + Math.sin(i * 1.26) * .17)], [.014, .006], 3, 0xb0e0ff))]), spot = lamp.attributes.color, glowing = new Float32Array(spot.count); for (let i = 0; i < spot.count; i++) glowing[i] = spot.getX(i) > .4 ? 1 : .04; lamp.setAttribute('aGlow', new THREE.BufferAttribute(glowing, 1));
-  for (const [hue, n] of [[0x2fd0ff, 46], [0x8a6cff, 30], [0x4affc0, 26]]) { const list = []; for (const [x, y, z] of sow(Math.ceil(n / 4), ...WHOLE, (x, y, z) => y < -58 && y > -112 && deepLump(x * .2, n, z * .2) > .3, 60)) for (let i = 0; i < 4; i++) { const X = x + dice(-1.1, 1.1), Z = z + dice(-1.1, 1.1); list.push([X, valeFloor(X, Z), Z, dice(0, 6), dice(.35, 1.05)]); } strew(lamp, deepMaterial({ vertexColors: true, glow: hue, spots: true, grain: 0, sway: .08, high: .8 }), list, 60, 60); } yield;
+  for (const [hue, n] of [[0x2fd0ff, 150], [0x8a6cff, 100], [0x4affc0, 90]]) { const list = []; for (const [x, y, z] of sow(Math.ceil(n / 4), ...WHOLE, (x, y, z) => y < -110 && y > -270 && deepLump(x * .2, n, z * .2) > .3, 60)) for (let i = 0; i < 4; i++) { const X = x + dice(-1.1, 1.1), Z = z + dice(-1.1, 1.1); list.push([X, valeFloor(X, Z), Z, dice(0, 6), dice(.35, 1.05)]); } strew(lamp, deepMaterial({ vertexColors: true, glow: hue, spots: true, grain: 0, sway: .08, high: .8 }), list, 60, 60); } yield;
 }
 // ----- The black: chimneys, chains, and stones older than people -----
 function* buildDark(mat, rockMat) {
   const stack = (h, k) => { const P = [], R = []; for (let i = 0; i <= 9; i++) { const t = i / 9; P.push(V(deepLump(t * 3, k, 0) * .5 * t * 2, t * h - .8, deepLump(k, t * 3, 4) * .5 * t * 2)); R.push((1.9 - 1.25 * t ** .7) * (1 + .22 * deepLump(i * 1.7, k, 2)) * h / 13); } R.push(R[9] * .6); P.push(P[9].clone().add(V(0, -.7, 0))); return limbOf(P, R, 9, (x, y, z) => mix2(0x3c3a40, 0x7a6a58, .3 + deepLump(x, y * 1.4, z) * .4 + smooth(y, h * .8, h) * .4), false); };
-  const kinds = [stack(13, 1), stack(18, 5), stack(9, 9)].map(g => [fuse([g]), []]), high = [13, 18, 9];
-  for (const [x, y, z] of sow(34, -912, -800, -145, -48, (x, y, z) => y < -112 && slopeAt(x, z) < 1.1 && clearOf(x, z, 3) && Math.hypot(x + 840, z + 96) > 15 && Math.hypot(x + 1030, z + 98) > 11, 60)) { if (++deepState.tick % 8 === 0) yield;  const i = Math.floor(dice(0, 2.99)), s = dice(.7, 1.25); kinds[i][1].push([x, y, z, 0, s]); addRock({ x, y, z, X: x, Y: y + (high[i] - 1.5) * s, Z: z, r: s * high[i] / 13 }); }
+  const E0 = VALE.pit, RING = { x: E0.x + 15, z: E0.z - 1 }; const kinds = [stack(13, 1), stack(18, 5), stack(9, 9)].map(g => [fuse([g]), []]), high = [13, 18, 9];
+  for (const [x, y, z] of sow(80, E0.x - 95, E0.x + 95, E0.z - 90, E0.z + 90, (x, y, z) => y < VALE.light.none - 8 && slopeAt(x, z) < 1.1 && clearOf(x, z, 3) && Math.hypot(x - RING.x, z - RING.z) > 15 && Math.hypot(x - DEEP_ONE.x, z - DEEP_ONE.z) > 30 && Math.hypot(x - sleeper.x, z - sleeper.z) > 16, 60)) { if (++deepState.tick % 8 === 0) yield;  const i = Math.floor(dice(0, 2.99)), s = dice(.7, 1.25); kinds[i][1].push([x, y, z, 0, s]); addRock({ x, y, z, X: x, Y: y + (high[i] - 1.5) * s, Z: z, r: s * high[i] / 13 }); }
   for (const [g, l] of kinds) { strew(g, mat, l, 60, 40); yield; }
   // Chains, each link as long as a man, running from the rim down to something in the middle.
   const link = plain3(tinge(new THREE.TorusGeometry(.62, .17, 6, 12).scale(1, 1.5, 1), (x, y, z) => mix2(0x3e3a38, 0x7a4e34, .4 + deepLump(x * 3, y * 3, z * 3) * .4))), links = [], E = VALE.pit;
-  for (const [q, r, up] of [[.4, 62, 6], [1.7, 60, 9], [2.9, 52, 5], [4.1, 60, 8], [5.3, 60, 7]]) { const a = V(E.x + Math.cos(q) * r, 0, E.z + Math.sin(q) * r); a.y = valeFloor(a.x, a.z) + 1; const b = V(-840 + Math.cos(q) * 5, 0, -96 + Math.sin(q) * 5); b.y = valeFloor(b.x, b.z) + up; const len = a.distanceTo(b), n = Math.floor(len / 1.42); let was = null;
+  for (const [q, r, up] of [[.4, 118, 6], [1.7, 115, 9], [2.9, 104, 5], [4.1, 115, 8], [5.3, 115, 7]]) { const a = V(E.x + Math.cos(q) * r, 0, E.z + Math.sin(q) * r); a.y = valeFloor(a.x, a.z) + 1; const b = V(RING.x + Math.cos(q) * 5, 0, RING.z + Math.sin(q) * 5); b.y = valeFloor(b.x, b.z) + up; const len = a.distanceTo(b), n = Math.floor(len / 1.42); let was = null;
     for (let i = 0; i <= n; i++) { const t = i / n, p = a.clone().lerp(b, t); p.y = Math.max(p.y - Math.sin(t * Math.PI) * 9, valeFloor(p.x, p.z) + .25); const d = b.clone().sub(a).normalize(); d.y -= Math.cos(t * Math.PI) * 9 * Math.PI / len; const way = Math.atan2(d.x, d.z), tip = Math.atan2(Math.hypot(d.x, d.z), d.y); links.push([p.x, p.y, p.z, way, 1, tip, 0, i & 1]); if (i % 4 === 0) { if (was) addRock({ x: was.x, y: was.y, z: was.z, X: p.x, Y: p.y, Z: p.z, r: .55 }); was = p; } }
     place3(plain3(tinge(boulder(3, 1, q * 9, .9), 0x55565a)), rockMat, a.x, a.y - 1, a.z, 60); addRock({ x: a.x, y: a.y - 1, z: a.z, r: 2.6 }); }
   { const flat = [], turned = links.filter(l => l[7]).map(l => l.slice(0, 7)), t = link.clone().rotateY(Math.PI / 2); flat.push(...links.filter(l => !l[7]).map(l => l.slice(0, 7))); strew(link, mat, flat, 60, 40); strew(t, mat, turned, 60, 40); } yield;
@@ -499,8 +502,8 @@ function* buildDark(mat, rockMat) {
   const marks = canvasTexture(64, (c, n) => { c.fillStyle = '#8c8c90'; c.fillRect(0, 0, n, n); for (let i = 0; i < 900; i++) { c.fillStyle = `rgba(${i % 2 ? '30,32,40' : '190,190,180'},.16)`; c.fillRect(Math.random() * n | 0, Math.random() * n | 0, 1 + (i % 3), 1); } c.fillStyle = '#34353c'; const dot = (x, y) => c.fillRect(Math.round(x), Math.round(y), 1, 1);
     for (let i = 0; i < 260; i++) { const a = i * .085, r = i * .046; dot(16 + Math.cos(a) * r, 14 + Math.sin(a) * r); dot(17 + Math.cos(a) * r, 14 + Math.sin(a) * r); } for (let i = 0; i < 90; i++) { const a = i / 90 * TURN; dot(47 + Math.cos(a) * 12, 15 + Math.sin(a) * 7); dot(47 + Math.cos(a) * 11.4, 15 + Math.sin(a) * 6.3); dot(47 + Math.cos(a) * 3, 15 + Math.sin(a) * 4.5); } c.fillRect(46, 13, 2, 5); for (let k = 0; k < 5; k++) for (let i = 0; i < 26; i++) dot(4 + k * 5 + Math.sin(i * .5 + k) * 1.6, 34 + i); for (let i = 0; i < 70; i++) { const a = i / 70 * TURN; dot(48 + Math.cos(a) * 11 * Math.sin(a * 3), 46 + Math.sin(a) * 11); } }, true);
   const stoneMat = deepMaterial({ map: marks, grain: .1, rough: .3 }), slabs = new THREE.BoxGeometry(2.4, 9, 1.5, 2, 6, 1), sp = slabs.attributes.position; for (let i = 0; i < sp.count; i++) { const t = sp.getY(i) / 9 + .5; sp.setX(i, sp.getX(i) * (1.1 - .35 * t)); sp.setZ(i, sp.getZ(i) * (1.15 - .4 * t)); } slabs.computeVertexNormals();
-  const ring = []; for (let i = 0; i < 11; i++) { const q = i / 11 * TURN, x = -840 + Math.cos(q) * 11.5, z = -96 + Math.sin(q) * 11.5, y = valeFloor(x, z), fell = i === 4 || i === 9; ring.push(fell ? [x, y + .5, z, -q + 1.2, 1, 1.45, 0] : [x, y + 3.6, z, Math.PI / 2 - q, 1, dice(-.1, .1), dice(-.12, .12)]); if (!fell) addRock({ x, y, z, X: x, Y: y + 7.6, Z: z, r: 1.05 }); }
-  strew(slabs, stoneMat, ring, 60, 60); const my = valeFloor(-840, -96); { const g = new THREE.CylinderGeometry(3.4, 4.2, 2.6, 9, 2), m = place3(g, stoneMat, -840, my + .4, -96, 60); addRock({ x: -840, y: my - 1, z: -96, r: 3.7 }); }
+  const ring = []; for (let i = 0; i < 11; i++) { const q = i / 11 * TURN, x = RING.x + Math.cos(q) * 11.5, z = RING.z + Math.sin(q) * 11.5, y = valeFloor(x, z), fell = i === 4 || i === 9; ring.push(fell ? [x, y + .5, z, -q + 1.2, 1, 1.45, 0] : [x, y + 3.6, z, Math.PI / 2 - q, 1, dice(-.1, .1), dice(-.12, .12)]); if (!fell) addRock({ x, y, z, X: x, Y: y + 7.6, Z: z, r: 1.05 }); }
+  strew(slabs, stoneMat, ring, 60, 60); const my = valeFloor(RING.x, RING.z); { const g = new THREE.CylinderGeometry(3.4, 4.2, 2.6, 9, 2), m = place3(g, stoneMat, RING.x, my + .4, RING.z, 60); addRock({ x: RING.x, y: my - 1, z: RING.z, r: 3.7 }); }
   // Dead things long as ships lie half in the silt: only the parts a small light can reach are ever seen.
   const D = []; for (let k = 0; k < 9; k++) { const x = -30 + k * 6.5, P = []; for (let j = 0; j <= 6; j++) { const a = j / 6 * 2.2; P.push(V(x + j * .3, 7.5 * (1 - Math.cos(a)) * .7 - 1, 6 * Math.sin(a) * (k % 2 ? 1 : -1))); } D.push(limbOf(P, P.map((_, j) => .6 - j * .06), 6, (X, Y, Z) => mix2(0x8a8878, 0x4c4e4c, .5 + deepLump(X, Y, Z) * .4))); } place3(fuse(D).rotateY(.7), mat, -872, valeFloor(-872, -104), -104, 60);
 }
@@ -556,7 +559,7 @@ function moveBubbles(dt, time) {
 
 // ----- Each frame -----
 const deepState = { tick: 0, work: null, was: false, near: 0, breath: 0, loops: {}, filter: null, warm: 0 }, deepHaze = new THREE.Color(), hazeAt = (y, out) => {      // the same colour of open water as in the shaders, for people and other ordinary things
-  const l = Math.pow(clamp(1 + y / 112, 0, 1), 2.6), a = smooth(l, 0, .19), b = smooth(l, .22, 1), k = smooth(l, 0, .07) * deepSun.value, one = (p, q, r) => { const c = p + (q - p) * a; return (c + (r - c) * b) * k; }; return out.setRGB(one(.0015, .006, .045), one(.0125, .092, .4), one(.036, .205, .44)); };
+  const l = Math.pow(clamp(1 - y / VALE.light.none, 0, 1), 2.6), a = smooth(l, 0, .19), b = smooth(l, .22, 1), k = smooth(l, 0, .07) * deepSun.value, one = (p, q, r) => { const c = p + (q - p) * a; return (c + (r - c) * b) * k; }; return out.setRGB(one(.0015, .006, .045), one(.0125, .092, .4), one(.036, .205, .44)); };
 function growDeep(ms) { if (deep.built) return; deepState.work ||= buildDeep(); const until = performance.now() + ms; while (performance.now() < until) if (deepState.work.next().done) { deep.built = true; deepState.work = null; break; } }
 const orb = (() => { const core = new THREE.Mesh(new THREE.IcosahedronGeometry(.085, 1), new THREE.MeshBasicMaterial({ color: 0xf2fdff, fog: false })); core.layers.set(1); return core; })();
 function lightHands(dt, time) {                        // every diver's spell: a small ball of light over the left hand
@@ -586,11 +589,11 @@ function updateDeep(dt, time) {
   // Breath rising from everybody who swims below.
   for (const f of [a, ...friends]) if (f.dive && inWater(f) < -.5 && !(f.down > 0 && f.limpK > .9)) { f.breathOut = (f.breathOut ?? 1) - dt * (.7 + Math.min(1.4, (f.speed || 0) * .3)); if (f.breathOut < 0) { f.breathOut = 2.4 + Math.random() * 1.6; blowBubbles(f, 4 + Math.floor(Math.random() * 5)); if (f === a) peal('drip1', .07, .32 + Math.random() * .12); } else if (f.speed > 3 && Math.random() < dt * 5) blowBubbles(f, 1); }
   if (!under) { if (deepState.tinted) untint(); return; }
-  camera.rotateZ(float3.roll); moveBubbles(dt, time); waterDome.position.copy(camera.position); waterRoof.position.set(camera.position.x, 0, camera.position.z); waterRoof.visible = y > -62; waterRays.visible = y > -44 && deepSun.value > .3; waterMotes.material.uniforms.uHigh.value = worldTarget.height;
+  camera.rotateZ(float3.roll); moveBubbles(dt, time); waterDome.position.copy(camera.position); waterRoof.position.set(camera.position.x, 0, camera.position.z); waterRoof.visible = y > -70; waterRays.visible = y > -44 && deepSun.value > .3; waterMotes.material.uniforms.uHigh.value = worldTarget.height;
   // Light on people: what is left of the day at their depth, and the spells.
   deepState.tinted = true; sky.visible = false; const l = deepLight(Math.min(inWater(a), 0)); hazeAt(y, deepHaze); scene.fog.color.copy(deepHaze); scene.fog.near = 5; scene.fog.far = 52; hemi.color.setRGB(.42 + .3 * l, .8 + .1 * l, 1); hemi.groundColor.setRGB(.10, .26, .36); hemi.intensity = 1.55 * l; sun.color.setRGB(1, .97, .82); sun.intensity = 2.3 * l * l; sunAt.copy(sunRay.value).multiplyScalar(16);
   candleLights.forEach((c, i) => { const s = spellLights.value[i]; c.intensity = s.w > .001 ? s.w * 5.2 : 0; if (s.w > .001) { c.position.set(s.x, s.y, s.z); c.color.copy(spellColor.value); c.distance = 12; c.decay = 1.2; } });
-  if (--deepState.near < 0) { deepState.near = 5; const c = camera.position, dark = y < -104 ? .55 : 1; for (const p of deepParts) p.m.visible = (p.x - c.x) ** 2 + (p.y - c.y) ** 2 + (p.z - c.z) ** 2 < (p.reach * dark + p.r + 2) ** 2; }
+  if (--deepState.near < 0) { deepState.near = 5; const c = camera.position, dark = y < -250 ? .55 : 1; for (const p of deepParts) p.m.visible = (p.x - c.x) ** 2 + (p.y - c.y) ** 2 + (p.z - c.z) ** 2 < (p.reach * dark + p.r + 2) ** 2; }
 }
 function untint() { deepState.tinted = false; sky.visible = true; for (const l of candleLights) l.color.set(0xff9a3c); }
 function deepDraw() {                                  // called from draw(): seen from above, a body under water shows faintly through it
