@@ -2,11 +2,15 @@
 // He keeps the court beyond the gateway. His swings are slow to start and can be blocked, stepped away
 // from, or turned aside with a well-timed guard; the leaping slam cannot be blocked, only avoided, and
 // sends a ring along the ground that must be jumped. Enough blows or good guards bring him to one knee.
-const BOSS_HP = 490, BOSS_HOME = [0, -121];
+// Once he burns with rage he also drives his sword into the floor and lets the dark pour out: three rings of black fire,
+// one after another. He is open to every blow while they run. (The fire round him: 22m-throne.js.)
+MOVES.bossFlood = { keys: [key(0, READY), key(.5, { r: [-.02, .62, .3], blade: [0, -.6, .8], t: [-.12, 0, 0], two: 1 }), key(1.2, { r: [-.02, .8, .3], blade: [0, -1, .12], t: [-.24, 0, 0], two: 1 }), key(1.38, { r: [-.02, .06, .44], blade: [0, -1, .1], t: [.55, 0, 0], y: -.26, two: 1, R: [-.9, .16, 1.25], L: [.35, .1, .95] }), key(4.1, { r: [-.02, .04, .44], blade: [0, -1, .1], t: [.62, 0, 0], y: -.28, two: 1, R: [-.9, .16, 1.25], L: [.35, .1, .95] }), key(4.7, READY)], length: 4.7, hit: [1.3, 1.5], damage: 20, reach: 2.6, heavy: true, crush: true };
+const FLOOD = [1.38, 2.43, 3.48];                      // when each ring starts: time enough to land and jump again
+const BOSS_HP = 620, BOSS_HOME = [0, -121];
 const boss = (() => {
-  const model = makeCharacter({ style: 'guard', armed: true, warden: true, skin: 0x8a7a72, hair: 0x1a1412, coat: 0x2a2426, accent: 0x4a1210, accent2: 0x2c2628, steel: 0x5b5a64, stern: -.1 });
+  const model = makeCharacter({ style: 'guard', armed: true, warden: true, skin: 0x8a7a72, hair: 0x1a1412, coat: 0x2a2426, accent: 0x4a1210, accent2: 0x2c2628, steel: 0x46444e, stern: -.1 });
   model.scale.setScalar(1.42); model.userData.sword.scale.set(1.7, 1.5, 1.7);
-  const b = makeActor(model, { x: BOSS_HOME[0], z: BOSS_HOME[1], boss: true, armed: true, girth: .95, hp: BOSS_HP, max: BOSS_HP, state: 'wait', clock: 0, cool: 1, poise: 100, vx: 0, vz: 0, talk: 0, words: '', stops: [], voice: 0, side: 1, stun: 0, gaze: 0, carry: null, tools: {}, rage: false, last: '' });
+  const b = makeActor(model, { x: BOSS_HOME[0], z: BOSS_HOME[1], boss: true, armed: true, girth: .95, hp: BOSS_HP, max: BOSS_HP, state: 'wait', clock: 0, cool: 1, poise: 100, vx: 0, vz: 0, talk: 0, words: '', stops: [], voice: 0, side: 1, stun: 0, gaze: 0, carry: null, tools: {}, rage: false, last: '', flood: 0, rings: 0 });
   b.vox = 'w'; b.woman = false; b.name = 'The Ashen Warden'; b.seen = {}; b.grief = b.moodFor = 0; b.tone = .92;
   b.group.add(model); scene.add(b.group); npcs.push(b); b.group.position.set(b.x, 0, b.z);
   return b;
@@ -15,18 +19,24 @@ const banner = (text, small = '') => { $('banner').innerHTML = ''; const b = doc
 const tell = text => { if (hero === mine) note(text); };       // a friend's news is not shown on this screen
 // A ring of dust and broken stone running out along the floor.
 const ringGeo = new THREE.RingGeometry(.9, 1, 40, 1).rotateX(-Math.PI / 2), waves = [];
+function ringMesh(from) { const m = new THREE.Mesh(from.geometry || merge(from), ringMesh.look ||= new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.layers.set(1); m.visible = false; m.frustumCulled = false; scene.add(m); return m; }
 const waveMeshes = [0, 1, 2].map(() => {
   const teeth = Array.from({ length: 110 }, (_, i) => { const a = i / 110 * 6.283, h = .55 + .45 * Math.abs(Math.sin(i * 7.3)); return paint(new THREE.ConeGeometry(.026, h * .16, 4).translate(Math.sin(a) * (.96 + .04 * Math.sin(i * 3)), h * .07, Math.cos(a) * (.96 + .04 * Math.sin(i * 3))), i % 3 ? 0xd8b088 : 0xff9a3c); });
-  const m = new THREE.Mesh(merge([paint(ringGeo.clone().translate(0, .012, 0), 0xffb35c), ...teeth]), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.layers.set(1); m.visible = false; m.frustumCulled = false; scene.add(m); return m;
+  return ringMesh([paint(ringGeo.clone().translate(0, .012, 0), 0xffb35c), ...teeth]);
 });
-function shockwave(x, z, reach) { if (net.host) toAll({ k: 'wave', x, z, r: reach }); waves.push({ x, z, r: .6, reach, hit: false }); if (waves.length > 3) waves.shift(); shake = Math.max(shake, 1); burst(V(x, .2, z), 0x9a8a78, 26, 4.5); }
+const darkMeshes = (() => {                            // and of black fire, burning at the root
+  const list = [paint(ringGeo.clone().translate(0, .02, 0), 0xff5a1a), paint(new THREE.RingGeometry(.8, .9, 40, 1).rotateX(-Math.PI / 2).translate(0, .01, 0), 0x5a0c08)];
+  for (let i = 0; i < 130; i++) { const a = i / 130 * 6.283, h = .2 + .13 * Math.sin(i * 5.1) + .05 * Math.sin(i * 2.3), r = .955 + .03 * Math.sin(i * 3), out = k => [Math.sin(a) * (r + k), 0, Math.cos(a) * (r + k)]; list.push(paint(new THREE.ConeGeometry(.03, h, 4).translate(0, h / 2, 0).translate(...out(-.02)), 0x0c0408), paint(new THREE.ConeGeometry(.021, h * .55, 4).translate(0, h * .275, 0).translate(...out(.025)), i % 3 ? 0xc81e08 : 0xff7a20)); }
+  const first = ringMesh(list); return [first, ringMesh(first), ringMesh(first)];
+})();
+function shockwave(x, z, reach, dark = false) { if (net.host) toAll({ k: 'wave', x, z, r: reach, b: dark ? 1 : 0 }); waves.push({ x, z, r: .6, reach, hit: false, dark }); if (waves.filter(w => w.dark === dark).length > 3) waves.splice(waves.findIndex(w => w.dark === dark), 1); shake = Math.max(shake, 1); burst(V(x, .2, z), dark ? 0xc82408 : 0x9a8a78, 26, 4.5); }
 function updateWaves(dt) {
   for (let i = waves.length - 1; i >= 0; i--) {
-    const w = waves[i]; w.r += dt * 8.5; const d = Math.hypot(hero.x - w.x, hero.z - w.z);
-    if (!w.hit && Math.abs(d - w.r) < .4 && hero.y < .22 && hero.down <= 0 && !slippery()) { w.hit = true; hurt(hero, { x: w.x, z: w.z, y: 0, freeze: 0, kx: 0, kz: 0 }, 20, { crush: true }); }
+    const w = waves[i]; w.r += dt * (w.dark ? 7.2 : 8.5); const d = Math.hypot(hero.x - w.x, hero.z - w.z);
+    if (!w.hit && Math.abs(d - w.r) < .4 && hero.y < .22 && hero.down <= 0 && !slippery()) { w.hit = true; hurt(hero, { x: w.x, z: w.z, y: 0, freeze: 0, kx: 0, kz: 0 }, w.dark ? 17 : 20, { crush: true }); }
     if (w.r > w.reach) waves.splice(i, 1);
   }
-  waveMeshes.forEach((m, i) => { const w = waves[i]; m.visible = !!w; if (w) { m.position.set(w.x, .08, w.z); const fade = 1 - smooth(w.r, w.reach * .6, w.reach); m.scale.set(w.r, 2.6 * fade + .05, w.r); } });
+  for (const dark of [false, true]) (dark ? darkMeshes : waveMeshes).forEach((m, i) => { const w = waves.find(w => w.dark === dark && !i--); m.visible = !!w; if (w) { m.position.set(w.x, .08, w.z); const fade = 1 - smooth(w.r, w.reach * .6, w.reach); m.scale.set(w.r, (dark ? 1.75 : 2.6) * fade + .05, w.r); } });
 }
 function staggerBoss(b, amount) {
   if (b.state !== 'fight') return;
@@ -42,13 +52,13 @@ function bossFalls(from) {
 }
 const bossSay = i => { speak(boss, 'boss.w.' + i, true); if (net.host) toAll({ k: 'boss', i }); };
 function resetBoss() {
-  Object.assign(boss, { x: BOSS_HOME[0], z: BOSS_HOME[1], hp: BOSS_HP, poise: 100, state: 'wait', angry: false, move: null, rage: false, drawn: false, heading: 0, vx: 0, vz: 0, y: 0, vy: 0, kx: 0, kz: 0 });
+  Object.assign(boss, { x: BOSS_HOME[0], z: BOSS_HOME[1], hp: BOSS_HP, poise: 100, state: 'wait', angry: false, move: null, rage: false, flood: 0, rings: 0, drawn: false, heading: 0, vx: 0, vz: 0, y: 0, vy: 0, kx: 0, kz: 0 });
   portcullis.shut = false; waves.length = 0;
 }
 function thinkBoss(b, dt) {
   if (b.rampage) return thinkLoose(b, dt);
   const dx = hero.x - b.x, dz = hero.z - b.z, d = Math.hypot(dx, dz) || .01, toHero = Math.atan2(dx, dz), inCourt = hero.y < 5 && hero.z < ARENA.near - 3.5 && Math.abs(hero.x) < ARENA.half;
-  const pace = b.rage ? 1.22 : 1; let vx = 0, vz = 0;
+  const pace = b.rage ? 1.26 : 1.05; let vx = 0, vz = 0;
   b.clock -= dt; b.down = b.state === 'wait' || b.state === 'reel' ? 1 : 0;      // kneeling is drawn like being down, though he can be hit
   if (b.state === 'wait') {
     b.angry = false; if (inCourt && hero.down <= 0) { b.state = 'rise'; b.clock = 2.4;
@@ -62,7 +72,7 @@ function thinkBoss(b, dt) {
   else if (b.state === 'fight') {
     if (hero.down > 0) { turnTo(b, toHero, dt * 2); b.plan = null; }              // he waits; the player wakes outside
     else {
-      if (!b.rage && b.hp < b.max * .5 && !b.move) { b.rage = true; b.state = 'roar'; b.clock = 1.5; shockwave(b.x, b.z, 7); shout('The Warden burns with rage'); bossSay(2); }
+      if (!b.rage && b.hp < b.max * .6 && !b.move) { b.rage = true; b.flood = 0; b.state = 'roar'; b.clock = 1.5; shockwave(b.x, b.z, 7); shout('The Warden burns with rage'); bossSay(2); }
       const m = b.move && MOVES[b.move];
       if (m) {
         const winding = b.t < (m.hit?.[0] ?? 0) - .12; if (winding) turnTo(b, toHero, dt * 4.5 * pace);
@@ -75,18 +85,22 @@ function thinkBoss(b, dt) {
           if (b.t > .28 && !b.sprung) { b.sprung = true; b.vy = 5.6; const go = clamp(d - 1.6, 0, 6.5); b.fly = [dx / d * go / .82, dz / d * go / .82]; }
           if (b.y > 0 && b.fly) { vx = b.fly[0]; vz = b.fly[1]; }
           if (b.t > 1.05 && !b.landedHit) { b.landedHit = true; shockwave(b.x + Math.sin(b.heading) * 1.4, b.z + Math.cos(b.heading) * 1.4, b.rage ? 11 : 8); }
+        } else if (b.move === 'bossFlood') {
+          if (b.t < 1.2 && Math.random() < dt * 26) burst(V(b.x + (Math.random() - .5) * 2, .1 + Math.random(), b.z + (Math.random() - .5) * 2), 0x8a1408, 2, 1.4);
+          if (b.t > FLOOD[b.rings]) { b.rings++; shockwave(b.x + Math.sin(b.heading) * .9, b.z + Math.cos(b.heading) * .9, 14, true); }
         } else if (winding && b.t > .25 && d > 2.2) { vx = dx / d * 2.4; vz = dz / d * 2.4; }
       } else {
-        turnTo(b, toHero, dt * 5); b.cool -= dt * pace;
+        turnTo(b, toHero, dt * 5); b.cool -= dt * pace; b.flood -= dt;
         const near = 2.6;
         if (d > near + .5) { const s = (d > 7 ? 3.3 : 2.1) * pace; [vx, vz] = steer(b, hero.x, hero.z, s); }
         else { if (Math.random() < dt * .4) b.side = -b.side; vx = dz / d * b.side * 1.1 - (d < 1.9 ? dx / d : 0); vz = -dx / d * b.side * 1.1 - (d < 1.9 ? dz / d : 0); }
-        if (b.cool <= 0) {
+        if (b.rage && b.flood <= 0 && b.cool <= 0 && d < 11) { start(b, 'bossFlood'); b.rings = 0; b.last = ''; b.flood = 13 + Math.random() * 4; b.cool = .9; shout('The dark pours out: jump the rings'); }
+        else if (b.cool <= 0) {
           const pick = d > 6 ? (Math.random() < .5 ? 'bossRush' : 'bossSlam') : d > 3.7 ? (Math.random() < .45 ? 'bossSlam' : null) : ['bossCut', 'bossCut', 'bossChop', 'bossSlam'][Math.floor(Math.random() * 4)];
           if (pick && pick !== (b.last === 'bossSlam' && 'bossSlam')) {
             start(b, pick, pace * (pick === 'bossSlam' ? 1 / pace : 1)); b.last = pick; b.sprung = b.landedHit = false; b.fly = null;
-            b.queued = pick === 'bossCut' && Math.random() < (b.rage ? .85 : .6);
-            b.cool = (b.rage ? .7 : 1.15) + Math.random() * .9;
+            b.queued = pick === 'bossCut' && Math.random() < (b.rage ? .85 : .65);
+            b.cool = (b.rage ? .6 : .95) + Math.random() * .8;
           } else if (pick) b.last = '';
         }
       }

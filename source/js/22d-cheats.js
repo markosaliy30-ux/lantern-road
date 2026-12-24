@@ -192,6 +192,7 @@ function charmPose(a, dt, time) {
   if (size > 1.6 && a.y === 0 && a.speed > .5) { const s = Math.floor(a.phase / Math.PI); if (s !== a.trod) { a.trod = s; const d = Math.hypot(a.x - mine.x, a.z - mine.z); shake = Math.max(shake, .3 * clamp(1 - d / 25, 0, 1)); burst(V(a.x, (a.base || 0) + .1, a.z), 0x9a8462, 10, 2.6); peal('land', .28 * clamp(1 - d / 40, 0, 1), .55); } }
   if (a.swift && a.y < .5 && a.speed > 2.4 || a.fly && a.speed > 3.4) windLines(a, dt);
   if (a.might || a.armed3) bearArms(a, dt, time);
+  for (const f of POSES) f(a, dt, time);
 }
 // Wind drawn as thin pale lines, streaming back past a runner.
 let gale = null;

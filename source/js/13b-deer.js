@@ -75,6 +75,7 @@ for (const [x, z, herd] of [[-38, 14, ['stag', 'doe', 'doe', 'fawn']], [44, -8, 
 function updateDeer(dt, time) {
   const threats = [hero, ...npcs.filter(n => n.angry || n.scared > 0)];
   deer.forEach((d, i) => {
+    if (felledDeer(d, dt)) return;                      // hook: bow (22o-bow.js)
     const away = Math.hypot(d.x - hero.x, d.z - hero.z);
     d.group.visible = away < 78 && !hidden(d.x, d.z, .9, 1.7);
     d.mesh.onAway(Math.hypot(d.x - camera.position.x, d.z - camera.position.z));
@@ -88,7 +89,7 @@ function updateDeer(dt, time) {
     let want = 0, steerTo = d.heading;
     if (d.scare > 0) {
       const a = Math.atan2(d.x - d.from.x, d.z - d.from.z) + Math.sin(time * 1.3 + i) * .35;
-      d.act = 'flee'; want = d.kind === 'fawn' ? 7.4 : 8.6; steerTo = a;
+      d.act = 'flee'; want = d.kind === 'fawn' ? 7.4 : d.wounds ? 6.2 : 8.6; steerTo = a;
       if (Math.max(Math.abs(d.x), Math.abs(d.z)) > HALF - 5) steerTo = Math.atan2(-d.x, -d.z) + (i % 2 ? .9 : -.9);   // turn along the hills
       d.home = [clamp(d.x, -HALF + 12, HALF - 12), clamp(d.z, -HALF + 12, HALF - 12)];
       if (Math.abs(d.home[0]) < 16) d.home[0] = d.home[0] < 0 ? -30 : 30;     // settle well away from the road

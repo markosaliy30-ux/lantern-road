@@ -58,10 +58,15 @@ aside(1313, () => {
     box('stone', 2, .5, 2, x, .25, z, grey()); round(.78, .7, h, x, .5 + h / 2, z, DARK, 12); solids.push([x, z, 1.05]);
     if (h > 5) { box('stone', 1.9, .5, 1.9, x, h + .7, z, grey()); } else { const g = new THREE.CylinderGeometry(.68, .7, 2.2, 12).rotateZ(Math.PI / 2).rotateY(1 + x).translate(x + Math.sign(x) * 3.4, .66, z + 1.2); put('stone', g, DARK); solids.push([x + Math.sign(x) * 3.4, z + 1.2, 1]); }
   }
-  // The dais and the empty throne.
-  box('stone', 9, .16, 4, 0, .08, ARENA.far + 3.2, grey()); box('stone', 2.4, 1, 1.6, 0, .55, ARENA.far + 2.2, 0x6a6470); box('stone', 2.4, 4.4, .5, 0, 2.2, ARENA.far + 1.5, 0x5a5460);
-  for (const e of [-1, 1]) { box('stone', .45, 1.9, 1.6, e * 1.15, .95, ARENA.far + 2.2, 0x5a5460); put('stone', new THREE.ConeGeometry(.3, 1.5, 4).rotateY(.785).translate(e * 1, 5.1, ARENA.far + 1.5), 0x5a5460); } put('stone', new THREE.ConeGeometry(.42, 2.3, 4).rotateY(.785).translate(0, 5.4, ARENA.far + 1.5), 0x5a5460);
-  box('plain', 1.6, .08, 1.2, 0, 1.08, ARENA.far + 2.3, 0x5a1614); box('plain', 1.5, 2.2, .06, 0, 2.4, ARENA.far + 1.78, 0x5a1614); solids.push([0, ARENA.far + 2.2, 1.6]);
+  // The dais and the empty throne: two steps, a seat a man can fill, and a back far too tall for anybody. (Who sits there: 22m-throne.js.)
+  { const F = ARENA.far, pale = 0x6a6470, dim = 0x5a5460, red = 0x5a1614, spike = (r, h, x, y, z, lean = 0, c = dim) => put('stone', new THREE.ConeGeometry(r, h, 4).rotateY(.785).translate(0, h / 2, 0).rotateZ(lean).translate(x, y, z), c);
+    box('stone', 9, .16, 4, 0, .08, F + 3.2, grey()); box('stone', 4.6, .3, 3.5, 0, .15, F + 2.6, pale); box('stone', 3.4, .46, 2.9, 0, .23, F + 2.3, dim); box('stone', 1.7, .84, 1.5, 0, .42, F + 2.1, pale); box('stone', 2.5, 4.9, .5, 0, 2.45, F + 1.5, dim);
+    for (const e of [-1, 1]) {
+      box('stone', .42, 1.18, 1.35, e * .7, .59, F + 2.12, dim); box('stone', .5, .12, 1.5, e * .7, 1.2, F + 2.14, pale); put('stone', new THREE.OctahedronGeometry(.17).translate(e * .7, 1.4, F + 2.78), 0x7a2a1c);
+      box('stone', .62, 3.5, .7, e * 1.42, 1.75, F + 1.5, pale); box('stone', .74, .16, .82, e * 1.42, 3.5, F + 1.5, dim); spike(.32, 1.9, e * 1.42, 3.55, F + 1.5, -e * .1);
+      spike(.26, 2.1, e * .95, 4.8, F + 1.5, -e * .22); spike(.27, 2.6, e * .5, 4.85, F + 1.5, -e * .1); box('plain', .09, 3.4, .08, e * .62, 2.9, F + 1.78, 0x3a3238);
+    }
+    spike(.4, 3.4, 0, 4.7, F + 1.5); put('plain', new THREE.OctahedronGeometry(.26).scale(1, 1.5, .5).translate(0, 4.2, F + 1.76), 0x8a2014); box('plain', 1.02, .08, 1.1, 0, .87, F + 2.28, red); box('plain', 1.06, 2.7, .16, 0, 2.2, F + 1.82, red); box('plain', 1.5, .02, 2.2, 0, .472, F + 2.7, red); box('plain', 1.5, .02, .56, 0, .312, F + 4.05, red); solids.push([0, F + 2.2, 1.6]); }
   // Fire bowls (their flames are drawn with the lanterns), and swords left by those who tried before.
   for (const l of lanterns) if (l.big && l.at.y < 2) { round(.16, .12, 1.1, l.at.x, .55, l.at.z, 0x4a4650, 7); put('plain', new THREE.CylinderGeometry(.5, .22, .36, 9, 1, true).translate(l.at.x, 1.25, l.at.z), 0x2a2628); for (let i = 0; i < 5; i++) box('wood', .1, .1, .5, l.at.x + between(-.2, .2), 1.32, l.at.z + between(-.2, .2), 0x4a3a30, rand() * 3); }
   for (let i = 0; i < 11; i++) { const x = between(-17, 17), z = between(-134, -102), a = rand() * 6, g = merge([paint(new THREE.BoxGeometry(.06, .9, .02).translate(0, .4, 0), 0x8a8e94), paint(new THREE.BoxGeometry(.26, .04, .04).translate(0, .86, 0), 0x5a4a34), paint(new THREE.BoxGeometry(.035, .18, .035).translate(0, .96, 0), 0x3a2618)]); if (Math.hypot(x, z + 117) < 8) continue; put('plain', g.rotateX(between(-.35, .35)).rotateZ(between(-.4, .4)).rotateY(a).translate(x, 0, z)); }

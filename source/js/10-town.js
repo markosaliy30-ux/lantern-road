@@ -186,7 +186,7 @@ let houseTag = 0;
     for (let i = 0; i < 8; i++) put('roof', new THREE.CylinderGeometry(2.05 * (1 - (i + 1) / 8) + .03, 2.05 * (1 - i / 8) + .14, .66, 4, 1).rotateY(Math.PI / 4).translate(0, 10.95 + i * .6, 4.1), tint(0xb8b8cc, between(.75, .95)));
     box('plain', .07, 1, .07, 0, 16.1, 4.1, 0, 0, 0xc9a23c); box('plain', .55, .07, .07, 0, 16.25, 4.1, 0, 0, 0xc9a23c);
     box('wood', 1.3, 2.3, .1, 0, 1.15, 5.78, 0, 0, tint(0xffffff, .7)); for (const e of [-1, 1]) { box('stone', .28, 2.5, .3, e * .8, 1.25, 5.85, 0, 0, 0xc4bba9); box('stone', .95, .26, .3, e * .38, 2.62, 5.85, e * -.5, 0, 0xc4bba9); } box('stone', 2.2, .14, .9, 0, .07, 6.2); box('glass', .7, 1.2, .06, 0, 5, 5.76);
-    blocks.push({ x0: -137.4, x1: -130.6, z0: 2.4, z1: 11.2, h: 7 }, { x0: -135.75, x1: -132.25, z0: 11, z1: 14.5, h: 11 });
+    blocks.push({ x0: -137.4, x1: -130.6, z0: 2.4, z1: 11.2, h: 7, holy: true }, { x0: -135.75, x1: -132.25, z0: 11, z1: 14.5, h: 11, holy: true });
     // The market place: a stepped cross, stalls, benches and barrels.
     district = 'ford square'; frame = new THREE.Matrix4();
     const cx = -131, cz = 26.6; [[1.7, .28], [1.25, .56], [.82, .84]].forEach(([q, y]) => put('stone', new THREE.CylinderGeometry(q, q + .05, .28, 8).translate(cx, y - .14, cz), 0xd8cfbd)); box('stone', .32, 2.7, .32, cx, 2.1, cz); box('stone', .56, .2, .56, cx, 3.45, cz); box('stone', .2, 1, .2, cx, 4, cz); box('stone', .72, .2, .2, cx, 4.1, cz); solids.push([cx, cz, 1.7]);
@@ -302,11 +302,11 @@ let houseTag = 0;
     box('wood', 1.05, 2, .12, 0, 1.05, 2.68); box('wood', 1.3, .16, .2, 0, 2.12, 2.7); for (const y of [3.4, 5.4]) { box('glass', .5, .6, .05, 0, y, 2.42 - y * .055); box('wood', .66, .09, .16, 0, y - .34, 2.46 - y * .055); }
     put('wood', new THREE.CylinderGeometry(.16, .2, 1.6, 8).rotateX(R).translate(0, 6.6, 2.4)); solids.push([MILL[0], MILL[1], 2.75]);
   });
-  for (const { material, list } of piles.values()) {
+  for (const [id, { material, list }] of piles) {
     const mesh = new THREE.Mesh(mergeGeometries(list), M[material]);
     mesh.castShadow = material !== 'glass' && material !== 'leaf';
     mesh.geometry.computeBoundingSphere(); mesh.receiveShadow = true;
-    mesh.boundingSphere = mesh.geometry.boundingSphere; mesh.userData.range = 130; far.push(mesh);     // beyond the haze there is nothing to see
+    mesh.boundingSphere = mesh.geometry.boundingSphere; mesh.userData.range = 130; if (id.startsWith('chapel')) mesh.userData.holy = true; far.push(mesh);     // beyond the haze there is nothing to see
     scene.add(mesh);
   }
 

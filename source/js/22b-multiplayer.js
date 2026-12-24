@@ -2,7 +2,7 @@
 // Players connect to each other directly (WebRTC). A public meeting server (PeerJS) only introduces them, by room code.
 // Everything that arrives is checked before use: numbers must be numbers, and names must be ones this game knows.
 const PEER_LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', PEER_HASH = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
-const LETTERS_OK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAME_VERSION = 12, MOST = 4, near2 = v => Math.round(v * 100) / 100;
+const LETTERS_OK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAME_VERSION = 13, MOST = 4, near2 = v => Math.round(v * 100) / 100;
 const hideGame = { phase: 0, t: 0, seekers: [], place: 0, round: 0, fly: false };      // hide and seek: 0 off, 1 somebody counts, 2 they look (22k-hide.js)
 let tagsShown = SAVE.tags !== 0; const showTags = () => setRow('tags', tagsShown ? 'On' : 'Off'); $('tags').onclick = () => { tagsShown = !tagsShown; save('tags', tagsShown ? 1 : 0); showTags(); }; showTags();
 const roomInLink = (location.hash.match(/room=([A-Za-z0-9]{5})\b/) || [])[1]?.toUpperCase() || '';
@@ -34,9 +34,9 @@ function addFriend(id, name, look) {
   drawParty(); return a;
 }
 function dropFriend(a) { if (!a) return; voiceGone(a); undress(a); scene.remove(a.group); a.tag.remove(); friends.splice(friends.indexOf(a), 1); drawParty(); }
-function redress(a, look, plated = a.plated) { a.look = cleanLook(look); a.plated = plated; undress(a); a.model = makeCharacter(dressed(a.look, { npc: true, plated })); a.group.add(a.model); }
+function redress(a, look, plated = a.plated) { a.look = cleanLook(look); a.plated = plated; undress(a); a.model = makeCharacter(guiseOf(a) || dressed(a.look, { npc: true, plated })); a.group.add(a.model); }
 const packBody = a => [near2(a.x), near2(a.z), near2(a.y), near2(a.heading), near2(a.speed), near2(a.along[0]), near2(a.along[1]), a.move || '', a.seq || 0, near2(a.t), (a.drawn ? 1 : 0) | (a.guard ? 2 : 0) | (a.down > 0 ? 4 : 0) | (a.armed && a.disarmed ? 8 : 0), Math.round(a.hp), a.house ? a.house.id : -1, near2(a.base || 0)];
-const packHero = a => [...packBody(a), a.storey === 'upper' ? 2 : a.storey === 'stairs' ? 1 : 0, a.plated ? 1 : 0, a.task?.name === 'chair' ? 1 : 0, a.act?.name || '', a.torch ? 1 : 0, (a.cave ? 1 : 0) | (a.swim ? 2 : 0) | (a.fly ? 4 : 0) | (a.dive ? 256 : 0) | (a.spell ? 512 : 0) | (a.ride || 0) << 12 | packCharms(a), near2(a.size || 1), near2(a === mine ? yaw : a.view ?? a.heading + Math.PI), near2(a.vy || 0)];      // hook: beasts (which way the camera looks)
+const packHero = a => [...packBody(a), a.storey === 'upper' ? 2 : a.storey === 'stairs' ? 1 : 0, a.plated ? 1 : 0, a.task?.name === 'chair' ? 1 : 0, a.act?.name || '', a.torch ? 1 : 0, (a.cave ? 1 : 0) | (a.swim ? 2 : 0) | (a.fly ? 4 : 0) | (a.dive ? 256 : 0) | (a.spell ? 512 : 0) | (a.ride || 0) << 12 | packCharms(a), near2(a.size || 1), near2(a === mine ? yaw : a.view ?? a.heading + Math.PI), near2(a.vy || 0), a.holds || 0];      // hook: beasts (which way the camera looks)
 const goodBody = s => Array.isArray(s) && s.length >= 14 && [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13].every(i => num(s[i])) && (s[7] === '' || own(MOVES, s[7]));
 function heardBody(a, s) {
   const [x, z] = s[13] < -20 || s[0] < VALE.edge ? [s[0], s[1]] : keepOnLand(s[0], s[1], 0), p = a.to, now = performance.now() / 1000, gap = p ? clamp(now - p.at, .03, 1.2) : 1;
@@ -77,7 +77,7 @@ function updateFriends(dt, time) {
     follow(a, dt); a.group.visible = !!a.to && !a.cave === !mine.cave && (!a.house || !!a.house.room) && Math.hypot(a.x - mine.x, a.z - mine.z) < 60;
     if (a.group.visible) { animate(a, dt, time); charmPose(a, dt, time); } else if (a.freeze > 0) a.freeze -= dt;
   }
-  updateFreeze(dt, time); updateHide(dt);
+  updateFreeze(dt, time); updateHide(dt); for (const f of EACH) f(dt, time);
 }
 function updateTags() {
   if (freeze.on) copyTag();
@@ -149,6 +149,7 @@ function heardHero(a, s) {
   a.torch = !!s[18]; a.cave = !!(s[19] & 1); if (!!wasDeep !== a.cave) { a.base = a.to.base; a.y = a.to.y; }      // hook: mere
    a.swim = !!(s[19] & 2); heardCharms(a, s[19], s[20]); if (num(s[21])) a.view = s[21]; heardJump(a, num(s[22]) ? clamp(s[22], -40, 12) : null); a.storey = ['lower', 'stairs', 'upper'][s[14]] || 'lower'; if (!!s[15] !== !!a.plated) redress(a, a.look, !!s[15]);
   if (sits !== !!a.task) { a.task = sits ? { name: 'chair' } : null; a.taskFor = 0; }
+  a.holds = Number.isInteger(s[23]) ? s[23] & 255 : 0;
   if (act && a.act?.name !== act) a.act = { name: act, length: act === 'pray' ? 5 : 1.6, t: 0 }; else if (!act) a.act = null;
 }
 
@@ -188,7 +189,7 @@ const fromHost = {                                     // what a guest accepts f
   bye(m) { const a = byId(m.id); if (a && a !== mine) { note(a.name + ' has left'); dropFriend(a); } },
   look(m) { const a = byId(m.id); if (a && a !== mine) redress(a, m.l); },
   hurt(m) { if (!num(m.d) || !num(m.x) || !num(m.z) || mine.down > 0) return; const from = npcs[m.i] || (m.p !== undefined && byId(m.p)) || { x: m.x, z: m.z, y: 0, freeze: 0, kx: 0, kz: 0 }; if (from !== mine) hurt(mine, from, clamp(m.d, 0, 60), { crush: !!m.c }); },
-  wave(m) { if (num(m.x) && num(m.z) && num(m.r)) shockwave(m.x, m.z, clamp(m.r, 1, 14)); },
+  wave(m) { if (num(m.x) && num(m.z) && num(m.r)) shockwave(m.x, m.z, clamp(m.r, 1, 14), !!m.b); },
   say(m) { const n = npcs[m.i], f = own(LINES, m.w) && n && LINES[m.w][n.woman ? 'f' : 'm'], t = f && f[m.j]; if (typeof t !== 'string') return; n.words = t; n.talk = Math.max(2.4, t.length * .075); speak(n, `${m.w}.${n.vox}.${m.j}`, !!m.u); },
   boss(m) { if (Number.isInteger(m.i)) speak(boss, 'boss.w.' + m.i, true); },
   note(m) { note(String(m.t).slice(0, 90)); }, herald(m) { banner(String(m.t).slice(0, 60), String(m.s ?? '').slice(0, 90)); },

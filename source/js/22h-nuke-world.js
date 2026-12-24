@@ -91,7 +91,7 @@ function updateDoom(dt, time) {
   if (doomsday.t >= NUKE.hit && !doomsday.ruined) ruinLand();
   if (!doomsday.ruined) return;
   const reach = nukeReach(doomsday.t);
-  if (!doomsday.done) { for (const n of npcs) if (!doomsday.kept.has(n) && (reach > zeroGap(n.x, n.z) || reach > 480)) reap(n); doomsday.done = reach > 480; }
+  if (!doomsday.done) { for (const n of npcs) if (!n.holy && !doomsday.kept.has(n) && (reach > zeroGap(n.x, n.z) || reach > 480)) reap(n); doomsday.done = reach > 480; }
   for (const [n, was] of doomsday.kept) if (n.dead && (n.dead.t > 20 || n.dead.t < 3 && was && doomsday.t > was.fell + 4)) n.dead.t = 20;      // they lie where they fell: nobody is left to bury them
   if (!doomsday.me && !doomsday.spared && (reach > zeroGap(mine.x, mine.z) || reach > 480)) OWNER.key ? spareMe() : reapMe();
   if (doomsday.me && !(mine.down > 0)) layMeDown();
@@ -142,7 +142,7 @@ function sortLand() {                                  // once: what stays and i
   const T = townMaterials, stony = new Set([0x8a847a, 0x8d8678, 0x8b8378, 0x76746a, 0x7d776a]), grass = tileKit.grass[1], corn = fieldKits.wheat[0].material, K = doomsday.keep = { gone: [], dark: new Map(), cut: [] }, folk = new Set([player, cave.root, mere.root, ...npcs.map(n => n.group)]);
   const turfy = m => m.customProgramCacheKey().startsWith('turf'), dim = (m, r, g, b) => K.dark.set(m, [r, g, b]), stay = new Set([sky, bits, spots, puddleMesh, graveMesh, beyond]), roadBed = m => m.material.color?.getHex() === 0x4a3a2a;
   for (const m of new Set([...standing0, ...far, ...chunks])) {
-    if (m.isLight || folk.has(m) || stay.has(m) || !(m.isMesh || m.isPoints || m.isGroup)) continue; const mat = m.material;
+    if (m.isLight || m.userData.holy || folk.has(m) || stay.has(m) || !(m.isMesh || m.isPoints || m.isGroup)) continue; const mat = m.material;
     if (mat === grass || mat === corn) continue; const inLists = far.includes(m) || chunks.includes(m);
     if (m.isMesh && !inLists && m.layers.mask === 2 && m !== suitStand) continue;      // strokes and waves: they come and go by themselves
     if (mat && !Array.isArray(mat) && mat.color) {
@@ -244,7 +244,7 @@ function* buildRuins() {
   const rocky = new Set(), v = new THREE.Matrix4(), K = doomsday.keep, solidsNow = doomsday.solids = [], fires = doomsday.fires, fire = (x, y, z, s, smoke = 0) => fires.push({ x, y, z, s, smoke });
   for (const m of scene.children) if (m.isInstancedMesh && K.dark.has(m.material)) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, v); rocky.add(Math.round(v.elements[12] * 5) + ',' + Math.round(v.elements[14] * 5)); }
   for (const s of solids) if (zeroGap(s[0], s[1]) > CLEAR && (rocky.has(Math.round(s[0] * 5) + ',' + Math.round(s[1] * 5)) || Math.hypot(s[0] - HOLE.x, s[1] - HOLE.z) < 9 || s[1] < ARENA.gate + 1 && s[1] > ARENA.far - 3 && Math.abs(s[0]) < 24)) solidsNow.push(s);
-  doomsday.blocks = blocks.filter(b => !b.house && b.x0 >= -ARENA.half - 3 && b.x1 <= ARENA.half + 3 && b.z1 <= ARENA.gate + 2).map(b => ({ ...b, h: Math.min(b.h, 2.6) }));
+  doomsday.blocks = blocks.filter(b => b.holy || !b.house && b.x0 >= -ARENA.half - 3 && b.x1 <= ARENA.half + 3 && b.z1 <= ARENA.gate + 2).map(b => b.holy ? b : { ...b, h: Math.min(b.h, 2.6) });
   yield;
   const stop = (m, x, z, r) => { const p = V(x, 0, z).applyMatrix4(m); solidsNow.push([p.x, p.z, r]); };
   // A house: a broken ring of stone, black posts leaning out of it, fallen beams, a heap of ash and the chimney, which always stands longest.
@@ -270,7 +270,6 @@ function* buildRuins() {
   const plots = new Map(), plot = (x, z) => { const id = Math.floor(x / 60) + ',' + Math.floor(z / 60); return plots.get(id) || plots.set(id, boxPile()).get(id); };
   for (const o of HOUSES) if (zeroGap(o.x, o.z) > 62) { own0(() => shell(plot(o.x, o.z), o.x, o.z, o.turn, o.w, o.d, 1.15 * power(o.x, o.z), o.storeys)); yield; }
   own0(() => {
-    shell(plot(-134, 7), -134, 7.1, 0, 6, 9, 3.3, 1, false); shell(plot(-134, 7), -134, 12.7, 0, 3.3, 3.3, 5.2, 2, false);      // the chapel and what is left of its tower
     shell(plot(...MILL), MILL[0], MILL[1], .3, 4.6, 4.6, 2.6, 2, false); for (const [x, z] of BARNS) shell(plot(x, z), x, z, Math.PI / 2, 9, 6, .5, 1, false);
   }); yield;
   own0(() => {                                         // lamp posts, bent away from the blast, and posts that were fences

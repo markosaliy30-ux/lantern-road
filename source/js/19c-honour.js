@@ -7,6 +7,7 @@ const rank = () => RANKS.findIndex(r => honour.score >= r[0]);
 const bounty = () => rank() < 3 ? 0 : Math.round(-honour.score * 6 / 10) * 10;
 function deed(points, why, by = hero.id || 0) {
   if (net.guest && !net.hearing) return;               // everybody shares the host's honour
+  if (points < 0 && hideGame.phase === 2) return;      // hook: hide (a game is a game)
   if (!net.hearing && charmed(by)) return;             // hook: gatehouse (cheats leave honour alone)
   if (net.host) toAll({ k: 'deed', p: points, s: clamp(honour.score + points, -100, 100), w: why, by });
   if (why && by !== (mine.id || 0)) why = why.replace(/^You /, (byId(by)?.name || 'A friend') + ' ');
@@ -42,9 +43,7 @@ function drawPosters() {
   g.fillStyle = '#3a3330'; g.fillRect(29, 2, 2, 2);
   if (wanted) {
     letters(g, 'WANTED', 7, 2, '#7a1512');
-    const px = (c, ...r) => { g.fillStyle = c; for (const [x, y, w, h] of r) g.fillRect(x, y, w, h); }, knight = pick(LOOK, 'outfit') === 'guard', bare = !['up'].includes(pick(LOOK, 'head')), hex = c => '#' + c.toString(16).padStart(6, '0'), beard = pick(LOOK, 'beard');
-    px('#2b211b', [16, 23, 28, 30]); px(bare ? hex(pick(LOOK, 'cut') === 'bald' ? pick(LOOK, 'skin') : pick(LOOK, 'hair')) : knight ? '#8d959b' : hex(pick(LOOK, 'cloak')), [20, 25, 20, bare ? 10 : 26], [18, 30, 24, bare ? (pick(LOOK, 'cut') === 'long' ? 20 : 4) : 23]); if (bare) px(hex(pick(LOOK, 'cloak')), [16, 49, 28, 4]); if (['cap', 'straw'].includes(pick(LOOK, 'head'))) px(pick(LOOK, 'head') === 'cap' ? hex(pick(LOOK, 'cloak')) : '#cfae62', [19, 24, 22, 5], pick(LOOK, 'head') === 'cap' ? [18, 28, 24, 2] : [14, 28, 32, 2]); px(hex(pick(LOOK, 'skin')), [23, 32, 14, 15]);
-    px('#1c1310', [25, 37, 4, 2], [31, 37, 4, 2], [25, 35, 4, 1], [31, 35, 4, 1], [27, 44, 7, 1]); if (beard) px(hex(pick(LOOK, 'hair')), [23, 43, 14, 1], [24, 45, 12, 2 + beard]); px('rgba(60,25,10,.3)', [29, 38, 2, 4]);
+    drawWanted(g, LOOK);                               // hook: barber (12b-wardrobe.js)
     letters(g, rank() === 5 ? 'WRETCH' : rank() === 4 ? 'OUTLAW' : 'KNAVE', 56, 2, '#2b1a12'); letters(g, bounty() + ' CROWNS', 71, 1, '#7a1512');
   } else if (trusted) { letters(g, 'PEACE', 10, 2, '#2d5a3a'); letters(g, 'IS KEPT BY', 26, 1, '#2b1a12'); letters(g, 'THE GOOD', 36, 1, '#2b1a12'); letters(g, 'CONSTABLE', 46, 1, '#8a6a1c'); g.fillStyle = '#8a6a1c'; g.fillRect(24, 57, 12, 10); g.fillRect(26, 67, 8, 3); g.fillStyle = '#d9c391'; g.fillRect(29, 59, 2, 8); g.fillRect(26, 61, 8, 2); }
   else { letters(g, 'NOTICE', 8, 2, '#2b1a12'); letters(g, 'LOST GOOSE', 26, 1, '#4a3626'); letters(g, 'WHITE', 35, 1, '#4a3626'); letters(g, 'VERY RUDE', 44, 1, '#4a3626'); g.fillStyle = '#f2ead6'; g.fillRect(22, 58, 14, 8); g.fillRect(34, 53, 3, 8); g.fillStyle = '#c87a2a'; g.fillRect(37, 54, 4, 2); }
@@ -142,7 +141,7 @@ const GANG = [0x2e2a2c, 0x33291f].map((coat, i) => {
 });
 const robbery = { wait: 40, victim: null, time: 0, state: 'none' };
 function startRobbery() {
-  if (doomsday.on) return false;                           // hook: nuke
+  if (doomsday.on || hideGame.phase) return false;         // hook: nuke, law
   const from = 15, list = npcs.filter(n => free(n) && !n.armed && !n.house && !n.visit && n.kin && Math.abs(n.x) < 118 && (d => d > from && d < 40)(Math.hypot(n.x - hero.x, n.z - hero.z)));
   const v = list[Math.floor(Math.random() * list.length)]; if (!v) return false;
   const away = Math.atan2(v.x - hero.x, v.z - hero.z);
@@ -156,7 +155,7 @@ function banditry(n, dt, go, face) {
   const v = robbery.victim, i = GANG.indexOf(n), d = Math.hypot(hero.x - n.x, hero.z - n.z);
   if (n.gone) return;
   if (n.flee || !v) { if (d > 34) n.gone = true; const a = Math.atan2(n.x - hero.x, n.z - hero.z); return go(steer(n, n.x + Math.sin(a) * 6, n.z + Math.cos(a) * 6, 3.8)); }
-  if (d < 6.5 && hero.down <= 0) { GANG.forEach(b => { if (!b.dead && !b.gone) { b.angry = true; b.cool = 1 + GANG.indexOf(b) * .8; } }); say(n, 'bandit'); return; }
+  if (d < 6.5 && hero.down <= 0) { GANG.forEach(b => { if (!b.dead && !b.gone && !b.law) { b.angry = true; b.cool = 1 + GANG.indexOf(b) * .8; } }); say(n, 'bandit'); return; }
   const a = Math.atan2(hero.x - v.x, hero.z - v.z) + Math.PI + (i ? .8 : -.8), x = v.x + Math.sin(a) * 1.5, z = v.z + Math.cos(a) * 1.5;
   if (Math.hypot(x - n.x, z - n.z) > .5) return go(steer(n, x, z, 3));
   face(Math.atan2(v.x - n.x, v.z - n.z)); if (!n.drawn && !n.move) start(n, 'draw', 1.2);
@@ -164,7 +163,7 @@ function banditry(n, dt, go, face) {
 function banditDown(n) {
   if (n.fiend || n.grendel) return;
   if (net.guest) return;
-  if (GANG.some(b => b !== n && !b.dead && !b.gone)) return;
+  if (n.dead) n.law = null; if (GANG.some(b => b !== n && !b.dead && !b.gone && !b.law)) return;      // hook: law (held: 22n-law.js)
   const v = robbery.victim; robbery.victim = null; robbery.state = 'none'; robbery.wait = 70 + Math.random() * 50;
   if (v && !v.dead) { v.robbed = null; v.scared = 0; v.act = null; v.stare = 5; gesture(v, 'bow', 2.4); feel(v, 'glad', 12); setTimeout(() => say(v, 'thanks', true), 900); deed(16, 'You saved ' + v.name.split(',')[0]); }
 }
@@ -172,8 +171,8 @@ function updateRobbery(dt) {
   const R = robbery;
   if (R.state === 'none') { R.wait -= dt; if (R.wait <= 0) R.wait = !indoors && !boss.angry && hero.z > -90 && !npcs.some(n => n.angry) && GANG.every(b => b.gone) && startRobbery() ? 99 : 6; return; }
   const v = R.victim; R.time += dt;
-  if (!v || v.dead || v.angry || Math.hypot(v.x - hero.x, v.z - hero.z) > 75) { if (v) v.robbed = null; R.victim = null; R.state = 'none'; R.wait = 60; GANG.forEach(b => { b.flee = true; if (Math.hypot(b.x - hero.x, b.z - hero.z) > 34) b.gone = true; }); return; }
-  const near = GANG.find(b => !b.dead && !b.gone && Math.hypot(b.x - v.x, b.z - v.z) < 3.2);
+  if (!v || v.dead || v.angry || Math.hypot(v.x - hero.x, v.z - hero.z) > 75) { if (v) v.robbed = null; R.victim = null; R.state = 'none'; R.wait = 60; GANG.forEach(b => { if (b.law) return; b.flee = true; if (Math.hypot(b.x - hero.x, b.z - hero.z) > 34) b.gone = true; }); return; }
+  const near = GANG.find(b => !b.dead && !b.gone && !b.law && Math.hypot(b.x - v.x, b.z - v.z) < 3.2);
   if (R.state === 'coming' && near) { R.state = 'robbing'; R.time = 0; leaveTask(v); v.robbed = near; shout(v.name.split(',')[0] + ' is being robbed nearby!'); say(v, 'help', true); }
   if (R.state === 'coming' && R.time > 25) R.time = 99;
   if (R.state === 'robbing') {

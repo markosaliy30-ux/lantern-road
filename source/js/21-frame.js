@@ -27,7 +27,7 @@ let zoomed = 4.8;                                    // camera distance, eased w
 function foeFor(reach) {
   const held = aiming() || eyes.on, way = held ? yaw + Math.PI : hero.heading; let best = null, least = Infinity;
   for (const n of npcs) {
-    if (n.inside || n.gone || n.dead || (n.down > 0 && n.state !== 'reel')) continue;
+    if (n.inside || n.gone || n.dead || yields(n) || (n.down > 0 && n.state !== 'reel')) continue;      // hook: law (yields)
     const dx = n.x - hero.x, dz = n.z - hero.z, d = Math.hypot(dx, dz) - (n.girth || .55) + .55; if (d > reach || !together(n, hero)) continue;
     const off = Math.abs(angleGap(Math.atan2(dx, dz), way)), foe = n.angry || n.bandit; if (off > (held ? foe ? .7 : .3 : foe ? Math.PI : .8)) continue;
     const score = d + off * 1.5 + (foe ? 0 : 1.5); if (score < least) { least = score; best = n; }
@@ -50,11 +50,11 @@ function update(dt, time) {
   let iz = held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp') + stick.y;
   if (idleHands()) ix = iz = 0;
   const amount = hero.down > 0 ? 0 : Math.min(1, Math.hypot(ix, iz));
-  const running = held('ShiftLeft', 'ShiftRight') || Math.hypot(stick.x, stick.y) > .95;
+  const running = held('ShiftLeft', 'ShiftRight') && !bowDraws() || Math.hypot(stick.x, stick.y) > .95 && !bowDraws();
   const way0 = Math.atan2(ix, iz) + yaw;
   hero.rollWait = (hero.rollWait || 0) - dt;
   if (rollAsked) { rollAsked = false; start(hero, 'roll'); hero.act = null; hero.rollWait = 1; hero.rollWay = amount > .05 ? way0 : hero.heading; hero.speed = Math.max(hero.speed, amount * 3); burst(V(hero.x, (hero.base || 0) + .08, hero.z), 0x9a8462, 6, 1.4); }
-  const facesView = eyes.on || aiming();               // side-stepping and backing away instead of turning
+  const facesView = eyes.on || aiming() || bowDraws();               // side-stepping and backing away instead of turning
   const attacking = hero.move && MOVES[hero.move].hit, step = hero.freeze > 0 ? 0 : dt;
   hero.heading = heading;
   // Guard: hold Q. The guard faces the nearest opponent, or wherever you look when the view is held.
@@ -62,7 +62,7 @@ function update(dt, time) {
   hero.guardFor = guarding ? (hero.guard ? hero.guardFor + dt : 0) : 0; hero.guard = guarding;
   const rolling = hero.move === 'roll';
   if (hero.act?.name === 'pray' && amount > .05) hero.act = null;
-  const target = amount * (hero.dive ? 0 : hero.swim ? swimPace(running) : guarding ? 1.1 : running ? facesView ? 5 - (iz > .3 ? 1.5 : Math.abs(ix) > Math.abs(iz) ? .6 : 0) : 5 : 1.8) * (attacking && hero.y === 0 ? .15 : 1);
+  const target = amount * (hero.dive ? 0 : hero.swim ? swimPace(running) : guarding ? 1.1 : running ? facesView ? 5 - (iz > .3 ? 1.5 : Math.abs(ix) > Math.abs(iz) ? .6 : 0) : 5 : 1.8) * (attacking && hero.y === 0 ? .15 : 1) * burden(running);      // burden(): hook: quests
   hero.speed += (target - hero.speed) * Math.min(1, dt * (target > hero.speed ? 6.5 : 9));
   const way = Math.atan2(ix, iz) + yaw;                // "up" is away from the camera
   let foe = null;
@@ -115,7 +115,7 @@ function update(dt, time) {
     if (rank() >= 4 && !hero.dive && !hero.fellInCourt && !net.guest) { honour.score = -34; showRank(); banner('You were beaten', 'The guards take your purse and let you go. Do better.'); npcs.forEach(n => { n.angry = false; }); }
     if (hero.fellInCourt) wakeOutside(); hero.fellInCourt = undefined;
   } }
-  else if (!npcs.some(n => n.angry)) hero.hp = Math.min(hero.max, hero.hp + dt * 6);
+  else if (!npcs.some(n => n.angry) && !starving()) hero.hp = Math.min(hero.max, hero.hp + dt * 6);
   if (facesView && !hero.dive && !rolling && (blowWay === null || !hero.move || hero.t > MOVES[hero.move].hit?.[1]) && !(hero.down > 0)) turnTo(hero, yaw + Math.PI, dt * (eyes.on ? 22 : 16));
   heading = hero.heading;
   updateIndoors(dt); updateDoors(dt);
@@ -144,7 +144,7 @@ function update(dt, time) {
   wind.value = time;
 
   // Camera orbits the player, and stays above the ground and inside the hills.
-  const ground = hero.base || 0, tall = hero.size || 1, look = V(p.x, ground + hero.y * (.6 + .4 * (hero.soar || 0)) + 1.25 * tall, p.z), reachBack = (tall > 1 ? 1 + (tall - 1) * .36 : .35 + .65 * tall) * (zoomed += ((indoors || mine.tower ? Math.min(dist, 4.3) : dist) - zoomed) * Math.min(1, dt * 6)) * (1 - .12 * aim.k);
+  const ground = hero.base || 0, tall = hero.size || 1, look = V(p.x, ground + hero.y * (.6 + .4 * (hero.soar || 0)) + 1.25 * tall, p.z), reachBack = (tall > 1 ? 1 + (tall - 1) * .36 : .35 + .65 * tall) * (zoomed += ((indoors || mine.tower ? Math.min(dist, 4.3) : dist) - zoomed) * Math.min(1, dt * 6)) * (1 - .12 * aim.k - .2 * bow.near);
   const rear = armoury && !indoors && !mine.tower ? armoury.stand(dt) : 0, high = rear > .01 ? pitch + (Math.max(pitch, .4) - pitch) * rear : pitch, back = reachBack * (1 + .7 * rear);
   if (rear > .01) { look.y += .9 * rear; look.x += Math.cos(yaw) * 1.3 * rear * tall; look.z -= Math.sin(yaw) * 1.3 * rear * tall; }
   if (aim.k > 0) {                                     // the held view looks over the right shoulder, unless a wall is there

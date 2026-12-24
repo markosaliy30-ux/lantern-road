@@ -4,6 +4,7 @@ const FACES = { calm: [0, 0, 0, .1, 0, 0], glad: [.1, .003, .5, .3, 0, 0], sad: 
   angry: [-.5, -.004, -.35, .22, .25, 0], pain: [.55, -.001, -.6, .7, .9, 1], dead: [.1, 0, -.1, 1, .3, 0] };
 function feeling(a) {
   if (a.dead) return a.dead.t < 0 ? 'pain' : 'dead';
+  if (a.task && TASKS[a.task.name].face) return TASKS[a.task.name].face;      // hook: law
   if (a === hero) return sorrow > .15 ? 'sad' : a.guard || (a.move && MOVES[a.move].hit) ? 'angry' : 'calm';
   if (a.weeping) return 'weep';
   if (a.angry || a.boss || a.bandit) return 'angry';

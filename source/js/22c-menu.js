@@ -2,8 +2,8 @@
 // It lies over the living road. On the title page the camera wanders; when paused alone, the world waits.
 const CONTROLS = {
   keys: [['WASD', 'Walk (arrow keys work too)'], ['Shift', 'Run'], ['Space', 'Jump'], ['Right mouse', 'Hold and drag to look around; scroll to zoom'], ['Z', 'Hold the view: the mouse turns you, you side-step, and blows go where you look'], ['Click or F', 'Slash. Press again for combos'], ['V', 'Stab: long reach, narrow aim'], ['G', 'Jump slash'], ['Q', 'Guard, while held'],
-    ['C or E', 'Roll. Nothing can hit you'], ['R', 'Draw the sword or put it away'], ['X or L', 'Light the torch or put it out'], ['T', 'Greet, kneel, sit, or look out from the tower'], ['M', 'Map'], ['N', 'With friends: talk, or mute your microphone'], ['Esc', 'Let go of the view, or open this menu']],
-  touch: [['Left thumb', 'Touch and slide to walk. Push all the way to run'], ['Drag', 'Look around; pinch to zoom'], ['Red button', 'Slash. Tap again for combos'], ['Small ring', 'Stab, roll, guard (hold) and jump'], ['Top corner', 'Hold the view (you face where you look), torch, sword, map and this menu; with friends, your microphone']]
+    ['C or E', 'Roll. Nothing can hit you'], ['R', 'Draw the sword or put it away'], ['Y', 'Take out the bow or put it away. Hold the attack to draw, let go to shoot'], ['U', 'Eat something from your bag'], ['X or L', 'Light the torch or put it out'], ['T', 'Greet, and whatever the sign on the screen offers: trade, take meat, tie up a thief, read a notice board, sit'], ['M', 'Map'], ['N', 'With friends: talk, or mute your microphone'], ['Esc', 'Let go of the view, or open this menu']],
+  touch: [['Left thumb', 'Touch and slide to walk. Push all the way to run'], ['Drag', 'Look around; pinch to zoom'], ['Red button', 'Slash. Tap again for combos'], ['Bow', 'With the bow out, hold the red button to draw, slide to aim, let go to shoot'], ['Bread', 'Tap it to eat'], ['Small ring', 'Stab, roll, guard (hold) and jump'], ['Top corner', 'Hold the view (you face where you look), torch, sword, bow, map and this menu; with friends, your microphone']]
 };
 function drawControls() {
   const list = document.createElement('dl');
@@ -12,9 +12,10 @@ function drawControls() {
   $('p-controls').firstElementChild.after(list);
 }
 function showPage(name) {
-  for (const p of ['friends', 'settings', 'controls', 'cheats']) $('p-' + p).hidden = p !== name;
+  for (const p of ['friends', 'settings', 'controls', 'cheats', 'words']) $('p-' + p).hidden = p !== name;
   $('mainmenu').hidden = !!name; $('menu').classList.toggle('open-sheet', !!name);
   if (name === 'controls') drawControls(); if (name === 'friends') drawFriends(); if (name === 'cheats') drawCheats();
+  if (name === 'words') drawWords();                 // hook: words
   $('menu').page = name;
 }
 let intro = 0;                                       // the camera's glide from the title view down to the player
@@ -25,9 +26,9 @@ function openMenu(kind = 'pause', page = null) {
 }
 function closeMenu() {
   if (menu === 'title') { intro = 1; tell(touching ? 'Follow the road' : 'Follow the road. Esc opens the menu'); }
-  menu = null; aim.on = !!SAVE.lock; document.body.classList.remove('menu'); $('menu').classList.add('away'); document.activeElement?.blur(); mindView();
+  menu = null; aim.on = !!SAVE.lock || bowOut(); document.body.classList.remove('menu'); $('menu').classList.add('away'); document.activeElement?.blur(); mindView();
 }
-function escapeMenu() { if (!menu) openMenu('pause'); else if ($('menu').page) showPage($('menu').page === 'cheats' ? 'settings' : null); else if (menu === 'pause') closeMenu(); }
+function escapeMenu() { if (!menu) openMenu('pause'); else if ($('menu').page) showPage($('menu').page === 'cheats' ? 'settings' : $('menu').page === 'words' ? wordsFrom : null); else if (menu === 'pause') closeMenu(); }
 $('play').onclick = () => {
   if (touching && menu === 'title') document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => { /* not allowed here: play in the page */ });
   closeMenu();

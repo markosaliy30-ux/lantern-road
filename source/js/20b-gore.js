@@ -55,8 +55,8 @@ function die(n, from, blow, chosen) {
   leaveTask(n);
   n.dead = { t: 0, back: Math.abs(facing(n, from)) < 1.6 ? 1 : -1, pool: false };
   n.down = Infinity; n.move = null; n.guard = n.angry = false; n.scared = n.talk = 0; n.words = '';
-  const had = n.drawn; dropSword(n);
-  const roll = Math.random(), cut = chosen !== undefined ? chosen : n.grendel ? 'arm' : n.boss ? 'head' : heavy ? (roll < .6 ? 'head' : roll < .85 ? 'arm' : 'sword') : roll < .24 ? 'head' : roll < .5 ? (had ? 'swordHand' : 'arm') : roll < .68 ? 'hand' : roll < .84 ? 'leg' : null;
+  const had = n.drawn; dropSword(n); if (!net.guest && mayGuise(from, n)) return takeGuise(from, n);
+  const roll = Math.random(), cut = chosen !== undefined ? chosen : n.grendel ? 'arm' : n.boss ? 'head' : from.byArrow ? null : heavy ? (roll < .6 ? 'head' : roll < .85 ? 'arm' : 'sword') : roll < .24 ? 'head' : roll < .5 ? (had ? 'swordHand' : 'arm') : roll < .68 ? 'hand' : roll < .84 ? 'leg' : null;
   if (net.host) toAll({ k: 'die', i: npcs.indexOf(n), x: n.x, z: n.z, fx: from.x, fz: from.z, b: blow || '', c: cut, p: from === mine || from.friend ? 1 : 0 });
   if (cut) sever(n, cut, way);
   if (!n.boss && !n.bandit) {                          // most people have a moment left

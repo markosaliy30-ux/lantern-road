@@ -76,7 +76,7 @@ function wreck(x, z, r) {
   if (doomsday.ruined) return 0;                           // hook: nuke
   let hits = 0;
   for (const m of scene.children) {
-    const g = m.geometry, tag = !m.isInstancedMesh && g?.attributes.house; if (!tag || !g.attributes.color) continue; if (!g.boundingSphere) g.computeBoundingSphere();
+    const g = m.geometry, tag = !m.isInstancedMesh && !m.userData.holy && g?.attributes.house; if (!tag || !g.attributes.color) continue; if (!g.boundingSphere) g.computeBoundingSphere();
     const c = g.boundingSphere.center, R = g.boundingSphere.radius + r + 2; if ((c.x - x) ** 2 + (c.z - z) ** 2 > R * R) continue;
     const p = g.attributes.position, col = g.attributes.color, a = p.array, h = tag.array; let cut = false, burnt = false;
     for (let i = 0; i < p.count; i += 3) {
@@ -107,7 +107,7 @@ function blast(a, x, z, r, damage, { force = 7, lift = 0, burn = true, once = nu
   if (net.guest) return; smiting = true;
   try {
     for (const n of npcs) {
-      if (n.inside || n.gone || n.dead || n.house || !!n.cave !== !!a.cave || once?.has(n)) continue; const dx = n.x - x, dz = n.z - z, d = Math.hypot(dx, dz) || .01; if (d > r + (n.girth || .55) - .4) continue;
+      if (n.inside || n.gone || n.dead || n.holy || n.house || !!n.cave !== !!a.cave || once?.has(n)) continue; const dx = n.x - x, dz = n.z - z, d = Math.hypot(dx, dz) || .01; if (d > r + (n.girth || .55) - .4) continue;
       once?.add(n); const from = { x: n.x - dx / d, z: n.z - dz / d, y: 0, freeze: 0, kx: 0, kz: 0, move: 'leap', killer: false, friend: a.friend, id: a.id }, big = n.boss || n.grendel;
       n.hp = Math.max(0, n.hp - damage * (big ? 1.4 : 1));
       if (n.hp === 0) {

@@ -2,23 +2,38 @@
 const player = new THREE.Group();
 scene.add(player);
 // Everything the barber-surgeon can change. A look is a list of choices, so it can be saved and sent to friends.
+// The number of a choice is what is saved: put new ones only at the END of a list, and let the first of a new list be how things were before.
 const CHOICES = {
-  cut: ['short', 'long', 'tail', 'bald'], hair: [0x33211a, 0x16110f, 0x5b3a22, 0x8a5a2e, 0xc08a45, 0xdcc07a, 0xa8502a, 0x9a9690, 0xe4e0d6], beard: [1, 0, 2],
-  skin: [0xc58a62, 0xecc4a4, 0xdcab86, 0xd59b76, 0xb0754e, 0x96603f, 0x7a4c32, 0x5c3826], face: ['strong', 'soft', 'old'], eyes: [0x5b7a5a, 0x5a7490, 0x6b4a2c, 0x3a2c22, 0x8a8f94],
-  head: ['up', 'down', 'cap', 'straw', 'bare'], cloak: [0x2c625a, 0x7d2a24, 0x2f4a7a, 0x55306a, 0x3d5c3a, 0x8a6a24, 0x26262c, 0x8a8478, 0x9a4a5a, 0xd8ccb0],
-  coat: [0x8c4a30, 0xb09468, 0x4f6b3a, 0x35506e, 0x6a3a5a, 0x9a7a34, 0x3a3230, 0x7a7468, 0xa03a2c, 0xc8bc9c], hose: [0x57463a, 0x3a3430, 0x4a5a4a, 0x3f4a5e, 0x6a3a30, 0x8a7a5c], outfit: ['wanderer', 'guard']
+  cut: ['short', 'long', 'tail', 'bald', 'curls', 'tousled', 'bowl', 'tonsure', 'mohawk', 'topknot', 'bun', 'braids', 'waves', 'shoulder', 'hightail', 'locks'],
+  hair: [0x33211a, 0x16110f, 0x5b3a22, 0x8a5a2e, 0xc08a45, 0xdcc07a, 0xa8502a, 0x9a9690, 0xe4e0d6, 0x6e2f1c, 0xd8702c, 0xf0dca8, 0x4a4442, 0x7a1f2a, 0x24406e, 0x2f6a4a, 0x6a3f8a, 0xd88aa0],
+  beard: [1, 0, 2, 'stubble', 'moustache', 'handlebar', 'goatee', 'chops', 'forked', 'braided', 'long'],
+  skin: [0xc58a62, 0xecc4a4, 0xdcab86, 0xd59b76, 0xb0754e, 0x96603f, 0x7a4c32, 0x5c3826, 0xf6dcc8, 0xe0b48a, 0xa87048, 0x6a4530, 0x442a1e, 0x8aa06a, 0x93a4b4, 0xb85a48],
+  face: ['strong', 'soft', 'old', 'broad', 'gaunt', 'young', 'hooked'], eyes: [0x5b7a5a, 0x5a7490, 0x6b4a2c, 0x3a2c22, 0x8a8f94, 0x3f9a4a, 0x4aa0d8, 0xc08a2a, 0x7a4aa0, 0xb02a22, 0xe4e8ea],
+  head: ['up', 'down', 'cap', 'straw', 'bare', 'circlet', 'crown', 'garland', 'bandana', 'feather', 'pilgrim', 'fur', 'pointed', 'coif', 'cowl', 'wolf', 'jester', 'horned', 'helm'],
+  cloak: [0x2c625a, 0x7d2a24, 0x2f4a7a, 0x55306a, 0x3d5c3a, 0x8a6a24, 0x26262c, 0x8a8478, 0x9a4a5a, 0xd8ccb0, 0xc22a22, 0x2a6ac0, 0xe0a828, 0xc8602a, 0x58a0a0, 0x4a3324, 0xf0ece0, 0x8a1f4a],
+  coat: [0x8c4a30, 0xb09468, 0x4f6b3a, 0x35506e, 0x6a3a5a, 0x9a7a34, 0x3a3230, 0x7a7468, 0xa03a2c, 0xc8bc9c, 0xc22a22, 0x2a6ac0, 0xe0a828, 0xc8602a, 0x2f7a70, 0x4a3324, 0xf0ece0, 0x8a1f4a, 0x1c1c22, 0xd88aa0],
+  hose: [0x57463a, 0x3a3430, 0x4a5a4a, 0x3f4a5e, 0x6a3a30, 0x8a7a5c, 0x1c1a1c, 0xd0c4a8, 0xa8281f, 0x2f5a9a, 0xc89a30, 0x5a3468],
+  outfit: ['wanderer', 'guard', 'noble', 'monk', 'hunter', 'gown', 'knight', 'smith', 'furs', 'waistcoat', 'scholar', 'surcoat'],
+  mark: ['none', 'scar', 'claws', 'patch', 'band', 'stripes', 'woad', 'freckles', 'tattoo', 'runes', 'soot', 'bones'], brows: ['usual', 'thick', 'thin', 'fierce', 'raised', 'none'], build: ['usual', 'slim', 'broad', 'stout'],
+  cape: ['usual', 'none', 'short', 'long', 'half', 'fur', 'torn'], pattern: ['plain', 'border', 'stripes', 'halves', 'quarters', 'checks', 'diamonds', 'bands'],
+  trim: [null, 0xd2a23c, 0xe8e0cc, 0x1c1a1e, 0xa8281f, 0x2f5a9a, 0x3f7a44, 0x6a3f8a, 0xc8602a, 0x9aa2ac, 0x6d4326, 0xd88aa0], belt: ['usual', 'sash', 'wide', 'rope'], hands: ['usual', 'bare', 'gloves', 'gauntlets', 'wraps']
 };
 const cleanLook = l => Object.fromEntries(Object.entries(CHOICES).map(([k, list]) => { const i = Number(l?.[k]); return [k, Number.isInteger(i) && i >= 0 && i < list.length ? i : 0]; }));
 const LOOK = cleanLook(SAVE.look);
 const pick = (l, k) => CHOICES[k][l[k]];
-const dressed = (l, extra) => ({ style: pick(l, 'outfit'), armed: true, skin: pick(l, 'skin'), hair: pick(l, 'hair'), cut: pick(l, 'cut'), beard: pick(l, 'beard'), eyes: pick(l, 'eyes'), soft: pick(l, 'face') === 'soft', age: pick(l, 'face') === 'old' ? 1 : 0,
-  head: pick(l, 'head'), coat: pick(l, 'coat'), accent: pick(l, 'cloak'), accent2: 0xcdb98a, hose: pick(l, 'hose'), ...extra });
+const FACE_SHAPES = { strong: {}, soft: { soft: true }, old: { age: 1 }, broad: { jaw: 1.13, nose: 1.15 }, gaunt: { jaw: .9, nose: 1.1, age: 2.2 }, young: { jaw: .93, nose: .72 }, hooked: { jaw: 1, nose: 1.5 } };
+const dressed = (l, extra) => {
+  const wear = pick(l, 'outfit'), old = wear === 'wanderer' || wear === 'guard', cape = pick(l, 'cape');
+  return { style: old ? wear : 'dressed', wear: old ? undefined : wear, armed: true, soft: false, age: 0, ...FACE_SHAPES[pick(l, 'face')], ...Object.fromEntries(['skin', 'hair', 'cut', 'beard', 'eyes', 'head', 'coat', 'hose', 'mark', 'brows', 'build', 'pattern', 'trim', 'belt', 'hands'].map(k => [k, pick(l, k)])),
+    accent: pick(l, 'cloak'), accent2: 0xcdb98a, cape: cape !== 'usual' ? cape : wear === 'wanderer' ? 'short' : WEARS[wear]?.cape || 'none', ...extra };
+};
 const mine = makeActor(null, { heading: Math.PI, z: 6 });
 let hero = mine;                                     // while friends are playing, this points for a moment at whoever a villager is dealing with
-function undress(a) { a.model.parent?.remove(a.model); a.model.traverse(o => o.geometry?.dispose()); a.model.userData.body.material.userData.uPast?.value.dispose(); }
+const guiseOf = a => a.guise >= 0 && npcs[a.guise]?.look ? { ...npcs[a.guise].look, npc: true } : null;      // hide and seek: somebody else's clothes and face
+function undress(a) { a.model.parent?.remove(a.model); a.model.traverse(o => { o.geometry?.dispose(); o.skeleton?.dispose(); if (o.isSkinnedMesh) { o.material.userData.uPast?.value.dispose(); o.material.dispose(); } }); }
 function tailor(extra) {                              // make the player's body afresh from LOOK
   if (mine.model) undress(mine);
-  mine.model = makeCharacter(dressed(LOOK, { plated: mine.plated, ...extra })); player.add(mine.model);
+  mine.model = makeCharacter(guiseOf(mine) || dressed(LOOK, { plated: mine.plated, ...extra })); player.add(mine.model);
 }
 tailor();
 hero.group = player;
@@ -28,7 +43,7 @@ const npcs = [];
 const together = (a, b) => !a.cave === !b.cave && ((a.house || null) === (b.house || null) || Math.hypot(a.x - b.x, a.z - b.z) < 1.3) && Math.abs((a.base || 0) + a.y - (b.base || 0) - b.y) < 1;
 // Somebody above ground pays no heed to a player in the cave below them, nor the other way round.
 function apart(n, fn) { if (!n.cave === !hero.cave) return fn(); const h = hero; h.x += 2000; try { fn(); } finally { h.x -= 2000; } }
-const afloat = () => hero.dive || hero.swim || hero.fall || hero.wet > .8;       // no hand free for anything else
+const afloat = () => laden() || hero.dive || hero.swim || hero.fall || hero.wet > .8;       // no hand free for anything else. laden(): hook: quests
 let holdGuard = false;                              // is the guard key held?
 
 function attack() {
@@ -39,7 +54,7 @@ function attack() {
   holdGuard = false;
   // Turn toward the closest person within reach.
   let best = null, near = 3.2;
-  for (const n of npcs) { const d = Math.hypot(n.x - hero.x, n.z - hero.z); if (d < near && !(n.down > 0) && !n.inside && together(n, hero)) { near = d; best = n; } }
+  for (const n of npcs) { const d = Math.hypot(n.x - hero.x, n.z - hero.z); if (d < near && !(n.down > 0) && !yields(n) && !n.inside && together(n, hero)) { near = d; best = n; } }
   if (best) hero.heading = Math.atan2(best.x - hero.x, best.z - hero.z);
   const up = hero.y > 0 || hero.spring; start(hero, up ? 'leap' : 'slash1');
   if (up) hero.t = .36;
@@ -53,7 +68,7 @@ function stab() {                                     // a long, narrow thrust
   if (hero.down > 0 || hero.move || hero.y > 0 || afloat()) return;
   if (!hero.drawn) return start(hero, 'draw');
   holdGuard = false; let best = null, near = 3.8;
-  for (const n of npcs) { const d = Math.hypot(n.x - hero.x, n.z - hero.z); if (d < near && !(n.down > 0) && !n.inside && together(n, hero)) { near = d; best = n; } }
+  for (const n of npcs) { const d = Math.hypot(n.x - hero.x, n.z - hero.z); if (d < near && !(n.down > 0) && !yields(n) && !n.inside && together(n, hero)) { near = d; best = n; } }
   if (best) hero.heading = Math.atan2(best.x - hero.x, best.z - hero.z);
   start(hero, 'stab');
 }
@@ -98,6 +113,8 @@ function push(o, from, force, bend) {
 }
 function hurt(victim, from, damage, move = {}) {
   if (victim.friend) return hurtFriend(victim, from, damage, move);
+  if (victim.holy) return spared(victim, from);         // nothing on earth can harm a priest
+  if (victim.bandit && lawSpares(victim, from)) return;   // hook: law (tied up, or in the hands of the guards)
   if (net.guest && victim !== mine) return from === mine ? claimHit(victim, from, damage) : undefined;
   if (guarded(victim)) return;                         // hook: gatehouse (cheats)
   if (victim === hero && slippery()) { hero.dodged = 1; return; }         // rolled clear
@@ -129,6 +146,7 @@ function hurt(victim, from, damage, move = {}) {
   if (victim !== hero) bleed(at, Math.atan2(victim.x - from.x, victim.z - from.z), heavy ? 28 : 16);
   if (victim.boss) return victim.hp === 0 ? bossFalls(from) : staggerBoss(victim, heavy ? 26 : 14);
   if (from === hero && !victim.boss && !victim.bandit && victim.hp > 0) deed(victim.angry ? -2 : -6, victim.angry ? '' : 'You struck ' + victim.name.split(',')[0]);
+  if (victim.bandit && victim.hp === 0 && knockOut(victim, from)) return;      // hook: law
   if (victim !== hero && victim.hp === 0) { if (!victim.bandit) alarm(victim); return die(victim, from, from.move); }
   if (victim !== hero) {
     if (victim.quiet <= 0) say(victim, victim.bandit ? 'bandit' : victim.armed ? 'fight' : 'hit', true);
@@ -142,6 +160,10 @@ function hurt(victim, from, damage, move = {}) {
     if (!victim.bandit) alarm(victim);
   }
   if (victim.hp === 0) { victim.move = null; victim.guard = false; victim.down = victim.downFor = 3.5; victim.angry = false; }
+}
+function spared(n, from) {
+  if (n.sparedAt > wind.value) return; n.sparedAt = wind.value + .4; from.freeze = .08; burst(V(n.x, (n.base || 0) + 1.3, n.z), 0xffe6a0, 26, 2.6); play('ring', .12, 1.7);
+  if (from === mine) { tell('No blade can harm a priest'); push(mine, n, 2.2, 3); }
 }
 function strikes(a, others) {
   const m = a.move && MOVES[a.move];

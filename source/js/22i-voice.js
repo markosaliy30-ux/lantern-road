@@ -1,6 +1,7 @@
 // ---------- Voices: talking to the friends who are near ----------
 // Off until a player turns it on, and off again the moment they leave the room. Voices go straight from browser to browser.
-// Nothing is recorded, kept or sent anywhere else, and no words are looked at: the monsters only get one number, how loud it is.
+// Nothing is recorded, kept or sent anywhere else, and no words are looked at here: the monsters only get one number, how loud it is.
+// (Understanding words is something else, with a switch of its own that is off until asked for: 22r-words.js.)
 //   voice.on      this player has turned voices on        voice.level   how loud they are being now, 0..1
 //   a.loud        what a friend's own computer says of them: undefined voices off, -1 on but silent (muted, no microphone), else 0..1
 // Two players who both have voices on are joined directly, guests too. The room's own lines carry only the introductions,
@@ -95,9 +96,9 @@ function voiceOff() {                                  // everything is let go a
   voice.turn++; voice.busy = false; for (const id of [...voice.links.keys()]) closeLink(id, true);
   dropMic(); voice.ctx?.close().catch(() => {}); Object.assign(voice, { on: false, muted: false, ctx: null, out: null, echo: null, says: '' }); showMic(); redrawVoices();
 }
-function muteMe(yes = !voice.muted) { if (!voice.track) return; voice.muted = yes; for (const t of voice.mic.getAudioTracks()) t.enabled = !yes; voice.level = 0; voice.step = null; note(yes ? 'Muted. ' + PRESSN + ' to talk again' : 'Your microphone is on'); showMic(); redrawVoices(); }
+function muteMe(yes = !voice.muted) { if (!voice.track) return; voice.muted = yes; for (const t of voice.mic.getAudioTracks()) t.enabled = !yes; voice.level = 0; voice.step = null; note(yes ? 'Muted. ' + PRESSN + ' to talk again' : 'Your microphone is on'); showMic(); mindEars(); redrawVoices(); }      // hook: words (muted: the villagers do not hear you either)
 function micKey() {                                    // the key N, the button on the screen
-  if (!net.on) return note('Voices are for playing with friends');
+  if (!net.on) return void (earKey() || note('Voices are for playing with friends'));      // hook: words
   if (!voice.on) return voice.busy ? undefined : void voiceOn(); if (!voice.track) return note('No microphone. Turn voices off and on in the menu to try again'); muteMe();
 }
 addEventListener('pagehide', () => voiceOff());
@@ -236,6 +237,7 @@ function voicePage(s, el, button) {
   if (voice.on && !voice.track) row('whichmic', 'Which microphone', 'Try again', () => nextMic());
   if (voice.says) { const p = el('p', voice.says); p.id = 'voicesays'; p.setAttribute('role', 'status'); s.append(p); }
   const p = el('p'); p.append(el('small', voice.on ? 'Near friends are loud, far ones fade, and the monsters hear you too. Voices go directly between the players\' browsers and are never recorded. Wear headphones, or your friends will hear themselves.' : 'Off until you turn it on; then the browser asks for your microphone. Voices go directly between the players\' browsers and are never recorded. Wear headphones.')); s.append(p);
+  voiceWords(s, el, button);                           // hook: words
 }
 setInterval(() => { const h = $('hearbar'); if (h) h.style.setProperty('--w', Math.round(voice.level * 100) + '%'); const bar = $('voicebar'); if (bar && voice.step) bar.style.setProperty('--w', Math.min(100, voice.step.t / 3 * 100) + '%'); }, 100);
 

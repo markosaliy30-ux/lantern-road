@@ -168,7 +168,7 @@ const diveWas = Array.from({ length: 15 }, () => new THREE.Quaternion()), diveHi
 const ease = (dt, rate) => 1 - Math.exp(-dt * rate);
 // Loose hair floats: a few strands at the nape, trailing behind a swimmer and rising round one who hangs still. A hood or a helmet hides it.
 function diveHair(a, u, k, go, time) {
-  const look = a === mine ? LOOK : a.look, cut = look && pick(look, 'cut'), wear = look && pick(look, 'outfit'), covered = pick(look || LOOK, 'head') === 'up' && (wear === 'wanderer' || wear === 'guard') || a.plated && wear !== 'wanderer';
+  const look = a === mine ? LOOK : a.look, cut = look && FLOATS[pick(look, 'cut')], covered = hairHidden(look, a.plated);      // hook: barber
   if (!u.strands) { if (!look || covered || k < .02 || cut !== 'long' && cut !== 'tail') return;
     const n = cut === 'long' ? 9 : 4, idx = [], g = new THREE.BufferGeometry(); for (let s = 0; s < n; s++) for (let j = 0; j < 5; j++) { const q = (s * 6 + j) * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); if (cut === 'long' && s < n - 1 && j < 4) idx.push(q + 1, q + 12, q + 3, q + 12, q + 14, q + 3); }      // long hair hangs together, only its ends are loose
     g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 36), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: n * 36 }, (_, i) => [0, .5, -.86][i % 3]), 3)); g.setIndex(idx);

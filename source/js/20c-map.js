@@ -159,6 +159,7 @@ function markMap(time) {
   g.strokeStyle = '#241409'; g.lineWidth = 3.4; g.lineCap = 'round';
   for (const v of graves) { const x = mapX(v.x), y = mapY(v.z); g.beginPath(); g.moveTo(x, y + 8); g.lineTo(x, y - 9); g.moveTo(x - 6, y - 4); g.lineTo(x + 6, y - 4); g.stroke(); }
   if (robbery.state === 'robbing' && robbery.victim) { g.font = '54px ' + MAP_FONT; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = '#ead7ab'; g.fillStyle = '#a3180e'; const x = mapX(robbery.victim.x), y = mapY(robbery.victim.z) - 6 - Math.abs(Math.sin(time * 4)) * 8; g.strokeText('!', x, y); g.fillText('!', x, y); }
+  questMark(g, mapX, mapY, time);                      // hook: quests
   for (const f of bodies()) if (f.to || freeze.on) { const x = mapX(f.x), y = mapY(f.z); g.fillStyle = '#1f4a7a'; g.strokeStyle = '#f3e4bd'; g.lineWidth = 5; g.beginPath(); g.arc(x, y, 9, 0, 6.3); g.stroke(); g.fill(); g.font = '30px ' + MAP_FONT; g.textAlign = 'center'; g.lineWidth = 6; g.strokeText(f.name, x, y - 18); g.fillText(f.name, x, y - 18); }
   g.save(); g.translate(mapX(hero.x), mapY(hero.z)); g.scale(1.35, 1.35); zoomMap(0);
   g.strokeStyle = 'rgba(163,24,14,.8)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 25 + Math.sin(time * 3) * 3, 0, 6.3); g.stroke();

@@ -60,7 +60,7 @@ function updateAudio() {
     if (now.air && !was.air) play('cloth', near * .5 * me, rate);
     if (was.air && !now.air) play('land', near * .5 * me * clamp((a.hop?.hit || SPRING) / SPRING, .5, 1.7), rate);
     if (now.clash > was.clash) play('ring', near * .5, 1.25 + Math.random() * .15);   // blades meet
-    else if (now.hp < was.hp) {                             // a blade has landed
+    else if (now.hp < was.hp - 1.2) {                             // a blade has landed
       const heavy = a !== hero && MOVES[hero.move]?.heavy;
       play(heavy ? 'blow' : 'hit', near * .7, rate);
       if (a === hero) play('hurt', .6, rate);

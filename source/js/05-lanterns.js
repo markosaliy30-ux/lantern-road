@@ -65,6 +65,7 @@ function updateLanterns(time, p) {
     if (l.gap < 900 && !!l.tower === !!mine.tower) nearLamps.push(l);
   }
   lanterns.flame.instanceMatrix.needsUpdate = true;
+  if (auraLamp.on && !mine.tower) nearLamps.push(auraLamp);      // hook: boss (his fire lights the court)
   nearLamps.sort((a, b) => a.gap - b.gap);
   // Torches share the same three lights, so carrying one costs nothing extra.
   const torches = [mine, ...bodies()].filter(a => a.torchUp > .05 && !a.dead && Math.hypot(a.x - p.x, a.z - p.z) < 26).slice(0, 2);

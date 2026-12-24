@@ -48,7 +48,7 @@ function shapeSmile(s) {                               // every point anew: only
 }
 function wearSmile(a) {                                // a smile, and eyes that can look
   const u = a.model.userData, look = dressed(a.look), g = new THREE.Group(), add = (geo, hex, k = 1) => { const c = tint(hex, k), n = geo.attributes.position.count, m = new Float32Array(n * 3); for (let i = 0; i < n; i++) m.set([c.r, c.g, c.b], i * 3); geo.setAttribute('color', new THREE.BufferAttribute(m, 3)); const o = new THREE.Mesh(geo, smileStuff); o.layers.set(1); return o; };
-  const s = u.smile = { g, k: 0, drawn: -1, big: 1, bigger: 1, lift: .0045 + (look.beard ? .0125 : 0), wide: look.soft ? .95 : look.style === 'guard' ? 1.03 : 1, eyes: [] };
+  const s = u.smile = { g, k: 0, drawn: -1, big: 1, bigger: 1, lift: .0045 + (look.beard ? .0125 : 0), wide: look.soft ? .95 : look.jaw ? 1 + (look.jaw - 1) * .5 : look.style === 'guard' ? 1.03 : 1, eyes: [] };
   s.mesh = new THREE.Mesh(smileGeometry(), smileStuff); s.mesh.layers.set(1); g.add(s.mesh);
   for (const side of [-1, 1]) {
     const e = new THREE.Group(), ring = add(oval(.0215, .0165, .004), look.skin, .3), white = add(oval(.0162, .009, .0068), 0xf6f1e6), ball = new THREE.Group(); e.position.set(side * .031, .131, .0842); e.rotation.y = side * .2; ring.position.z = .001; white.position.z = .002;
@@ -68,7 +68,7 @@ function smileAt(a, k, x, y, z) {                      // this wide, looking at 
 
 // ----- The dolls -----
 function makeDoll(a) {
-  const d = makeActor(makeCharacter(dressed(a.look, { npc: true, plated: a.plated })), { id: a.id, friend: true, name: a.name, look: a.look, x: a.x, z: a.z, y: a.y, base: a.base || 0, heading: a.heading, size: a.size || 1, cave: a.cave, swim: a.swim, fly: a.fly, house: a.house, storey: a.storey, tower: a.tower, drawn: a.drawn, torch: a.torch, torchUp: a.torchUp || 0, phase: a.phase, still: true, quiet: 1e9 });
+  const d = makeActor(makeCharacter(dressed(a.look, { npc: true, plated: a.plated, ...bareFace(a.look) })), { id: a.id, friend: true, name: a.name, look: a.look, x: a.x, z: a.z, y: a.y, base: a.base || 0, heading: a.heading, size: a.size || 1, cave: a.cave, swim: a.swim, fly: a.fly, house: a.house, storey: a.storey, tower: a.tower, drawn: a.drawn, torch: a.torch, torchUp: a.torchUp || 0, phase: a.phase, still: true, quiet: 1e9 });
   d.group.add(d.model); d.group.scale.copy(a.group.scale); d.task = a.task && { ...a.task }; d.taskFor = 9; scene.add(d.group); return d;
 }
 function copyPose(d, a) {                              // exactly as the friend was at this instant

@@ -5,15 +5,16 @@ const SAVE = (() => { try { return JSON.parse(localStorage.getItem('lantern-road
 const save = (k, v) => { SAVE[k] = v; try { localStorage.setItem('lantern-road', JSON.stringify(SAVE)); } catch { /* private window */ } };
 let menu = 'title';                                  // 'title', 'pause', or null while playing
 let seat = null;                                     // the barber's chair, while the player is in it
-const idleHands = () => menu || seat || !hideSign.dark.hidden;
+const idleHands = () => menu || seat || desk || !hideSign.dark.hidden;
 addEventListener('keydown', e => {
   if (vision.on) { e.preventDefault(); if (!e.repeat) endVision(); return; }          // any key skips the view from above
   if (e.target.matches?.('input')) { if (e.code === 'Escape') e.target.blur(); return; }
   if (menu && ['Space', 'Enter'].includes(e.code)) return;                    // let the menu's own buttons have them
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-  if (e.code === 'Escape' && !e.repeat) return MAP.open ? toggleMap(false) : glass.on ? lookOut() : seat ? standUp() : aiming() ? letGo() : performance.now() - aim.freed < 400 ? undefined : escapeMenu();
+  if (e.code === 'Escape' && !e.repeat) return MAP.open ? toggleMap(false) : glass.on ? lookOut() : desk ? closeDesk() : seat ? standUp() : aiming() ? letGo() : performance.now() - aim.freed < 400 ? undefined : escapeMenu();
   if (menu) return;
-  if (seat) { if (!e.repeat && (e.code === 'KeyT' || e.code === 'KeyE')) standUp(); return; }
+  if (desk) { if (!e.repeat && ['KeyT', 'KeyE'].includes(e.code)) closeDesk(); return; }
+  if (seat) { if (!e.repeat && (/^Key[TE]$/.test(e.code) || seat.throne && /^(Key[WASD]|Arrow.*|Space)$/.test(e.code))) standUp(); return; }      // hook: boss (the throne)
   keys.add(e.code);
   if (e.repeat) return;
   typeDigit(e.code);
@@ -25,6 +26,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyG') mine.might ? hit3() : leapSlash();
   if ((e.code === 'KeyC' || e.code === 'KeyE') && !mine.fly) roll();
   if (e.code === 'KeyT') useOrGreet();
+  if (e.code === 'KeyY') toggleBow();                    // hook: bow
+  if (e.code === 'KeyU') eatSome();                      // hook: bow (hunger)
   if (e.code === 'KeyX' || e.code === 'KeyL') toggleTorch();
   if (e.code === 'KeyZ') toggleAim();
   if (e.code === 'KeyM') toggleMap();
@@ -35,7 +38,7 @@ addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); holdGuard = false; });
 
 let yaw = 0, pitch = .28, dist = 4.8;
-const turnView = (dx, dy) => { yaw -= dx * .006 * (eyes.k > .5 ? .7 : 1); pitch = clamp(pitch + dy * .004, float3.sunk ? -1.3 : eyes.on ? -.75 : -.05, float3.sunk ? 1.4 : 1.25); };      // hook: vale-water (under water you look all round)
+const turnView = (dx, dy) => { yaw -= dx * .006 * (eyes.k > .5 ? .7 : 1); pitch = clamp(pitch + dy * .004, float3.sunk ? -1.3 : eyes.on || bowOut() ? -.75 : -.05, float3.sunk ? 1.4 : 1.25); };      // hook: vale-water (under water you look all round)
 const eyes = { on: false, k: 0, off: 9 };            // seeing through the character's own eyes, while something hunts them
 const pointers = new Map();
 let pinch = 0;
@@ -46,7 +49,7 @@ const canvas = renderer.domElement;
 // Z holds the view: the mouse turns it with no button down, and the character always faces where you look.
 // `on` is whether it is wanted now; the choice itself is kept in SAVE.lock and comes back after the menu.
 const aim = { on: !!SAVE.lock, k: 0, side: 1, was: false, held: false, asked: false, freed: -9e9, x: .5, moved: -9e9 };
-const aiming = () => aim.on && !menu && !seat && !MAP.open;
+const aiming = () => aim.on && !menu && !seat && !desk && !MAP.open;
 const mouseHeld = () => document.pointerLockElement === canvas;
 function holdMouse(yes) {
   if (yes === mouseHeld() || touching) return;
@@ -68,7 +71,7 @@ document.addEventListener('pointerlockchange', () => {
   aim.held = has; aim.asked = false; if (has && !aiming() && !eyes.on) holdMouse(false);
 });
 function updateAim(dt) {
-  mindView(); aim.k = clamp(aim.k + (aim.was ? 4 : -4) * dt, 0, 1);
+  mindView(); aim.k = clamp(aim.k + (aim.was || bowOut() ? 4 : -4) * dt, 0, 1);
   if (aim.was && !touching && !mouseHeld() && performance.now() - aim.moved < 1500) {      // no hold on the mouse: pushed against the edge of the window, the view keeps turning
     const push = Math.max(0, aim.x - .93) - Math.max(0, .07 - aim.x); if (push) yaw -= push / .07 * 2.6 * dt;
   }
@@ -81,7 +84,7 @@ let press = null;
 const mouse = e => e.pointerType === 'mouse' && !touching;
 function buttonDown(e) {
   if (e.button !== 0) return;
-  if (mouse(e) && (aiming() || mouseHeld() || e.buttons & 2)) { press = null; return hit3(); }      // the view is already in hand, so a press can only be a blow
+  if (mouse(e) && (aiming() || mouseHeld() || bowOut() || e.buttons & 2)) { press = null; return hit3(); }      // the view is already in hand, so a press can only be a blow
   press = { x: e.clientX, y: e.clientY, at: performance.now() };
 }
 function buttonUp(e) {                                 // a quick click without dragging attacks
@@ -147,9 +150,9 @@ zone.addEventListener('pointerdown', e => { if (stick.id !== null || idleHands()
 zone.addEventListener('pointermove', e => { if (e.pointerId === stick.id) moveStick(e); });
 const dropStick = () => { stick.x = stick.y = 0; stick.id = null; knob.style.transform = ''; stickEl.classList.remove('on', 'run'); stickEl.style.left = stickEl.style.top = stickEl.style.bottom = ''; };
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(type, e => { if (e.pointerId === stick.id) dropStick(); });
-const hit3 = () => mine.dive ? undefined : mine.might ? unleash() : attack();      // with a great weapon in hand every blow is its own
-const spring = () => { if (aloft(mine) || mine.dive) return; jump(mine.moon ? 8.2 : SPRING); };
-const DO = { attack: () => hit3(), stab: () => mine.might ? hit3() : stab(), roll: () => { if (!mine.fly) roll(); }, jump: () => spring(), sword: () => { if (!mine.might) toggleSword(); }, might: () => nextWeapon(), torch: () => toggleTorch(), lock: () => toggleAim(), map: () => toggleMap(), menu: () => openMenu('pause') };
+const hit3 = () => mine.dive || laden() ? undefined : mine.might ? unleash() : bowOut() ? pullBow() : attack();      // with a great weapon in hand every blow is its own
+const spring = () => { if (aloft(mine) || mine.dive) return; jump(laden() ? 2.6 : mine.moon ? 8.2 : SPRING); };      // laden(), here and above: hook: quests
+const DO = { attack: () => hit3(), stab: () => mine.might ? hit3() : stab(), roll: () => { if (!mine.fly) roll(); }, jump: () => spring(), sword: () => { if (!mine.might) toggleSword(); }, might: () => nextWeapon(), torch: () => toggleTorch(), bow: () => toggleBow(), lock: () => toggleAim(), map: () => toggleMap(), menu: () => openMenu('pause') };
 const pads = Object.fromEntries([...document.querySelectorAll('#touch [data-do]')].map(b => [b.dataset.do, b]));
 for (const [name, b] of Object.entries(pads)) {
   let at = null;

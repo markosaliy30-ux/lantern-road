@@ -75,7 +75,7 @@ const TASKS = {
   pass: { pose() {} },                                 // a corner on the way: no stopping
   inside: { free: true, pose(a, u, t, w) {             // seen only if the player calls: stirring the pot
     if (a.barber) {                                    // or snipping
-      const cut = seat || friends.some(f => f.task), s = Math.sin(t * 13) * (Math.sin(t * 1.3) > -.2 ? 1 : 0); if (!cut) { u.torso.rotation.x += .05 * w; both(u, .07, .12, .24, w); return; }
+      const cut = seat?.near && !seat.throne || friends.some(f => f.task), s = Math.sin(t * 13) * (Math.sin(t * 1.3) > -.2 ? 1 : 0); if (!cut) { u.torso.rotation.x += .05 * w; both(u, .07, .12, .24, w); return; }
       u.torso.rotation.x += .14 * w; u.head.rotation.x += .22 * w; reach(u.arms[0], -1, V(-.02 + Math.sin(t * .8) * .06, .36 + Math.sin(t * .5) * .05, .5), w); reach(u.arms[1], 1, V(.13 + Math.sin(t * .8) * .05, .38, .47), w); grip(u.arms[0], -1, null, (.55 + s * .25) * w); grip(u.arms[1], 1, null, .5 * w); return;
     }
     u.torso.rotation.x += .2 * w; u.head.rotation.x += .15 * w;
@@ -102,7 +102,7 @@ const TOOLS = {
 const N = Math.PI, SOUTH = 0, EAST = Math.PI / 2, WEST = -Math.PI / 2;
 function addNpc(look, x, z, stops) {
   const model = makeCharacter({ ...look, npc: true });
-  const n = makeActor(model, { x, z, stops, stop: 0, armed: !!look.armed, vx: 0, vz: 0, wait: 0, quiet: 0, talk: 0, stare: 0, max: 70, hp: 70, cool: 1, scared: 0, calm: 0,
+  const n = makeActor(model, { look, x, z, stops, stop: 0, armed: !!look.armed, vx: 0, vz: 0, wait: 0, quiet: 0, talk: 0, stare: 0, max: 70, hp: 70, cool: 1, scared: 0, calm: 0,
     stun: 0, plan: 'circle', side: rand() < .5 ? -1 : 1, brave: between(.3, .75), voice: 0, gaze: 0, taskFor: 0, stuck: 0, task: null, carry: null });
   n.pace = between(.95, 1.25); n.tools = {}; n.vox = (look.style === 'woman' ? 'f' : 'm') + (look.beard === 2 ? 1 : 1 + npcs.length % 3);
   for (const s of stops) for (const [name, parent] of [[TASKS[s[0]].tool, model.userData.torso], [s[5], s[5] === 'bucket' ? model.userData.arms[1].wrist : model.userData.torso]])
@@ -168,7 +168,7 @@ addNpc({ ...GUARDS[2], skin: 0xd8a27e, hair: 0x4a3222, beard: 1, age: 0, accent:
 addNpc({ ...GUARDS[3], skin: 0x7a5238, hair: 0x1a1210, accent: 0x5a3a6a }, -138, 20, [['chat', -137.2, 20.6, EAST, 12], ['look', -146, 21, SOUTH, 7], ['look', -120, 23, EAST, 6]]);
 addNpc({ style: 'woman', skin: 0xc88e66, hair: 0x4a2a1a, coat: 0x3f5a7a, accent: 0xc9a23c, apron: 0xe0d6bc, kerchief: 0xc8d0b0 }, -123, 27.4, [['sell', -123, 27.45, N, 40]]);
 addNpc({ style: 'man', skin: 0xdcae8a, hair: 0xa86a3a, beard: 2, coat: 0x8a6a4a, accent: 0x3a4a5a, hose: 0x4a4034, apron: 0xd8ccb0, hat: 'cap', scale: 1.03 }, -140, 27.2, [['sell', -140, 27.25, N, 40]]);
-addNpc({ style: 'man', skin: 0xe0b896, hair: 0xc8c4bc, age: 1, coat: 0x2e2a2c, accent: 0x6a5a3a, hose: 0x2a2624, nose: 1.1 }, -134, 16.4, [['look', -134, 16.2, SOUTH, 14], ['chat', -136.2, 20.6, WEST, 13], ['sweep', -132.4, 15.6, N, 12]]);
+addNpc({ style: 'man', skin: 0xe0b896, hair: 0xc8c4bc, age: 1, coat: 0x2e2a2c, accent: 0x6a5a3a, hose: 0x2a2624, nose: 1.1 }, -134, 16.4, [['look', -134, 16.2, SOUTH, 14], ['chat', -136.2, 20.6, WEST, 13], ['sweep', -132.4, 15.6, N, 12]]).holy = true;
 addNpc({ style: 'man', skin: 0xb87c58, hair: 0x2c1c14, beard: 1, coat: 0x7a2f2a, accent: 0xc9a23c, hose: 0x3f3a34, apron: 0xe0d6bc, rolled: true }, -136, 29.2, [['sweep', -134.6, 29.4, N, 13], ['inside', -136, 30.7, SOUTH, 14], ['chat', -129, 21, EAST, 9]]);
 addNpc({ style: 'woman', skin: 0xe2b594, hair: 0xd0924a, bun: true, coat: 0x5a7a5a, accent: 0xb8543e, apron: 0xd8ccb0 }, -128, 20, [['chat', -128, 21, WEST, 14], ['browse', -123, 25.2, SOUTH, 9, 'basket'], ['inside', -124.5, 13.3, N, 8], ['pick', -121, 40.4, SOUTH, 12, 'basket'], ['pass', -121.4, 30, 0, 0, 'basket']]);
 addNpc({ style: 'man', skin: 0xa8744e, hair: 0x5a4030, beard: 2, age: 1, coat: 0x5a5a6a, accent: 0x8a6a3a, hose: 0x4a4238, hat: 'straw', scale: .98 }, -140.5, 18.2, [['sit', -140.5, 17.98, SOUTH, 40], ['browse', -140, 25, SOUTH, 9], ['look', -148, 20, SOUTH, 6]]);
@@ -203,7 +203,8 @@ function steer(n, x, z, speed) {
     const side = dx * fz - dz * fx >= 0 ? 1 : -1, k = (1 - (d - r) / 1.3) * 1.3 * Math.max(0, ahead / d);
     vx += fz * side * -k; vz += -fx * side * -k;
   };
-  for (const [ox, oz, r] of solidsNear(n.x, n.z)) around(ox, oz, r + .25);
+  for (const [ox, oz, r, whole] of solidsNear(n.x, n.z)) if (!whole) around(ox, oz, r + .25);
+  if (Math.abs(n.x - SCAFFOLD.x) < 5 && Math.abs(n.z - SCAFFOLD.z) < 5 && stageStands()) around(SCAFFOLD.x, SCAFFOLD.z, 2.75);      // hook: law (round all of it at once)
   for (const o of npcs) if (o !== n && !o.inside && !o.dead && Math.abs(o.x - n.x) < 2 && Math.abs(o.z - n.z) < 2) around(o.x, o.z, .4);
   const l = Math.hypot(vx, vz) || 1;
   return [vx / l * speed, vz / l * speed];
@@ -226,6 +227,7 @@ function think(n, dt) {
   if (n.freeze > 0) return;
   if (n.fiend) return thinkFiend(n, dt);
   if (n.boss && !n.dead) return thinkBoss(n, dt);
+  if (n.law && !n.dead && lawThink(n, dt)) return;          // hook: law
   if (!n.dead && !n.rampage && !hero.rampage) { const m = dread(n); if (m) return asPlayer(m, () => think(n, dt)); }      // for a moment the monster is who they are minding
   if (n.dead) { n.talk -= dt; n.vx = n.vz = n.speed = 0; if (n.dead.t < 1) { slide(n, dt); collide(n); } return; }
   n.talk -= dt; n.quiet -= dt; n.stare -= dt; n.stun -= dt; n.moodFor -= dt; n.grief -= dt;
@@ -281,6 +283,7 @@ function think(n, dt) {
     else if (n.armed && !n.inside && d < 11 && rank() >= 4 && hero.down <= 0) { leaveTask(n); n.angry = true; n.calm = 0; n.cool = 1; say(n, 'wanted'); }   // the guards know your face
     else if (!n.armed && !n.inside && rank() >= 4 && hero.drawn && d < 12) { leaveTask(n); if (n.mourn) { n.mourn = null; n.weeping = false; } n.scared = between(5, 8); if (d < 9) say(n, 'flee'); }   // everyone knows what that blade has done
     else if (n.mourn) mourning(n, dt, s => want = s, f => look = f);
+    else if (n.heeds && heedWords(n, dt, s => want = s, f => look = f)) rate = 7;      // hook: words
     else if (n.stare > 0) { look = toHero; rate = 7; if (n.shy > 0 && d < 5) { n.shy -= dt; want = [-ux * 1.1, -uz * 1.1]; } }
     else if (!n.armed && !n.inside && d < (rank() >= 3 ? 4 : 2.6) && (rank() >= 4 || (hero.drawn && rank() > 1))) { leaveTask(n); look = toHero; want = [-ux * .9, -uz * .9]; }   // wary of a bare blade, unless they trust you
     else routine(n, dt, s => want = s, f => look = f);
