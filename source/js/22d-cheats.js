@@ -46,6 +46,7 @@ function useCheat(code) {
   if (id === 'freeze') return void pressFreeze();      // hook: vale-voice
   if (id === 'nuke') return void pressDoom(); if (id === 'mend' && doomsday.on) { if (!OWNER.key) return no('Only the one who called it down can mend this'); if (net.guest) return void askOwner('mend'); }      // hook: nuke
   if (id === 'none') return allOff();
+  if (hideGame.phase && OWN.includes(id)) return no('Not during hide and seek');      // hook: hide
   if (!mayCheat()) return no('The host has not allowed cheats');
   if (id === 'slow') { if (net.on) return no('Only when you play alone'); cheat.slow = !cheat.slow; peal('ring', .12, cheat.slow ? .5 : 1); return decree(c.name, cheat.slow ? 'Time slows' : 'Time runs on'); }
   if (SHARED.includes(id)) { if (net.guest) { toHost({ k: 'cheat', c: code }); return $('menu').page === 'cheats' ? drawCheats('Sent to the host') : undefined; } const why = cast(id, mine); return why ? no(why) : undefined; }
@@ -209,7 +210,7 @@ function updateGale(dt) {
 // ----- Each frame -----
 function updateCheats(dt, time) {
   const m = mine;
-  if (net.guest && !net.charms && hasCharm(m)) { dropOwn(); decree('Cheats', 'The host has put a stop to them'); }
+  if (net.guest && !net.charms && !hideGame.phase && hasCharm(m)) { dropOwn(); decree('Cheats', 'The host has put a stop to them'); }
   if (net.on) cheat.slow = false;
   if (m.fly && !aloft(m)) { m.fly = false; }
   const stoop = m.house || m.tower || m.cave || seat, size = cheat.own.giant && !stoop ? 3 : cheat.own.tiny ? .34 : 1;      // a giant stoops to come indoors
@@ -232,8 +233,8 @@ const guarded = victim => {                            // hook in hurt(): the bl
 // ----- Between players -----
 const packCharms = a => (a.might || 0) << 3 | (a.swift ? 32 : 0) | (a.safe ? 64 : 0) | (a.moon ? 128 : 0);      // beside cave, swim and fly in packHero
 function heardCharms(a, flags, size) {                 // the host takes no notice of cheats it has not allowed
-  const ok = net.guest || net.charms; a.fly = ok && !!(flags & 4); a.might = ok ? flags >> 3 & 3 : 0; a.swift = ok && !!(flags & 32); a.safe = ok && !!(flags & 64); a.moon = ok && !!(flags & 128); a.size = ok && num(size) ? clamp(size, .3, 3) : 1;
-  if (!ok && a.to) a.to.y = Math.min(a.to.y, 6);
+  const ok = net.guest || net.charms, wings = ok || mayWing(a); a.fly = wings && !!(flags & 4); a.might = ok ? flags >> 3 & 3 : 0; a.swift = ok && !!(flags & 32); a.safe = ok && !!(flags & 64); a.moon = ok && !!(flags & 128); a.size = ok && num(size) ? clamp(size, .3, 3) : 1;
+  if (!wings && a.to) a.to.y = Math.min(a.to.y, 6);
 }
 fromGuest.cheat = (a, m) => {
   const c = own(byCode, m.c) && byCode[m.c], now = performance.now(); if (!net.charms || !c || a.asked > now) return; a.asked = now + 350;

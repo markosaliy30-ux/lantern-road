@@ -5,7 +5,7 @@ const SAVE = (() => { try { return JSON.parse(localStorage.getItem('lantern-road
 const save = (k, v) => { SAVE[k] = v; try { localStorage.setItem('lantern-road', JSON.stringify(SAVE)); } catch { /* private window */ } };
 let menu = 'title';                                  // 'title', 'pause', or null while playing
 let seat = null;                                     // the barber's chair, while the player is in it
-const idleHands = () => menu || seat;
+const idleHands = () => menu || seat || !hideSign.dark.hidden;
 addEventListener('keydown', e => {
   if (vision.on) { e.preventDefault(); if (!e.repeat) endVision(); return; }          // any key skips the view from above
   if (e.target.matches?.('input')) { if (e.code === 'Escape') e.target.blur(); return; }

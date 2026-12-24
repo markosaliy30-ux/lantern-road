@@ -2,7 +2,9 @@
 // Players connect to each other directly (WebRTC). A public meeting server (PeerJS) only introduces them, by room code.
 // Everything that arrives is checked before use: numbers must be numbers, and names must be ones this game knows.
 const PEER_LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', PEER_HASH = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
-const LETTERS_OK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAME_VERSION = 11, MOST = 4, near2 = v => Math.round(v * 100) / 100;
+const LETTERS_OK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAME_VERSION = 12, MOST = 4, near2 = v => Math.round(v * 100) / 100;
+const hideGame = { phase: 0, t: 0, seekers: [], place: 0, round: 0, fly: false };      // hide and seek: 0 off, 1 somebody counts, 2 they look (22k-hide.js)
+let tagsShown = SAVE.tags !== 0; const showTags = () => setRow('tags', tagsShown ? 'On' : 'Off'); $('tags').onclick = () => { tagsShown = !tagsShown; save('tags', tagsShown ? 1 : 0); showTags(); }; showTags();
 const roomInLink = (location.hash.match(/room=([A-Za-z0-9]{5})\b/) || [])[1]?.toUpperCase() || '';
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), num = v => typeof v === 'number' && Number.isFinite(v);
 const cleanName = s => String(s ?? '').replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 14) || 'Traveller';
@@ -75,12 +77,12 @@ function updateFriends(dt, time) {
     follow(a, dt); a.group.visible = !!a.to && !a.cave === !mine.cave && (!a.house || !!a.house.room) && Math.hypot(a.x - mine.x, a.z - mine.z) < 60;
     if (a.group.visible) { animate(a, dt, time); charmPose(a, dt, time); } else if (a.freeze > 0) a.freeze -= dt;
   }
-  updateFreeze(dt, time);
+  updateFreeze(dt, time); updateHide(dt);
 }
 function updateTags() {
   if (freeze.on) copyTag();
   for (const a of friends) {
-    const b = standIn(a), p = onScreen(spotAt.set(b.x, (b.base || 0) + b.y + 2.12 * (b.size || 1), b.z)), d = Math.hypot(b.x - mine.x, b.z - mine.z), out = freeze.face || p.z > 1 || !a.cave !== !mine.cave || !a.to || d > 90; show2(a.tag, 'hidden', out);
+    const b = standIn(a), p = onScreen(spotAt.set(b.x, (b.base || 0) + b.y + 2.12 * (b.size || 1), b.z)), d = Math.hypot(b.x - mine.x, b.z - mine.z), out = !tagsShown || hideGame.phase > 0 || freeze.face || p.z > 1 || !a.cave !== !mine.cave || !a.to || d > 90; show2(a.tag, 'hidden', out);
     if (out) continue;
     show2(a.tag, 'transform', `translate(-50%,-100%) translate(${Math.round((p.x + 1) / 2 * innerWidth)}px,${Math.round((1 - p.y) / 2 * innerHeight)}px)`); show2(a.tag, 'opacity', d > 45 ? .6 : 1);
     if (a.tag.life !== a.hp) { a.tag.life = a.hp; a.tag.lastChild.style.setProperty('--hp', share(a.hp / a.max)); }
@@ -287,7 +289,7 @@ function arrive(m, c, code) {
   drawFriends(); drawParty(); closeMenu(); note('You are on the road with ' + (friends[0]?.name || 'a friend'));
 }
 function leaveRoad() {
-  voiceOff(); const guest = net.guest; Object.assign(net, { on: false, host: false, guest: false, code: '', id: 0, duel: false, charms: false, busy: '', lost: false }); net.conns.clear(); const p = net.peer; net.peer = null; p?.destroy();
+  voiceOff(); const guest = net.guest; Object.assign(net, { on: false, host: false, guest: false, code: '', id: 0, duel: false, charms: false, busy: '', lost: false }); net.conns.clear(); const p = net.peer; net.peer = null; p?.destroy(); if (hideGame.phase) clearHide();
   while (friends.length) dropFriend(friends[0]);
   if (guest) { dropOwn(); cheat.loose = false; restoreAll(); }
   if (guest) { honour.score = net.own; showRank(); if (!boss.dead) resetBoss(); for (const n of npcs) { if (n.dead) continue; n.angry = false; n.vx = n.vz = n.stun = 0; n.act = null; if (n.task || n.carry) leaveTask(n); if (n.inside || n.house) { n.inside = false; if (n.house) [n.x, n.z] = toWorld(n.house, 0, n.house.d / 2 + 1); n.house = null; } n.base = 0; n.visit = null; if (n.fiend) fiendVanish(n, 8); else if (n.bandit) n.gone = true; } }
@@ -302,7 +304,7 @@ mine.name = SAVE.name ? cleanName(SAVE.name) : 'Traveller'; let typed = roomInLi
 function drawParty() {
   showMic(); const p = $('party'); p.hidden = !net.on; if (!net.on) return;
   p.textContent = ''; const b = document.createElement('b'); b.textContent = net.code; p.append('Room ', b);
-  for (const a of friends) { const d = document.createElement('div'); d.textContent = a.name; p.append(d); }
+  for (const a of friends) { const d = document.createElement('div'); d.textContent = a.name + hideWord(a); p.append(d); }
   if (net.guest && (net.lost || net.away)) { const d = document.createElement('div'); d.textContent = 'Waiting for the host…'; p.append(d); }
 }
 function drawFriends() {
@@ -321,7 +323,7 @@ function drawFriends() {
     const copy = (label, text) => button(label, 'seal plain', async e => { try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied'; } catch { say2(text); } });
     s.append(copy('Copy code', net.code)); if (location.protocol.startsWith('http')) s.append(copy('Copy link', location.href.split('#')[0] + '#room=' + net.code));
   }
-  const ul = el('ul'); ul.append(el('li', mine.name + ' (you)')); for (const f of friends) { const li = el('li'); li.append(el('span', f.name)); voiceFriend(f, li, el, button); ul.append(li); } s.append(ul); voicePage(s, el, button);
+  const ul = el('ul'); ul.append(el('li', mine.name + ' (you)')); for (const f of friends) { const li = el('li'); li.append(el('span', f.name)); voiceFriend(f, li, el, button); ul.append(li); } s.append(ul); hideRows(s, el, button); voicePage(s, el, button);
   if (net.host) {
     const duel = button('', 'row', () => { net.duel = !net.duel; shout(net.duel ? 'Friends can now hurt each other' : 'Friends can no longer hurt each other'); drawFriends(); }); duel.append(el('span', 'Friends can hurt each other'), el('b', net.duel ? 'On' : 'Off')); s.append(duel, charmRow(button, el));
   }

@@ -134,7 +134,7 @@ function placeCopy(c) {                                // among them, but never 
   return false;
 }
 function updateFreeze(dt, time) {
-  if (!net.on) { if (freeze.on) endFreeze(); freeze.armed = 0; freezeHost.next = 0; freezeHost.last = -1; return; }
+  if (!net.on || hideGame.phase) { if (freeze.on) endFreeze(); freeze.armed = 0; freezeHost.next = 0; freezeHost.last = -1; return; }
   freezeClock(dt);
   for (const f of friends) if (f.grin > 0) grinOn(f, dt);
   if (!freeze.on) {

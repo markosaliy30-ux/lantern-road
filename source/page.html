@@ -96,6 +96,7 @@
   #touch [data-do=mic].off{color:#b9a47c} #touch [data-do=mic].lit{color:#ffb38a;border-color:#ff6a35;box-shadow:0 0 12px 2px rgba(255,100,40,.6)} body.touch:not(.menu) #mic,body.vision #mic,body.seated #mic.none,body.menu #mic.none{display:none} body.menu #mic{left:auto;right:16px;bottom:auto;top:max(14px,env(safe-area-inset-top))}
   .tag.talks::before{content:'';display:block;width:24px;height:20px;margin:0 auto 1px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 20' fill='none' stroke='%23ffcf73' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M4 8v4M8.500 4.500v11M13 7v6M17.500 2.500v15M21.500 8v4'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 1px 2px #000);animation:talks .5s ease-in-out infinite alternate} @keyframes talks{from{transform:scaleY(.6)}to{transform:none}}
   #ver{opacity:.65;font-size:16px;margin-top:10px} .sheet #whichmic b{text-align:right;overflow-wrap:anywhere}
+  #hidetop{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:3;padding:6px 18px;border-radius:10px;background:rgba(10,20,15,.66);color:#ffe7ae;font:24px Fell,Georgia,serif;white-space:nowrap;pointer-events:none} #hidedark{position:fixed;inset:0;z-index:4;background:#050403;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#ffe7ae;font:24px Fell,Georgia,serif;text-align:center;pointer-events:none} #hidedark b{font-size:min(38vh,240px);font-weight:400;line-height:1} #hidetop[hidden],#hidedark[hidden],body.menu #hidetop,body.nukefilm #hidetop,body.vision #hidetop{display:none}
   .sheet .mate{display:flex;align-items:center;gap:12px} .sheet .mate small{flex:1} #menu .sheet .mate .seal{margin:0;padding:4px 14px;font-size:17px} .sheet .fill{display:block;height:10px;margin:8px 0;background:rgba(90,56,20,.2);position:relative} .sheet .fill::after{content:'';position:absolute;inset:0 auto 0 0;width:var(--w,0%);background:#8c2f16;transition:width .1s linear}
   /* Cheats */
   #decree,#typed{position:fixed;left:50%;transform:translateX(-50%);pointer-events:none;opacity:0;font-family:Fell,Georgia,serif;text-align:center}
@@ -159,6 +160,7 @@
     <button class="row" id="favour"><span>When it runs slowly</span><b>Speed first</b></button>
     <button class="row" id="pixel"><span>Pixels</span><b>Fine</b></button>
     <button class="row" id="flash"><span>Impact flashes</span><b>Full</b></button>
+    <button class="row" id="tags"><span>Name tags over friends</span><b>On</b></button>
     <button class="row" id="limit"><span>Frame limit</span><b>60 FPS</b></button>
     <button class="row" id="showfps"><span>Frame counter</span><b>On</b></button>
     <button class="row" id="speedtest"><span>Speed test</span><b>Start</b></button>
