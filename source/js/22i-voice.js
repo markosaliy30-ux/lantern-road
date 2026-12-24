@@ -27,7 +27,7 @@ function heardVoice(a, v) {
 const sunken = a => inVale(a) && (a.base || 0) < -1.3 || a === mine && ['under', 'throat'].includes(a.fall?.stage);      // head under water
 function voicePath(a, me = mine) {                     // how loud, how dull (the highest tone that gets through), how much echo
   const dx = a.x - me.x, dz = a.z - me.z, dy = (a.base || 0) + (a.y || 0) - (me.base || 0) - (me.y || 0), d = Math.hypot(dx, dy, dz);
-  if (!a.cave !== !me.cave || inVale(a) !== inVale(me) || d >= EARSHOT) return { gain: 0, low: 400, echo: 0, d };      // no sound finds the way
+  if (!a.cave !== !me.cave || d >= EARSHOT) return { gain: 0, low: 400, echo: 0, d };      // no sound finds the way
   let gain = (3 / Math.max(3, d)) ** .85 * smooth(EARSHOT - d, 0, 14), low = 16000 - 11000 * smooth(d, 6, EARSHOT);
   if ((a.house || null) !== (me.house || null)) for (const h of [a.house, me.house]) if (h) { const open = clamp(h.door?.open || 0, 0, 1); gain *= .32 + .5 * open; low = Math.min(low, 520 + 2600 * open); }
   const wetA = sunken(a), wetB = sunken(me); if (wetA || wetB) { gain *= wetA && wetB ? .8 : .4; low = Math.min(low, wetA && wetB ? 850 : 420); } else if (a.swim || me.swim) low = Math.min(low, 3400);      // water in the ears

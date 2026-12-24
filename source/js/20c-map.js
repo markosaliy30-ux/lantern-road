@@ -2,9 +2,12 @@
 // Drawn once, the first time it is opened. After that only the ink marks on top change.
 const MAP = { k: 4.4, left: 118, top: 128, w: Math.round(236 + (LAND.x1 - LAND.x0) * 4.4), h: Math.round(214 + (LAND.z1 - LAND.z0) * 4.4), drawn: false, open: false };
 const mapX = x => MAP.left + (x - LAND.x0) * MAP.k, mapY = z => MAP.top + (z - LAND.z0) * MAP.k;
+// One sheet for the whole world, 2.6 to the metre. Each country is drawn in measures of its own (MAP.w by MAP.h, the old land's or the
+// vale's) and laid down in its true place; a new country gets its own drawing and one more line in drawSheet.
+const SHEET = { k: 2.6, x0: -1127, z0: -363, w: 3360, h: 1500 }, sheetX = x => (x - SHEET.x0) * SHEET.k, sheetY = z => (z - SHEET.z0) * SHEET.k;
 const MAP_FONT = '"Fell", Georgia, serif', INK = '#3b2614';
-function drawSheet(g, page) {                          // page: draws another country instead of this one (the vale, 13d-vale.js)
-  let s = 77; const R = (a = 0, b = 1) => { s = (s * 16807) % 2147483647; return a + s / 2147483647 * (b - a); }, { w, h, k } = MAP;
+function drawSheet(g) {
+  let s = 77; const R = (a = 0, b = 1) => { s = (s * 16807) % 2147483647; return a + s / 2147483647 * (b - a); }, k = MAP.k; let { w, h } = SHEET, big = 1;
   const wob = 1.3, pen = (width, color = INK) => { g.lineWidth = width; g.strokeStyle = color; g.lineCap = g.lineJoin = 'round'; };
   const line = (...p) => {                             // a line drawn by an unsteady hand
     g.beginPath(); g.moveTo(p[0][0], p[0][1]);
@@ -12,7 +15,7 @@ function drawSheet(g, page) {                          // page: draws another co
     g.stroke();
   };
   const shape = (p, fill) => { g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = fill; g.fill(); };
-  const words = (text, x, y, size, turn = 0, color = INK) => { size *= 1.08; g.save(); g.translate(x, y); g.rotate(turn); g.font = size + 'px ' + MAP_FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = size * .28; g.strokeStyle = 'rgba(217,193,145,.8)'; g.strokeText(text, 0, 0); g.fillStyle = color; g.fillText(text, 0, 0); g.restore(); };
+  const words = (text, x, y, size, turn = 0, color = INK) => { size *= 1.08 * big; g.save(); g.translate(x, y); g.rotate(turn); g.font = size + 'px ' + MAP_FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = size * .28; g.strokeStyle = 'rgba(217,193,145,.8)'; g.strokeText(text, 0, 0); g.fillStyle = color; g.fillText(text, 0, 0); g.restore(); };
 
   // The torn sheet: everything after this stays inside its ragged edge.
   const edge = [], side = (x0, y0, x1, y1) => { const n = 46, nx = Math.sign(y0 - y1), ny = Math.sign(x1 - x0); let d = 12; for (let i = 0; i < n; i++) { d = clamp(d + R(-7, 7), 3, 24); const tear = R() < .07 ? R(10, 26) : 0, t = i / n; edge.push([x0 + (x1 - x0) * t + nx * (d + tear), y0 + (y1 - y0) * t + ny * (d + tear)]); } };
@@ -22,7 +25,9 @@ function drawSheet(g, page) {                          // page: draws another co
   for (let i = 0; i < 60; i++) { const x = R(0, w), y = R(0, h), r = R(60, 230), dark = R() < .5, f = g.createRadialGradient(x, y, 0, x, y, r), c = dark ? '146,104,52' : '246,228,184'; f.addColorStop(0, `rgba(${c},${R(.08, .22)})`); f.addColorStop(1, `rgba(${c},0)`); g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2); }
   for (let i = 0; i < 9000; i++) { g.fillStyle = R() < .6 ? 'rgba(92,60,26,.13)' : 'rgba(255,240,205,.16)'; g.fillRect(R(0, w), R(0, h), R(1, 3), R(1, 2)); }
 
-  if (page) page({ g, line, pen, shape, words, R, w, h }); else {
+  const country = (scale, x, z, atX, atY) => { g.save(); g.translate(sheetX(x) - atX * scale, sheetY(z) - atY * scale); g.scale(scale, scale); w = MAP.w; h = MAP.h; }, done = () => { g.restore(); w = SHEET.w; h = SHEET.h; big = 1; };
+  country(SHEET.k / VMAPK, VALE.x, VALE.z, valeMapX(VALE.x), valeMapY(VALE.z)); big = 1.12; drawValePage({ g, line, pen, shape, words, R, w, h }); done();
+  country(SHEET.k / k, LAND.x0, LAND.z0, MAP.left, MAP.top); big = 1.14; {
   // Fields: soft washes with furrows, each crop its own.
   const crops = { wheat: ['rgba(196,146,48,.42)', 7], barley: ['rgba(186,160,84,.42)', 8], cabbage: ['rgba(104,124,62,.38)', 10], stubble: ['rgba(170,128,72,.3)', 12], plough: ['rgba(116,76,42,.36)', 6], pasture: ['rgba(120,136,74,.3)', 0] };
   for (const [a, b, c, d, crop] of FIELDS) {
@@ -106,10 +111,9 @@ function drawSheet(g, page) {                          // page: draws another co
   // Hills around the rim, and a double border.
   const hill = (x, y, z) => { shape([[x - z, y], [x - z * .5, y - z * .55], [x, y - z * .72], [x + z * .5, y - z * .5], [x + z, y]], '#cdb27c'); pen(1.6); line([x - z, y], [x - z * .5, y - z * .55], [x, y - z * .72], [x + z * .5, y - z * .5], [x + z, y]); pen(.9, 'rgba(59,38,20,.6)'); for (let i = 0; i < 5; i++) { const u = x + z * (.15 + i * .14); line([u, y - z * (.6 - i * .11)], [u + z * .1, y - z * (.25 - i * .04)]); } };
   for (let x = 92; x < w - 70; x += 47) hill(x + R(-6, 6), MAP.top - 8 + R(-7, 7), R(24, 36));
-  for (let y = MAP.top + 40; y < h - 90; y += 40) { hill(84 + R(-5, 5), y, R(21, 29)); hill(w - 80 + R(-5, 5), y, R(19, 25)); }
+  for (let y = MAP.top + 40; y < h - 90; y += 40) { if (Math.abs(y - mapY(-36)) > 62) hill(84 + R(-5, 5), y, R(21, 29)); hill(w - 80 + R(-5, 5), y, R(19, 25)); }
   for (let x = 92; x < w - 70; x += 47) hill(x + R(-6, 6), h - 62 + R(-4, 4), R(22, 32));
   for (let y = MAP.top + 20; y < h - 70; y += 44) for (let x = 100 + (Math.round(y / 44) % 2) * 26; x < w - 70; x += 56) { const a = LAND.x0 + (x - MAP.left) / MAP.k, b = LAND.z0 + (y - MAP.top) / MAP.k; if (!inLand(a, b, -4) && !(Math.abs(a - 24) < 46 && Math.abs(b + 208) < 22) && Math.hypot(a - 104, b + 205) > 28 && lakeGap(a, b) > 6) hill(x + R(-6, 6), y + 14, R(22, 32)); }      // the hills where the land steps in
-  pen(3.2); line([44, 44], [w - 44, 44], [w - 44, h - 44], [44, h - 44], [44, 44]); pen(1.2); line([52, 52], [w - 52, 52], [w - 52, h - 52], [52, h - 52], [52, 52]);
   // Compass.
   { const x = mapX(104), y = mapY(-203), r = 78; pen(1.4); for (const q of [r * .62, r * .55]) { g.beginPath(); g.arc(x, y, q, 0, 6.3); g.stroke(); }
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2 + (i % 2 ? 0 : 0), l = i % 2 ? r * .55 : r, at = (d, t) => [x + Math.cos(t) * d, y + Math.sin(t) * d]; shape([at(l, a), at(r * .2, a + .39), [x, y]], INK); shape([at(l, a), at(r * .2, a - .39), [x, y]], '#ead7ab'); pen(1.2); line(at(r * .2, a - .39), at(l, a), at(r * .2, a + .39)); } words('N', x, y - r - 15, 28, 0, '#7a1c12'); }
@@ -122,8 +126,16 @@ function drawSheet(g, page) {                          // page: draws another co
   words('The Mere', mapX(LAKE.x), mapY(LAKE.z + 34), 34); words('Brackenford', mapX(-134), mapY(40.6), 33); words('The Barbour', mapX(27.5), mapY(-48.6), 24); words('Far Fields', mapX(-134), mapY(-41), 25); words('Westwood', mapX(-55), mapY(12), 42, -.35); words('Deer Wood', mapX(56), mapY(-52), 42, .3);
 
   }
+  done();
+  // The gorge, and the mountains it goes through.
+  { const top = (x, y, z) => { const L = [[x - z * .6, y], [x - z * .3, y - z * .55], [x, y - z], [x + z * .28, y - z * .5], [x + z * .6, y]]; shape(L, '#cfb988'); shape([L[2], L[3], L[4], [x + z * .08, y]], 'rgba(90,64,30,.34)'); pen(2); line(...L); if (z > 74) { const S = [[x - z * .13, y - z * .76], [x, y - z], [x + z * .13, y - z * .77], [x + z * .05, y - z * .7], [x - z * .04, y - z * .79]]; shape(S, '#f6ecd0'); pen(1.2); line(...S, S[0]); } };
+    for (let z = -285; z < 188; z += 17) for (let x = -500; x < -335; x += 46) { const X = x + R(-17, 17) + (z % 34 ? 23 : 0), Z = z + R(-7, 7); if (R() < .2) continue; if (gorgeAt(X, Z - 8)[0] > 17 && gorgeAt(X, Z)[0] > 13) top(sheetX(X), sheetY(Z), R(52, 118) * smooth(-X, 290, 420)); }
+    const p = [...PASS.way, ...GORGE.filter((_, i) => i % 5 === 0)].map(([x, z]) => [sheetX(x), sheetY(z)]); pen(7, 'rgba(59,38,20,.7)'); line(...p); pen(4, '#e2cd9e'); line(...p); words('The Gorge', sheetX(-420), sheetY(2), 30, 0, '#7a1c12'); }
+  // Country nobody has drawn yet.
+  { const x = sheetX(-70), y = h - 172; words('Here the map-maker laid down the pen', x, y, 38, -.02, 'rgba(59,38,20,.75)'); words('There is more of the world than this', x, y + 48, 25, -.02, 'rgba(59,38,20,.6)'); }
+  pen(4); line([40, 40], [w - 40, 40], [w - 40, h - 40], [40, h - 40], [40, 40]); pen(1.5); line([51, 51], [w - 51, 51], [w - 51, h - 51], [51, h - 51], [51, 51]);
   // Crumpling: small facets of paper, each catching the light its own way, then two old folds.
-  const nx = 13, ny = 14, P = []; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) P.push([(i + R(-.42, .42)) * w / nx, (j + R(-.42, .42)) * h / ny, R(-1, 1)]);
+  const nx = 22, ny = 11, P = []; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) P.push([(i + R(-.42, .42)) * w / nx, (j + R(-.42, .42)) * h / ny, R(-1, 1)]);
   const facet = (a, b, c) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = (b[2] - a[2]) * 34, vx = c[0] - a[0], vy = c[1] - a[1], vz = (c[2] - a[2]) * 34, n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx], l = Math.hypot(...n) * Math.sign(n[2]), light = (n[0] * -.6 + n[1] * -.7) / l;
     shape([a, b, c], light > 0 ? `rgba(255,243,212,${Math.min(.34, light * .62)})` : `rgba(62,36,12,${Math.min(.34, -light * .56)})`); };
   const lift = document.createElement('canvas'); lift.width = w; lift.height = h; const keep = g; g = lift.getContext('2d');
@@ -143,24 +155,24 @@ function drawSheet(g, page) {                          // page: draws another co
 }
 // The marks on top: you, the graves, and anybody calling for help.
 function markMap(time) {
-  const g = $('marks').getContext('2d'); g.clearRect(0, 0, MAP.w, MAP.h);
-  const away = inVale(mine); if (away) markVale(g, time); else {
+  const g = $('marks').getContext('2d'), mapX = sheetX, mapY = sheetY; g.clearRect(0, 0, SHEET.w, SHEET.h);
   g.strokeStyle = '#241409'; g.lineWidth = 3.4; g.lineCap = 'round';
   for (const v of graves) { const x = mapX(v.x), y = mapY(v.z); g.beginPath(); g.moveTo(x, y + 8); g.lineTo(x, y - 9); g.moveTo(x - 6, y - 4); g.lineTo(x + 6, y - 4); g.stroke(); }
   if (robbery.state === 'robbing' && robbery.victim) { g.font = '54px ' + MAP_FONT; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = '#ead7ab'; g.fillStyle = '#a3180e'; const x = mapX(robbery.victim.x), y = mapY(robbery.victim.z) - 6 - Math.abs(Math.sin(time * 4)) * 8; g.strokeText('!', x, y); g.fillText('!', x, y); }
   for (const f of bodies()) if (f.to || freeze.on) { const x = mapX(f.x), y = mapY(f.z); g.fillStyle = '#1f4a7a'; g.strokeStyle = '#f3e4bd'; g.lineWidth = 5; g.beginPath(); g.arc(x, y, 9, 0, 6.3); g.stroke(); g.fill(); g.font = '30px ' + MAP_FONT; g.textAlign = 'center'; g.lineWidth = 6; g.strokeText(f.name, x, y - 18); g.fillText(f.name, x, y - 18); }
-  }
-  g.save(); away ? g.translate(valeMapX(hero.x), valeMapY(hero.z)) : g.translate(mapX(hero.x), mapY(hero.z));
+  g.save(); g.translate(mapX(hero.x), mapY(hero.z)); g.scale(1.35, 1.35); zoomMap(0);
   g.strokeStyle = 'rgba(163,24,14,.8)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 25 + Math.sin(time * 3) * 3, 0, 6.3); g.stroke();
   g.rotate(Math.PI - hero.heading); g.beginPath(); g.moveTo(0, -21); g.lineTo(13, 14); g.lineTo(0, 7); g.lineTo(-13, 14); g.closePath(); g.fillStyle = '#b01c10'; g.strokeStyle = '#f3e4bd'; g.lineWidth = 6; g.lineJoin = 'round'; g.stroke(); g.fill(); g.strokeStyle = '#3a0a05'; g.lineWidth = 1.8; g.stroke(); g.restore();
 }
+// The wheel brings the sheet closer, always about the place where you are.
+function zoomMap(way) { MAP.zoom = clamp((MAP.zoom || 1) * Math.exp(way), 1, 4); const x = sheetX(hero.x) / SHEET.w * 100, y = sheetY(hero.z) / SHEET.h * 100; for (const id of ['sheet', 'marks']) { $(id).style.transformOrigin = x.toFixed(1) + '% ' + y.toFixed(1) + '%'; $(id).style.transform = MAP.zoom > 1 ? 'scale(' + MAP.zoom.toFixed(3) + ')' : ''; } }
+addEventListener('wheel', e => { if (MAP.open) { e.stopPropagation(); zoomMap(-e.deltaY * .0016); } }, { capture: true, passive: true });
 async function toggleMap(open = !MAP.open) {
-  MAP.open = open; $('map').classList.toggle('open', open); if (!open) return;
+  MAP.open = open; $('map').classList.toggle('open', open); if (!open) return; MAP.zoom = touching ? 1.8 : 1; if (!MAP.hinted && !touching) { MAP.hinted = true; tell('Scroll to bring the map closer'); }
   if (!MAP.drawn) {
-    MAP.drawn = true; for (const id of ['sheet', 'marks']) { $(id).width = MAP.w; $(id).height = MAP.h; } $('sheet').parentNode.style.aspectRatio = MAP.w + '/' + MAP.h;
+    MAP.drawn = true; for (const id of ['sheet', 'marks']) { $(id).width = SHEET.w; $(id).height = SHEET.h; }
     try { await document.fonts.load('40px "Fell"'); } catch { /* Georgia will do */ }
+    drawSheet($('sheet').getContext('2d'));
   }
-  // One sheet for each country, both kept once they are drawn.
-  const id = inVale(mine) ? 'vale' : 'land'; if (MAP.page !== id) { MAP.page = id; const p = (MAP.pages ||= {})[id] ||= (() => { const c = document.createElement('canvas'); c.width = MAP.w; c.height = MAP.h; drawSheet(c.getContext('2d'), id === 'vale' ? drawValePage : null); return c; })(), q = $('sheet').getContext('2d'); q.clearRect(0, 0, MAP.w, MAP.h); q.drawImage(p, 0, 0); }
   markMap(performance.now() / 1000);
 }

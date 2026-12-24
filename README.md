@@ -19,7 +19,7 @@ Plays in Chrome on a computer, with on-screen buttons on phones and tablets. Up 
 | X or L | Light the torch or put it out |
 | T | Greet, kneel at a grave, sit in the barber's chair, or look out from the tower |
 | N | Talk to friends, or mute your microphone (when voices are on) |
-| M | Map |
+| M | Map (scroll to zoom in on yourself) |
 | Esc | Menu and settings |
 
 There are cheat codes too: they are listed under **Settings > Cheats**. When friends play, the host decides whether they may use them.
@@ -38,7 +38,7 @@ In a room, each player can turn on voices from the **Multiplayer** page of the m
 
 ## The vale
 
-A signposted path near Brackenford leads through a pass to a mountain lake. It is deep, it is darker the deeper you go, and it is not empty. Pick moonbells and brew them in the cauldron on the shore to breathe under water, and look on the islands for a light.
+A signposted path near Brackenford leads through an open gorge to a mountain lake: one world, one map, no loading. It is deep, it is darker the deeper you go, and it is not empty. Pick moonbells and brew them in the cauldron on the shore to breathe under water, and look on the islands for a light.
 
 ## Changing the game
 

@@ -412,7 +412,7 @@ function collide(a) {
   if (a.house) return collideIndoors(a);
   if (a.cave) return walkCave(a);
   if (deepCollide(a)) return;                          // hook: vale-water
-  if (a.x < -450) return valeCollide(a);               // hook: vale-land
+  if (a.x < VALE.edge) return valeCollide(a);               // hook: vale-land
   a.onStep = false;
   if (portcullis.y < 1.7 && Math.abs(a.x) < 3 && Math.abs(a.z - ARENA.gate) < .55) a.z = ARENA.gate + (a.z < ARENA.gate ? -.55 : .55);
   if (a.x < -80) { if (walkTower(a)) return; }

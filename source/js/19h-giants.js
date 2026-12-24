@@ -18,7 +18,7 @@ const sunSafe = a => !inDeep(a) || (a.base || 0) > VALE.light.sun;
 // ----- Where they rest -----
 // The leviathan's bed: along the trough under the eastern shelf, curled back on itself, where every diver passes over it. From the tail to the head.
 const RIDGE = (() => {
-  const line = new THREE.CatmullRomCurve3([[-896, -88], [-901, -66], [-893, -42], [-899, -16], [-908, 6], [-920, 8], [-927, -8], [-921, -26], [-924, -44]].map(([x, z]) => V(x, 0, z))), pts = line.getSpacedPoints(130).map(p => [p.x, valeFloor(p.x, p.z) + 1.2, p.z]);
+  const line = new THREE.CatmullRomCurve3([[-696, -88], [-701, -66], [-693, -42], [-699, -16], [-708, 6], [-720, 8], [-727, -8], [-721, -26], [-724, -44]].map(([x, z]) => V(x, 0, z))), pts = line.getSpacedPoints(130).map(p => [p.x, valeFloor(p.x, p.z) + 1.2, p.z]);
   for (let k = 0; k < 14; k++) for (let i = 1; i < pts.length - 1; i++) pts[i][1] = (pts[i - 1][1] + pts[i][1] * 2 + pts[i + 1][1]) / 4;      // a back does not follow every stone
   return pts;
 })();
@@ -33,10 +33,10 @@ const leviathan = breed('leviathan', { long: 112, joints: 28, hear: 78, light: 4
 // The angler hangs in the black round the rim of the pit; the mosasaur goes its rounds over the trough in the blue; the squid
 // keeps to a hole under the western wall and does not go far from it.
 const roundOf = pts => (g, dt) => { const K = GIANT[g.name], q = pts[g.lap = (g.lap || 0) % pts.length]; if (swimTo(g, q[0], q[1] + 2 * Math.sin(g.st * .2), q[2], K.idle, dt) < 8) g.lap++; };
-const ANGLER_WAY = [[-1018, -78, -26], [-1004, -90, -52], [-1006, -96, -84], [-1000, -88, -112], [-1012, -99, -92], [-1016, -92, -56]], MOSA_WAY = [[-900, -36, 6], [-884, -40, -30], [-890, -38, -66], [-894, -37, -106], [-906, -44, -70], [-926, -46, -44], [-934, -42, -18]], SQUID_DEN = [-1090, -84, -96];
+const ANGLER_WAY = [[-818, -78, -26], [-804, -90, -52], [-806, -96, -84], [-800, -88, -112], [-812, -99, -92], [-816, -92, -56]], MOSA_WAY = [[-700, -36, 6], [-684, -40, -30], [-690, -38, -66], [-694, -37, -106], [-706, -44, -70], [-726, -46, -44], [-734, -42, -18]], SQUID_DEN = [-890, -84, -96];
 const angler = breed('angler', { long: 9.6, joints: 7, hear: 24, light: 24, near: 17, cruise: 2.2, idle: .55, floor: 5.2, top: 9.5, close: [3.6, .8], turn: 1.5, bite: 6.2, mouth: 2.5, clear: 4, notice: 1.35, tire: 11.5, wave: [.5, 11, 0], awake: true, inside: 2.4, low: 1.2, wide: 1.5, home: () => ANGLER_WAY[0], rest: roundOf(ANGLER_WAY) });
 const mosasaur = breed('mosasaur', { long: 13.5, joints: 10, hear: 42, light: 58, near: 13, cruise: 5.4, idle: 3.4, floor: 6.2, top: 10.5, close: [4.4, 1.5], turn: 1.05, bite: 5.6, mouth: 2.6, clear: 4, high: -24.5, notice: 2.6, tire: 26, wave: [1.15, 12.5, 0], awake: true, inside: 1.8, low: .55, wide: .9, home: () => MOSA_WAY[0], rest: roundOf(MOSA_WAY), stir: (g, dt) => { const p = g.prey; if (p) swimTo(g, p.x + Math.sin(g.heading + 1.2) * 16, (p.base || 0) - 3, p.z + Math.cos(g.heading + 1.2) * 16, 3, dt); } });
-const squid = breed('squid', { long: 9, joints: 5, hear: 34, light: 36, near: 15, cruise: 2.6, idle: .4, floor: 5.6, top: 9.5, close: [4.8, 1.6], turn: 1.1, bite: 9, mouth: 7, clear: 5, notice: 2.4, tire: 16, wave: [.12, 14, .4], awake: true, den: SQUID_DEN, leash: 46, home: () => SQUID_DEN, rest: roundOf([SQUID_DEN, [-1086, -92, -112], [-1080, -88, -100]]) });
+const squid = breed('squid', { long: 9, joints: 5, hear: 34, light: 36, near: 15, cruise: 2.6, idle: .4, floor: 5.6, top: 9.5, close: [4.8, 1.6], turn: 1.1, bite: 9, mouth: 7, clear: 5, notice: 2.4, tire: 16, wave: [.12, 14, .4], awake: true, den: SQUID_DEN, leash: 46, home: () => SQUID_DEN, rest: roundOf([SQUID_DEN, [-886, -92, -112], [-880, -88, -100]]) });
 
 // ----- Swimming -----
 const goGiant = (g, state) => { g.state = state; g.st = 0; };
@@ -120,7 +120,7 @@ function heardGiants(m) {
   if (!m || !Array.isArray(m.g)) return;
   m.g.slice(0, giants.length).forEach((s, i) => {
     if (!Array.isArray(s) || !s.slice(0, 10).every(num) || !GIANT_STATES[s[0]]) return; const g = giants[i], state = GIANT_STATES[s[0]]; if (g.state !== state || Math.abs(g.st - s[2]) > .5) { g.state = state; g.st = clamp(s[2], 0, 1e5); }
-    g.prey = s[1] < 0 ? null : byId(s[1]) || null; g.wary = clamp(s[9], 0, 1); g.to = { x: clamp(s[3], -1300, -600), y: clamp(s[4], -170, 20), z: clamp(s[5], -400, 300), h: s[6], p: clamp(s[7], -1.5, 1.5), v: clamp(s[8], 0, 20), age: 0 };
+    g.prey = s[1] < 0 ? null : byId(s[1]) || null; g.wary = clamp(s[9], 0, 1); g.to = { x: clamp(s[3], -1100, -400), y: clamp(s[4], -170, 20), z: clamp(s[5], -400, 300), h: s[6], p: clamp(s[7], -1.5, 1.5), v: clamp(s[8], 0, 20), age: 0 };
     if (Math.hypot(g.to.x - g.x, g.to.y - g.y, g.to.z - g.z) > 30) { g.x = g.to.x; g.y = g.to.y; g.z = g.to.z; g.heading = g.to.h; }
   });
   if (typeof heardDeepOne === 'function') heardDeepOne(m);

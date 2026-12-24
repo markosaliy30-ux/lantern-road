@@ -1,10 +1,12 @@
 // ---------- The vale above the water: the pass, the mountains, the lake as seen from the shore ----------
-// Its shape is in 02e-vale.js. It is built the first time somebody comes near the pass, a slice at a time, and only one
-// of the two lands is ever drawn: `vale.shown` is true while this one is.
-const vale = { root: new THREE.Group(), built: false, here: false, shown: false, solids: [], boxes: [], bare: [], work: null, k: 0, way: 0, wait: 0, idle: 0, old: [], hid: [],
+// Its shape is in 02e-vale.js. It is built the first time somebody comes near the pass, a slice at a time. The mountains
+// on the old land's side and the gorge through them (vale.east) belong to both lands. Halfway up the gorge, where neither land can be
+// seen, the old land stops being drawn and the lake begins: `vale.shown`. Nobody notices; there is no door and no wait.
+const HALFWAY = -440;
+const vale = { root: new THREE.Group(), east: new THREE.Group(), built: false, here: false, shown: false, solids: [], boxes: [], bare: [], work: null, k: 0, way: 0, wait: 0, idle: 0, old: [], hid: [],
   cauldron: { x: 0, z: 0 }, stone: { x: 0, z: 0 }, jetty: { x: 0, z: 0 } };
 vale.root.visible = false;
-const valeGate = { x: -738.5, z: -28, turn: -Math.PI / 2 };                      // the mouth of the pass on this side
+const valeGate = { x: -538.5, z: -28, turn: -Math.PI / 2 };                      // the mouth of the pass on this side
 // Metres from the lake's middle to its shore, in the direction a; and the place s metres outside the shore.
 const valeRim = a => { const c = Math.cos(a), s = Math.sin(a), q = Math.hypot(c, s * 1.12); return { c, s, q, r: q - valeShore(VALE.x + c, VALE.z + s) }; };
 const valeAt = (deg, s) => { const m = valeRim(deg * Math.PI / 180), d = (s + m.r) / m.q; return [VALE.x + m.c * d, VALE.z + m.s * d]; };
@@ -21,7 +23,7 @@ const VALE_WAYS = [
 const onVale = (x, z, r) => { for (const w of VALE_WAYS) for (let i = 0; i < w.length; i += 2) if (Math.abs(w[i][0] - x) < r && Math.hypot(w[i][0] - x, w[i][1] - z) < r) return true; return false; };
 
 // ----- Pictures shared by everything here: soft noise, and the lie of the land for the water and the grass -----
-const VMAP = { x: -1292, z: -372, size: 624, n: 512 };
+const VMAP = { x: -1092, z: -372, size: 624, n: 512 };
 const valeMap = new THREE.DataTexture(new Uint16Array(VMAP.n * VMAP.n * 4), VMAP.n, VMAP.n, THREE.RGBAFormat, THREE.HalfFloatType); valeMap.minFilter = valeMap.magFilter = THREE.LinearFilter;      // height, grass, path, tint
 const valeNoiseTex = (() => {                            // r: billows, g: finer billows, b: streaks, a: single dots
   const n = 256, d = new Uint8Array(n * n * 4); let s = 90210; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -56,7 +58,7 @@ valeGround.onBeforeCompile = s => {
   s.vertexShader = 'attribute vec3 lot; varying vec3 vLot, vSpot, vFace;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLot = lot; vSpot = position; vFace = normal;');
   s.fragmentShader = 'varying vec3 vLot, vSpot, vFace;\n' + VALE_GLSL + s.fragmentShader.replace('#include <color_fragment>', `
     vec3 P = vSpot, N = normalize(vFace); float flat1 = N.y, away = distance(cameraPosition, P);
-    vec4 land = landAt(P.xz); float inMap = step(-1290.0, P.x) * step(-370.0, P.z) * step(P.z, 250.0) * step(P.x, -670.0);
+    vec4 land = landAt(P.xz); float inMap = step(-1090.0, P.x) * step(-370.0, P.z) * step(P.z, 250.0) * step(P.x, -470.0);
     float big = texture2D(uSoft, P.xz * .0061).r, mid = texture2D(uSoft, P.xz * .043).g, dots = texture2D(uGrain, P.xz * .125).g, speck = texture2D(uGrain, P.xz * .125).a;
     // Rock: beds of stone lying one on another, a little tipped, stained by water running down.
     float beds = P.y + (big - .5) * 13.0 + sin(vLot.x * .013) * 6.0 + (mid - .5) * 1.6;
@@ -78,7 +80,7 @@ valeGround.onBeforeCompile = s => {
     c = mix(c, ${inkOf(0x2f666c)}, smoothstep(-2.0, -10.0, P.y));      // the deep bed goes dim and blue
     float snow = smoothstep(150.0, 205.0, P.y + (mid - .5) * 70.0) * smoothstep(.34, .52, flat1 + ragged * .8); c = mix(c, vec3(.86, .9, .97) * (.92 + .1 * dots), snow);
     // The shore: pale pebbles, dark where they are wet.
-    float beach = (1.0 - smoothstep(.75, 1.35, P.y + ragged * 1.6)) * step(-60.0, vLot.y); float far3 = smoothstep(9.0, 38.0, away), round3 = 1.0, peb2 = .5;
+    float beach = (1.0 - smoothstep(.75, 1.35, P.y + ragged * 1.6)) * step(-60.0, vLot.y) * step(vLot.y, 40.0); float far3 = smoothstep(9.0, 38.0, away), round3 = 1.0, peb2 = .5;
     if (beach > .01 && far3 < 1.0) {                   // every pebble has its own place, size and shade
       vec2 at3 = floor(P.xz * 34.0) / 34.0 * 5.2, cell = floor(at3); float d1 = 9.0, d2 = 9.0;
       for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 c2 = cell + vec2(float(i), float(j)); float h1 = fract(sin(dot(c2, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 91.7), h3 = fract(h1 * 517.3); vec2 q = at3 - c2 - .15 - .7 * vec2(h1, h2); float a3 = h3 * 6.28; q = vec2(q.x * cos(a3) - q.y * sin(a3), (q.x * sin(a3) + q.y * cos(a3)) * (1.1 + h2 * .7)); float d = length(q) + h3 * .14; if (d < d1) { d2 = d1; d1 = d; peb2 = h2; } else d2 = min(d2, d); }
@@ -91,21 +93,23 @@ valeGround.onBeforeCompile = s => {
 };
 // How the mountains look: valeFloor where people walk, broken up into buttresses, gullies and ledges where nobody can.
 function valeDrawn(a, s, rim, out) {
-  const d = (s + rim.r) / rim.q, x = VALE.x + rim.c * d, z = VALE.z + rim.s * d; let y = valeFloor(x, z), ao = 1; if (s < 5) return out.set(x, s < -60 ? Math.min(y - 5, -16) : y, z, ao);      // the deep bed is only a dark floor: it stays below the islands' feet
+  const all = (s + rim.r) / rim.q, d = rim.c > 0 ? Math.min(all, (-324 - VALE.x) / rim.c) : all, x = VALE.x + rim.c * d, z = VALE.z + rim.s * d; let y = valeFloor(x, z), ao = 1; if (s < 5) return out.set(x, s < -60 ? Math.min(y - 5, -16) : y, z, ao);      // the deep bed is only a dark floor: it stays below the islands' feet
   const mild = valeMild(x, z), rough = 1 - smooth(mild, .38, .84), up = smooth(s, 98, 155), w = Math.max(rough, up) * smooth(s, 5, 15), X = rim.c * 230, Z = rim.s * 230, rid = v => 1 - Math.abs(v);
   if (w > .001) {
     const b0 = lump3(X * .0085, 8, Z * .0085), b1 = rid(lump3(X * .022, 1.5, Z * .022)), b2 = rid(lump3(X * .062 + 7, y * .006, Z * .062)), b3 = lump3(X * .19, y * .02, Z * .19), gully = w * (24 * b0 * smooth(s, 12, 34) + 15 * (b1 * b1 - .35) + 6 * (b2 - .5) + 2 * b3) * (1 - .4 * up); ao = clamp(1.04 - (gully - w * 20 * b0) * .024, .6, 1.14);
     const e = Math.max(s - gully, 2 + s * .1), k = (e + rim.r) / rim.q, sh = valeFloor(VALE.x + rim.c * k, VALE.z + rim.s * k); y += (sh * (1 + .34 * lump3(X * .013, 11, Z * .013) * smooth(s, 14, 44)) - y) * w;
-    const t = y + lump3(x * .02, 4, z * .02) * 14; y += w * smooth(y, 4, 24) * (3.1 * Math.sin(t * .2) + .9 * Math.sin(t * .62 + 1) + .9 * lump3(x * .3, y * .12, z * .3));
-    const far = smooth(s, 40, 210), jag = rid(lump3(x * .0105, 2, z * .0105)) ** 2 * 105 + rid(lump3(x * .026, 5, z * .026)) ** 2 * 46 + rid(lump3(x * .07, 9, z * .07)) * 15 + lump3(x * .2, 3, z * .2) * 5; y += far * Math.min(1, w * 3) * (jag - 34) * (.5 + .5 * rough);
+    const t = y + lump3((x - VALE_WAS) * .02, 4, z * .02) * 14; y += w * smooth(y, 4, 24) * (3.1 * Math.sin(t * .2) + .9 * Math.sin(t * .62 + 1) + .9 * lump3((x - VALE_WAS) * .3, y * .12, z * .3));
+    const far = smooth(s, 40, 210), jag = rid(lump3((x - VALE_WAS) * .0105, 2, z * .0105)) ** 2 * 105 + rid(lump3((x - VALE_WAS) * .026, 5, z * .026)) ** 2 * 46 + rid(lump3((x - VALE_WAS) * .07, 9, z * .07)) * 15 + lump3((x - VALE_WAS) * .2, 3, z * .2) * 5; y += far * Math.min(1, w * 3) * (jag - 34) * (.5 + .5 * rough);
   }
+  if (x > -470) y = valeFloor(x, z) + (y - valeFloor(x, z)) * valeFoot(x);
+  if (x > -556) { const [gap] = gorgeAt(x, z); if (gap < 26) { const h = valeFloor(x, z); y = h + (y - h) * smooth(gap, 12, 26) - 9 * (1 - smooth(gap, 15, 21)) * smooth(x, -556, -546); } }      // the gorge has a finer skin of its own
   return out.set(x, y, z, ao);
 }
 const VALE_ROWS = (() => { const r = [-150, -112, -84, -62, -46, -36, -28, -22, -17, -13, -10, -7.5, -5.5, -4, -2.7, -1.6, -.7, 0, .8, 1.8, 3, 4.4]; let s = 5.6; while (s < 60) { r.push(s); s += 1.25; } while (s < 90) { r.push(s); s += 2; } while (s < 132) { r.push(s); s += 3.2; } while (s < 190) { r.push(s); s += 5.5; } while (s < 335) { r.push(s); s += 10; } return r; })();
 function* growValeLand() {
   // The map picture first: height, how much grass grows, how near a path is.
   const { x: x0, z: z0, size, n } = VMAP, data = valeMap.image.data, half = THREE.DataUtils.toHalfFloat, step = size / n, track = new Float32Array(n * n);
-  for (const w of VALE_WAYS) for (const [px, pz] of w) { const i = (px - x0) / step, j = (pz - z0) / step; for (let b = Math.floor(j) - 3; b <= j + 4; b++) for (let a = Math.floor(i) - 3; a <= i + 4; a++) { const g = Math.hypot(a + .5 - i, b + .5 - j) * step, k = a + b * n; if (k >= 0 && k < n * n) track[k] = Math.max(track[k], 1 - smooth(g, .1, 1.9)); } }
+  for (const w of [...VALE_WAYS, GORGE]) for (const [px, pz] of w) { const i = (px - x0) / step, j = (pz - z0) / step; for (let b = Math.floor(j) - 3; b <= j + 4; b++) for (let a = Math.floor(i) - 3; a <= i + 4; a++) { const g = Math.hypot(a + .5 - i, b + .5 - j) * step, k = a + b * n; if (k >= 0 && k < n * n) track[k] = Math.max(track[k], 1 - smooth(g, .1, 1.9)); } }
   for (let j = 0; j < n; j++) { for (let i = 0; i < n; i++) {
     const x = x0 + (i + .5) * step, z = z0 + (j + .5) * step, s = valeShore(x, z), k = i + j * n; if (s > 150) { data[k * 4] = half(160); continue; }
     const h = valeFloor(x, z), land = s > 0 || h > .3; let green = 0;
@@ -123,7 +127,17 @@ function* growValeLand() {
     const g = new THREE.BufferGeometry(), idx = [], cut = (src, last) => { const out = new Float32Array((W + 1) * S * 3); for (let i = 0; i <= W; i++) { const from = ((c * W + i) % N) * S * 3; out.set(src.subarray(from, from + S * 3), i * S * 3); } if (last && c === N / W - 1) for (let j = 0; j < S; j++) out[(W * S + j) * 3] = TURN * 230; return out; };
     g.setAttribute('position', new THREE.BufferAttribute(cut(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(cut(nor), 3)); g.setAttribute('lot', new THREE.BufferAttribute(cut(lot, true), 3));
     for (let i = 0; i < W; i++) for (let j = 0; j < S - 1; j++) { const a = i * S + j, b = a + S; (i + j) % 2 ? idx.push(a, b, a + 1, b, b + 1, a + 1) : idx.push(a, b, b + 1, a, b + 1, a + 1); }
-    g.setIndex(idx); g.computeBoundingSphere(); const m = new THREE.Mesh(g, valeGround); m.receiveShadow = true; m.renderOrder = 8; vale.root.add(m); yield;
+    g.setIndex(idx); g.computeBoundingSphere(); const m = new THREE.Mesh(g, valeGround); m.receiveShadow = true; m.renderOrder = 8; (c < 3 || c > 14 ? vale.east : vale.root).add(m); yield;
+  }
+  // The gorge: a strip along the way, fine enough to walk on, its walls broken into ledges.
+  {
+    const side = [-24, -20, -17, -14.5, -12.5, -10.5, -9, -7.6, -6.3, -5.2, -4.2, -3.2, -2, -1, 0, 1, 2, 3.2, 4.2, 5.2, 6.3, 7.6, 9, 10.5, 12.5, 14.5, 17, 20, 24], M = side.length, n = 210, ps = [], lots = [], idx = [];
+    for (let i = 0; i <= n; i++) { const u = i / n * 146, k = Math.floor(u), a = GORGE[k], b = GORGE[k + 1], t = u - k, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); side.forEach((o, j) => { const x = a[0] + dx * t - dz / l * o, z = a[1] + dz * t + dx / l * o, g = gorgeAt(x, z)[0], h = valeFloor(x, z), w = smooth(g, 3.4, 8) * valeFoot(x) * smooth(x, -552, -535); let y = h + w * (2.6 * lump3(x * .11, h * .05, z * .11) + 1.1 * lump3(x * .4, h * .2, z * .4) + 1.3 * Math.sin(h * .55 + lump3(x * .05, 2, z * .05) * 5)); if (Math.abs(o) > 21) y -= 12; ps.push(x, y, z); lots.push(i * 1.2, 90, clamp(1.02 - .3 * w * (1 - smooth(h - a[2], 2, 40)), .6, 1.1)); }); if (i % 30 === 0) yield; }
+    for (let i = 0; i < n; i++) for (let j = 0; j < M - 1; j++) { const a = i * M + j, b = a + M; for (const [q, w, e] of [[a, b, a + 1], [b, b + 1, a + 1]]) if ((ps[w * 3] - ps[q * 3]) * (ps[e * 3 + 2] - ps[q * 3 + 2]) - (ps[w * 3 + 2] - ps[q * 3 + 2]) * (ps[e * 3] - ps[q * 3]) < 0) idx.push(q, w, e); }      // on the inside of a bend the strip folds over itself: leave the fold out
+    const make = f => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)); g.setAttribute('lot', new THREE.Float32BufferAttribute(lots, 3)); g.setIndex(f ? idx.map((_, i) => idx[i - i % 3 + 2 - i % 3]) : idx); g.computeVertexNormals(); return g; }; let g = make(false); if (g.attributes.normal.getY((M - 1) / 2) < 0) g = make(true);
+    const m = new THREE.Mesh(g, valeGround); m.receiveShadow = true; m.renderOrder = 7; vale.east.add(m); yield;
+    const rp = [], ru = [], rn = [], ri = [], G = [[-298, -36, 0], [-303, -36, 0], [-308, -36, 0], [-313, -36, 0], ...GORGE.slice(0, 146)], T = G.length - 2; for (let i = 0; i <= T; i++) { const a = G[i], b = G[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), w = .8 * (1 + .2 * Math.sin(i * 1.3)); for (const e of [-1, 0, 1]) { const x = a[0] + dz / l * w * e, z = a[1] - dx / l * w * e; rp.push(x, (x < -318 ? valeFloor(x, z) : 0) + .035, z); ru.push(x * .022, (z + e) * .03); rn.push(0, 1, 0); } if (i < T) for (const e of [0, 1]) { const q = i * 3 + e; ri.push(q, q + 3, q + 1, q + 1, q + 3, q + 4); } }
+    const t = new THREE.BufferGeometry(); t.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); t.setAttribute('uv', new THREE.Float32BufferAttribute(ru, 2)); t.setAttribute('normal', new THREE.Float32BufferAttribute(rn, 3)); t.setIndex(ri); const path = new THREE.Mesh(t, townMaterials.dirt); path.receiveShadow = true; path.renderOrder = 6; vale.east.add(path); yield;
   }
   // The islands: small worn rocks standing up out of the deep.
   for (const [ix, iz, r] of VALE.isles) {
@@ -189,21 +203,20 @@ const valeSlope = (x, z) => Math.hypot(valeFloor(x + .7, z) - valeFloor(x - .7, 
 function* growValeThings() {
   const add = (g, mat = valePlain, shadow = true) => { const m = new THREE.Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true; vale.root.add(m); return m; };
   // The mouth of the pass, a lantern beside it, and a sign for whoever goes down.
-  vale.root.add(passRock(valeGate, valeFloor(valeGate.x, valeGate.z) - .15, (x, z, r) => valeSolid(x, z, r)));
   const wood = [], iron = [], glow = [], lantern = (x, y, z) => { iron.push(paint(new THREE.BoxGeometry(.17, .03, .17).translate(x, y - .14, z), 0x2a2827), paint(new THREE.ConeGeometry(.14, .12, 4).rotateY(.785).translate(x, y + .19, z), 0x2a2827)); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) iron.push(paint(new THREE.BoxGeometry(.02, .28, .02).translate(x + a * .07, y, z + b * .07), 0x2a2827)); glow.push(paint(new THREE.SphereGeometry(.045, 6, 5).scale(1, 1.7, 1).translate(x, y - .02, z), 0xffd070)); valeLamps.push({ at: V(x, y, z), power: 4.6, far: 9 }); };
   { const x = valeGate.x - 2.6, z = valeGate.z + 3.4, y = valeFloor(x, z); wood.push(paint(new THREE.CylinderGeometry(.055, .07, 2.3, 6).translate(x, y + 1.05, z), 0x4c3422), paint(new THREE.BoxGeometry(.06, .06, .5).translate(x, y + 2.05, z - .2), 0x4c3422)); lantern(x, y + 1.75, z - .4); valeSolid(x, z, .14); }
-  { const x = -749.6, z = -24.4, y = valeFloor(x, z); vale.root.add(signpost(x, z, y, 'To the water', Math.PI * .86)); valeSolid(x, z, .14); }
+  { const x = -549.6, z = -24.4, y = valeFloor(x, z); vale.root.add(signpost(x, z, y, 'To the water', Math.PI * .86)); valeSolid(x, z, .14); }
   yield;
 
   // ----- Trees: dark spruces in stands, more of them the higher you go; a few old ones bent or dead -----
   const stand = [], cells = new Map(), free = (x, z, gap) => { for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) for (const t of cells.get((Math.floor(x / 5) + i) * 1000 + Math.floor(z / 5) + k) || []) if (Math.hypot(t.x - x, t.z - z) < gap) return false; return true; };
   const tree = (x, z, y, size, lean = 0, kind = 0) => { const t = { x, y, z, s: size, kind, m: matrix(V(x, y, z), rand() * 6.3, V(size * .8, size * between(1.28, 1.62), size * .8), lean, lean * .6), c: new THREE.Color(between(.72, .95), between(.78, .98), between(.74, .9)) }; stand.push(t); const id = Math.floor(x / 5) * 1000 + Math.floor(z / 5); (cells.get(id) || cells.set(id, []).get(id)).push(t); if (kind < 2) valeSolid(x, z, .3 * size, 6); };
   const L = VALE.ledge, clear = (x, z, y) => { const out = L.x + 4 - x; return out > 0 && Math.abs(z - L.z - 2) < 9 + out * .95 && y > 41 - out * .62 - 9; };      // nothing may stand in the first view of the lake
-  for (const [x, z, s, l] of [[-757.5, -44.5, 1.35, .03], [-753.5, -49, 1.15, 0], [-760.5, -50.5, 1.05, -.04], [-751, -9.5, 1.25, .02], [-747, -5, 1.05, 0], [-745, -44, .9, 0]]) tree(x, z, valeFloor(x, z) - .25, s, l);
+  for (const [x, z, s, l] of [[-557.5, -44.5, 1.35, .03], [-553.5, -49, 1.15, 0], [-560.5, -50.5, 1.05, -.04], [-551, -9.5, 1.25, .02], [-547, -5, 1.05, 0], [-545, -44, .9, 0]]) tree(x, z, valeFloor(x, z) - .25, s, l);
   for (let i = 0; i < 9000; i++) {
     const deg = between(-68, 98), s = 5 + rand() ** .8 * 118, [x, z] = valeAt(deg, s); if (valeMild(x, z) < .55) continue;
-    const grove = Math.sin(x * .055 + 1.2) * Math.cos(z * .049 - .7) + .6 * Math.sin(x * .021 - z * .033 + 2), high = smooth(s, 56, 82), y = valeFloor(x, z); if (y < 1.5 || rand() > (grove > .42 ? .85 : .035) + high * .8) continue;
-    if (valeSlope(x, z) > 2.7 || onVale(x, z, 2.5) || vale.bare.some(b => Math.hypot(x - b[0], z - b[1]) < b[2] + 2) || Math.hypot(x - valeGate.x, z - valeGate.z) < 9 || clear(x, z, y) || !free(x, z, 3.1 - high * .6)) continue;
+    const grove = Math.sin((x - VALE_WAS) * .055 + 1.2) * Math.cos(z * .049 - .7) + .6 * Math.sin((x - VALE_WAS) * .021 - z * .033 + 2), high = smooth(s, 56, 82), y = valeFloor(x, z); if (y < 1.5 || rand() > (grove > .42 ? .85 : .035) + high * .8) continue;
+    if (valeSlope(x, z) > 2.7 || onVale(x, z, 2.5) || x > -556 && gorgeAt(x, z)[0] < 6.5 || vale.bare.some(b => Math.hypot(x - b[0], z - b[1]) < b[2] + 2) || Math.hypot(x - valeGate.x, z - valeGate.z) < 9 || clear(x, z, y) || !free(x, z, 3.1 - high * .6)) continue;
     const old = rand() < .035 && s < 70; tree(x, z, y - .3, between(.62, 1.3) * (old ? .9 : 1), old ? between(-.3, .3) : between(-.03, .03), old ? 1 : 0); if (i % 300 === 0) yield;
   }
   // Out on the cliffs they hang on wherever there is a ledge.
@@ -377,7 +390,7 @@ function updateValeTrees() {
 // ----- Building it all, a little at a time -----
 function* raiseVale() { yield* growValeLand(); growValeWater(); yield; yield* growValeThings(); }
 function growVale(ms) {
-  if (vale.built) return; if (!vale.work) { scene.add(vale.root); vale.work = raiseVale(); }
+  if (vale.built) return; if (!vale.work) { scene.add(vale.root, vale.east); vale.work = raiseVale(); }
   const end = performance.now() + ms; do { const was = seed; seed = vale.seed ||= 8128; const step = vale.work.next(); vale.seed = seed; seed = was; if (step.done) { vale.built = true; vale.work = null; } } while (!vale.built && performance.now() < end);
 }
 
@@ -385,6 +398,7 @@ function growVale(ms) {
 const VALE_STEEP = 1.95;
 function keepInVale(x, z, m) {                         // the bowl's edge: nobody, and no camera, goes over the mountains
   const s = valeShore(x, z), most = 116 - m; if (s <= most) return [x, z];
+  if (x > -556) { const [g, , X, Z] = gorgeAt(x, z), room = 4.4 + 9 * smooth(-x, 330, 360) - m; if (g <= room) return [x, z]; if (g < 40) return [X + (x - X) * room / g, Z + (z - Z) * room / g]; }
   const dx = x - VALE.x, dz = z - VALE.z, d = Math.hypot(dx, dz), q = Math.hypot(dx, dz * 1.12) / d, k = (d - (s - most) / q) / d; return [VALE.x + dx * k, VALE.z + dz * k];
 }
 function valeCollide(a) {
@@ -413,41 +427,19 @@ function valeSolid(x, z, r, high = 9) {
 const valeWall = q => valeFloor(q.x, q.z) + .4 > q.y || q.y < .25 && !mine.dive;      // for the camera
 
 // ----- The way in and the way out -----
-const valeFade = document.createElement('div'); valeFade.style.cssText = 'position:fixed;inset:0;z-index:1;pointer-events:none;background:#07090b;opacity:0;visibility:hidden'; document.body.append(valeFade);
 function valeTravel(a, into) {                         // puts somebody on the other side of the pass
   const to = into ? VALE.ledge : { x: PASS.x + 3.4, z: PASS.z, y: 0, turn: Math.PI / 2 };
   Object.assign(a, { x: to.x, z: to.z, base: to.y, y: 0, vy: 0, kx: 0, kz: 0, speed: 0, lift: 0, fly: false, swim: false, wet: 0, dive: false, fall: null, spring: null, tower: null, house: null, cave: false, valeWas: null, heading: to.turn }); if (into) a.base = valeFloor(a.x, a.z);
   if (a !== mine) return; heading = to.turn; yaw = to.turn + Math.PI; pitch = into ? .34 : .16; view.base = a.base; if (into) growVale(1e9);
 }
-function valePass(dt) {
-  const a = mine; vale.wait -= dt;
-  if (vale.way) {
-    vale.k += dt * 1.9; a.speed = Math.min(a.speed, 1.6); if (vale.k >= 1.12) { if (vale.way > 0 && !vale.built) { growVale(30); vale.k = 1.12; } else { const into = vale.way > 0; vale.way = 0; vale.wait = 1.5; vale.k = 1.35; valeTravel(a, into); if (into && !vale.met) { vale.met = true; vale.sight = 1; vale.gaze = 0; } if (into) banner('The Vale', 'Still water, and no end to it'); if (sound.ctx && sound.on) play('cloth', .3, .8); } }
-  } else {
-    vale.k = Math.max(0, vale.k - dt * (inVale(a) ? .62 : 1.2));
-    if (vale.wait <= 0 && !(a.down > 0) && !seat && !menu && a.y < 1.5) { const g = inVale(a) ? valeGate : PASS, s = Math.sin(g.turn), c = Math.cos(g.turn), X = (a.x - g.x) * c - (a.z - g.z) * s, Z = (a.x - g.x) * s + (a.z - g.z) * c; if (Math.abs(X) < 1.8 && Z < 1.5 && Z > -4) vale.way = inVale(a) ? -1 : 1; }
-  }
-  const v = Math.round(clamp(vale.k, 0, 1) * 50) / 50; if (v !== vale.dim) { vale.dim = v; valeFade.style.opacity = v; valeFade.style.visibility = v ? 'visible' : 'hidden'; }
+function valePass() {                                    // where the gorge opens: the lake, for the first time
+  const a = mine, out = inVale(a) && a.x < VALE.ledge.x + 7 && !a.dive; if (!inVale(a)) vale.told = false; if (!out || vale.told || !vale.built) return;
+  vale.told = true; banner('The Vale', 'Still water, and no end to it'); if (!vale.met) { vale.met = true; vale.sight = 1; vale.gaze = 0; }
 }
-// ----- The rock round the mouth of the pass: the same on both sides -----
-const passRock = (() => {
-  const stones = [[-3.1, .9, -1.4, 2.0], [3.2, .8, -1.3, 2.1], [-1.9, 3.1, -1.9, 1.9], [2.2, 3.3, -2.0, 1.9], [0, 4.5, -2.4, 1.9], [-4.9, .5, -2.4, 1.9], [5.1, .6, -2.6, 2.0], [-3.9, 3.0, -3.6, 2.3], [3.6, 4.4, -4.0, 2.2], [.6, 5.8, -4.4, 2.0], [0, 2.2, -5.6, 3.4], [-6.5, .2, -3.2, 1.3], [6.8, .1, -3.0, 1.4], [-2.5, .1, .3, .8], [2.7, .05, .5, .75]];
-  const shape = (x, y, z) => { let d = 9; for (const [a, b, c, r] of stones) d = blend2(d, Math.hypot((x - a) * .95, (y - b) * 1.05, z - c) - r, .45); const shelf = y * 1.1 + lump3(x * .4, 1, z * .4), f = shelf - Math.floor(shelf); d += lump3(x * .7, y * .9, z * .7) * .38 + lump3(x * 1.7, y * 2, z * 1.7) * .14 + (f < .8 ? f * .2 : (1 - f) * .8) - .1; const hole = Math.max(Math.hypot(x * .72, (y - .5) * .6) - 1.3 - lump3(x * .9, y * .9, 3) * .12, -3.4 - z); return blend2(-d, hole, .2); };
-  const run = carve(shape, [-9, -.9, -9], [9, 8.6, 2.4], .42, .9, (p, a) => p[a * 3 + 1] > -.8); let step; while (!(step = run.next()).done);
-  let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(step.value.pos, 3)); g.setIndex(step.value.idx); g = g.toNonIndexed(); g.computeVertexNormals();
-  const p = g.attributes.position, n = g.attributes.normal, col = [], uv = [], c = new THREE.Color(), grey = new THREE.Color(0x8c8a84), moss = new THREE.Color(0x5a7534), dark = new THREE.Color(0x030304);
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), up = n.getY(i), k = lump3(x * .8, y * .8, z * .8); c.copy(grey).multiplyScalar(.85 + k * .22).lerp(moss, melt(up + k * .5 + (y < .4 ? .25 : 0), .35, .9) * .9); if (Math.hypot(x * .72, (y - .5) * .6) < 1.55 && z < .3) c.lerp(dark, melt(-z, -.2, 1.3)); col.push(c.r, c.g, c.b); const ax = Math.abs(n.getX(i)), az = Math.abs(n.getZ(i)); uv.push((up > .7 ? x : ax > az ? z : x) / 2.6, (up > .7 ? z : y) / 2.6); }
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeBoundingSphere();
-  const mat = new THREE.MeshLambertMaterial({ map: caveRockTex, vertexColors: true, flatShading: true }), night = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4), new THREE.MeshBasicMaterial({ color: 0x020203 }));
-  return (gate, y, block) => {
-    const root = new THREE.Group(), rock = new THREE.Mesh(g, mat), hole = night.clone(); rock.castShadow = rock.receiveShadow = true; hole.position.set(0, 1.4, -1.75); root.add(rock, hole); root.position.set(gate.x, y, gate.z); root.rotation.y = gate.turn;
-    const s = Math.sin(gate.turn), c = Math.cos(gate.turn); for (const [a, , b, r] of stones) if (Math.abs(a) > 2 && r > 1) block(gate.x + a * c + b * s, gate.z - a * s + b * c, r * .86); return root;
-  };
-})();
 // ----- The way to it through the old land: drawn only when somebody is near enough to see it -----
 const valeWay = new THREE.Group();
 {
-  scene.add(valeWay); valeWay.add(passRock(PASS, -.1, (x, z, r) => solids.push([x, z, r])));
+  scene.add(valeWay); 
   const pos = [], uv = [], nor = [], idx = [], P = new THREE.CatmullRomCurve3(PASS.way.map(([x, z]) => V(x, 0, z))), N = 130, at = V(0, 0, 0), to = V(0, 0, 0);
   for (let i = 0; i <= N; i++) { P.getPoint(i / N, at); P.getTangent(i / N, to); const w = .78 * (1 + .2 * Math.sin(i * 1.3) + .12 * Math.sin(i * .47)); for (const e of [-1, 0, 1]) { pos.push(at.x + to.z * w * e, .012, at.z - to.x * w * e); uv.push(at.x * .022, (at.z + e) * .03); nor.push(0, 1, 0); } if (i < N) for (const e of [0, 1]) { const a = i * 3 + e; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); const m = new THREE.Mesh(g, townMaterials.dirt); m.receiveShadow = true; valeWay.add(m);
@@ -468,7 +460,7 @@ function valeView(look, dt) {
   if (!vale.sight) { if (vale.wide) { vale.wide = false; camera.fov = 55; camera.updateProjectionMatrix(); } return; }
   if (!inVale(mine)) { vale.sight = 0; return; }
   vale.gaze += dt; if (vale.gaze > 4.2 || mine.speed > 1 && vale.gaze > 1.6) vale.sight = Math.max(0, vale.sight - dt / 2.6);
-  const k = smooth(vale.sight, 0, 1), L = VALE.ledge, g = Math.min(vale.gaze, 8); valeEye.set(L.x - 5 - g * .35, L.y + 14 - g * .45, L.z + 7 - g * .5); valeAim.set(-1010, 22, -62 - g * 1.5); camera.position.lerp(valeEye, k); look.lerp(valeAim, k);
+  const k = smooth(vale.sight, 0, 1), L = VALE.ledge, g = Math.min(vale.gaze, 8); valeEye.set(L.x - 5 - g * .35, L.y + 14 - g * .45, L.z + 7 - g * .5); valeAim.set(-810, 22, -62 - g * 1.5); camera.position.lerp(valeEye, k); look.lerp(valeAim, k);
   camera.fov = 55 + 11 * k; camera.updateProjectionMatrix(); vale.wide = true;
 }
 // Only one land is in the picture. Called at the start and the end of draw().
@@ -481,13 +473,13 @@ function valeDraw(begin) {
 }
 const valeFar = { near: 0, far: 0 };
 function updateVale(dt, time) {
-  { const p = player.position; valeWay.visible = p.x > -450 && Math.hypot(Math.max(p.x + 172, 0), p.z + 37) < scene.fog.far + 12; }
-  valePass(dt); const here = vale.here = inVale(mine);
-  if (!vale.built) { if (here) growVale(1e9); else if (!menu) { const gap = Math.hypot(mine.x - PASS.x, mine.z - PASS.z); vale.idle += dt; if (gap < 70) growVale(3); else if (vale.idle > 90) growVale(1); } }
-  const was = vale.shown; vale.shown = here && !nukeCamera(); if (was && !vale.shown) { valeQuiet(); for (const l of candleLights) l.color.set(0xff9a3c); } vale.root.visible = vale.shown && !(typeof deep !== 'undefined' && deep.under); if (!vale.shown) return;
+  { const p = player.position; valeWay.visible = p.x > HALFWAY && Math.hypot(Math.max(p.x + 172, 0), p.z + 37) < scene.fog.far + 12; }
+  valePass(); const here = vale.here = mine.x < HALFWAY, under = typeof deep !== 'undefined' && deep.under; vale.east.visible = !under && !mine.cave && (player.position.x < -170 || day.view > .02);
+  if (!vale.built) { if (here) growVale(1e9); else if (!menu) { const gap = Math.hypot(mine.x - PASS.x, mine.z - PASS.z); vale.idle += dt; if (inVale(mine)) growVale(9); else if (gap < 110) growVale(4); else if (vale.idle > 45) growVale(1); } }
+  const was = vale.shown; vale.shown = here && !nukeCamera(); if (was && !vale.shown) { valeQuiet(); for (const l of candleLights) l.color.set(0xff9a3c); } vale.root.visible = vale.shown && !under; if (!vale.shown) return;
   // Great distances: the haze stands much further off than in the old land.
-  const f = scene.fog; if (doomsday.ruined) valeClear(); const k = smooth(f.far, 74, 125); f.near = 40 + 110 * k; f.far = 620 + 1150 * k; valeWater.uniforms.uFog.value.set(f.near, f.far); setReach();
-  sunAt.y *= .66; hemi.intensity *= 1.12 + .5 * day.dark; sun.intensity *= 1 + .8 * day.dark;                // in here the light comes in lower, along the lake, and finds the cliffs
+  const f = scene.fog; if (doomsday.ruined) valeClear(); const k = smooth(f.far, 74, 125); const open = smooth(-mine.x, -HALFWAY, 525); f.near += (40 + 110 * k - f.near) * open; f.far += (620 + 1150 * k - f.far) * open; valeWater.uniforms.uFog.value.set(f.near, f.far); setReach();
+  sunAt.y *= 1 - .34 * open; hemi.intensity *= 1 + (.12 + .5 * day.dark) * open; sun.intensity *= 1 + .8 * day.dark * open;                // in here the light comes in lower, along the lake, and finds the cliffs
   valeSound(dt, time); valeLamplight(time); updateValeTrees(); updateValeGrass(player.position); valeClouds.position.set(camera.position.x, camera.position.y - 60, camera.position.z); valeClouds.material.uniforms.uDark.value = day.dark; valeSpray.uniforms.uHigh.value = worldTarget.height;
   vale.boat.position.y = .05 + Math.sin(time * 1.1) * .035; vale.boat.rotation.z = Math.sin(time * .9) * .035; vale.boat.rotation.x = Math.sin(time * .7 + 1) * .02; vale.brew.material.color.setRGB(.05, .3, .27).multiplyScalar(1 + .25 * Math.sin(time * 3)); vale.runes.material.color.setRGB(.13, .8, .72).multiplyScalar((.35 + .9 * day.dark) * (.8 + .2 * Math.sin(time * 1.3)));
   for (const f of valeFires) f.scale.set(1, 1 + .22 * Math.sin(time * 13) + .12 * Math.sin(time * 29), 1);
@@ -514,7 +506,7 @@ function valeQuiet() { for (const id of ['valegale', 'valefalls']) { const l = s
 function valeClear() { const was = doomsday.ruined; doomsday.ruined = false; try { updateDay(0); } finally { doomsday.ruined = was; } }      // the smoke of the old land does not come over the mountains
 
 // ----- The page of the map that shows the vale -----
-const VMAPK = 3.42, valeMapX = x => MAP.w / 2 + (x + 1000) * VMAPK + 18, valeMapY = z => MAP.h / 2 + (z + 62) * VMAPK + 40;
+const VMAPK = 3.42, valeMapX = x => MAP.w / 2 + (x + 800) * VMAPK + 18, valeMapY = z => MAP.h / 2 + (z + 62) * VMAPK + 40;
 function drawValePage({ g, line, pen, shape, words, R, w, h }) {
   const at = (deg, s) => { const [x, z] = valeAt(deg, s); return [valeMapX(x), valeMapY(z)]; }, ring = s => Array.from({ length: 181 }, (_, i) => at(i * 2, s)), cx = valeMapX(VALE.x), cy = valeMapY(VALE.z);
   // Meadows, then the lake, darker toward the pit.
@@ -536,13 +528,7 @@ function drawValePage({ g, line, pen, shape, words, R, w, h }) {
   for (const [deg] of VALE_FALLS) { const [x, y] = at(deg, 3); pen(7, 'rgba(59,38,20,.7)'); line([x, y - 74], [x + 2, y + 4]); pen(4, '#eef0e4'); line([x, y - 74], [x + 2, y + 4]); pen(1.4, 'rgba(59,38,20,.6)'); for (const s of [-9, 0, 9]) line([x + s - 5, y + 9], [x + s, y + 5], [x + s + 5, y + 9]); }
   { const x = valeMapX(valeHut[0]) + 8, y = valeMapY(valeHut[1]) + 10; shape([[x - 13, y], [x + 13, y], [x + 13, y - 11], [x - 13, y - 11]], '#ead7ab'); shape([[x - 17, y - 10], [x - 9, y - 26], [x + 9, y - 26], [x + 17, y - 10]], '#8f7a4c'); pen(1.7); line([x - 13, y - 11], [x - 13, y], [x + 13, y], [x + 13, y - 11]); line([x - 17, y - 10], [x - 9, y - 26], [x + 9, y - 26], [x + 17, y - 10], [x - 17, y - 10]); shape([[x - 4, y], [x + 3, y], [x + 3, y - 8], [x - 4, y - 8]], INK); const d = vale.deck, p = [[valeMapX(d.x), valeMapY(d.z)], [valeMapX(vale.jetty.x), valeMapY(vale.jetty.z)]]; pen(8); line(...p); pen(4.5, '#e2cd9e'); line(...p); }
   { const x = valeMapX(vale.stone.x), y = valeMapY(vale.stone.z) - 12, L = [[x - 8, y], [x - 7, y - 34], [x + 1, y - 40], [x + 8, y - 33], [x + 8, y]]; shape(L, '#c9b183'); pen(2.2); line(...L, L[0]); pen(1.6, '#1f6a68'); line([x - 3, y - 28], [x - 3, y - 18], [x + 3, y - 24]); line([x + 2, y - 15], [x + 2, y - 6]); line([x - 4, y - 12], [x + 5, y - 9]); }
-  { const x = valeMapX(valeGate.x) + 12, y = valeMapY(valeGate.z) + 10; shape([[x - 24, y], [x - 17, y - 26], [x, y - 36], [x + 18, y - 25], [x + 25, y]], '#b8a074'); pen(2); line([x - 24, y], [x - 17, y - 26], [x, y - 36], [x + 18, y - 25], [x + 25, y]); g.fillStyle = '#1d1209'; g.beginPath(); g.arc(x, y - 9, 9, Math.PI, 0); g.lineTo(x + 9, y); g.lineTo(x - 9, y); g.fill(); }
   // Border, title, compass and names.
-  pen(3.2); line([44, 44], [w - 44, 44], [w - 44, h - 44], [44, h - 44], [44, 44]); pen(1.2); line([52, 52], [w - 52, 52], [w - 52, h - 52], [52, h - 52], [52, 52]);
   { const x = w / 2, y = 116; shape([[x - 170, y - 46], [x + 170, y - 46], [x + 156, y], [x + 170, y + 46], [x - 170, y + 46], [x - 156, y]], '#e6d2a4'); pen(2.2); line([x - 170, y - 46], [x + 170, y - 46], [x + 156, y], [x + 170, y + 46], [x - 170, y + 46], [x - 156, y], [x - 170, y - 46]); words('The Vale', x, y - 9, 48); words('beyond the western pass', x, y + 28, 22); }
-  { const x = w - 172, y = h - 190, r = 66; pen(1.4); for (const q of [r * .62, r * .55]) { g.beginPath(); g.arc(x, y, q, 0, 6.3); g.stroke(); } for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, l = i % 2 ? r * .55 : r, q = (d, t) => [x + Math.cos(t) * d, y + Math.sin(t) * d]; shape([q(l, a), q(r * .2, a + .39), [x, y]], INK); shape([q(l, a), q(r * .2, a - .39), [x, y]], '#ead7ab'); pen(1.2); line(q(r * .2, a - .39), q(l, a), q(r * .2, a + .39)); } words('N', x, y - r - 15, 28, 0, '#7a1c12'); }
-  words('The Pass', valeMapX(valeGate.x) + 14, valeMapY(valeGate.z) + 32, 28, 0, '#7a1c12'); words("Fisherman's Rest", valeMapX(valeHut[0]) + 66, valeMapY(valeHut[1]) + 32, 27); words('The Graven Stone', valeMapX(vale.stone.x), valeMapY(vale.stone.z) + 44, 25); words('The Water Under the Mountains', cx + 6, valeMapY(66), 38, .03); words('no line has found the bottom', valeMapX(VALE.pit.x) - 4, valeMapY(VALE.pit.z) + 122, 25, -.04, '#7a1c12'); words('The Weeping Wall', ...at(186, 27), 36, -Math.PI / 2 + .1);
-}
-function markVale(g, time) {                           // you and your friends, on this page
-  for (const f of friends) if (f.to && inVale(f)) { const x = valeMapX(f.x), y = valeMapY(f.z); g.fillStyle = '#1f4a7a'; g.strokeStyle = '#f3e4bd'; g.lineWidth = 5; g.beginPath(); g.arc(x, y, 9, 0, 6.3); g.stroke(); g.fill(); g.font = '30px ' + MAP_FONT; g.textAlign = 'center'; g.lineWidth = 6; g.strokeText(f.name, x, y - 18); g.fillText(f.name, x, y - 18); }
+  words("Fisherman's Rest", valeMapX(valeHut[0]) + 66, valeMapY(valeHut[1]) + 32, 27); words('The Graven Stone', valeMapX(vale.stone.x), valeMapY(vale.stone.z) + 44, 25); words('The Water Under the Mountains', cx + 6, valeMapY(66), 38, .03); words('no line has found the bottom', valeMapX(VALE.pit.x) - 4, valeMapY(VALE.pit.z) + 122, 25, -.04, '#7a1c12'); words('The Weeping Wall', ...at(186, 27), 36, -Math.PI / 2 + .1);
 }
