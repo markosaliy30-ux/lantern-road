@@ -51,7 +51,7 @@ const inArena = (x, z, m = 0) => Math.abs(x) < ARENA.half + 3 + m && z < ARENA.g
 const oldLand = (x, z) => Math.abs(x) < HALF && Math.abs(z) < HALF;
 const openGround = (x, z, m) => !inFord(x, z, m) && laneGap(x, z) > 1.25 + m && !inArena(x, z, m) && !inField(x, z, m * .6) && Math.abs(x) + (z < ARENA.gate ? 99 : 0) > STREET + m
   && !FARMS.some(f => Math.hypot(x - f[0], z - f[1]) < 5.4 + m) && !BARNS.some(b => Math.hypot(x - b[0], z - b[1]) < 5.6 + m) && Math.hypot(x - MILL[0], z - MILL[1]) > 4 + m
-  && inLand(x, z, .3) && !nearPeak(x, z, m) && (x > -160 || lakeGap(x, z) > 1.6 + m && Math.hypot(x - CAVE.exit.x, z - CAVE.exit.z) > 4 + m);
+  && inOld(x, z, .3) && !nearPeak(x, z, m) && (x > -160 || lakeGap(x, z) > 1.6 + m && Math.hypot(x - CAVE.exit.x, z - CAVE.exit.z) > 4 + m);
 const oldShire = (x, z) => within(SHIRE, x, z) && !(x < -80 && z < -84);     // ground that was planted before the dark wood grew
 // Run some map-making without disturbing the random numbers everything after it depends on.
 const aside = (start, make) => { const keep = seed; seed = start; const made = make(); seed = keep; return made; };

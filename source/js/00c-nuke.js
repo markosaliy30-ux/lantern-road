@@ -6,6 +6,8 @@ const NUKE = {
   way: .6,                                             // heading of the jet's run
   drop: 4.6, hit: 8.5,                                 // the bomb leaves the jet; it bursts
   wave: 75,                                            // metres a second: how fast death spreads after the hit
+  far: 300, cut: 12.15,                                // whoever stands further off than this has the camera back at the cut, and sees the wave come
+  all: 1300,                                           // from ground zero to the last corner of the world
   free: 17, end: 45,                                   // the camera goes back to the players; the last smoke is gone
   hole: 52, deep: 15, lip: 4.5                         // crater: radius to the lip, depth below the plan, height of the lip
 };

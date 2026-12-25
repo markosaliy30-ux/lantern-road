@@ -8,7 +8,7 @@ const HOLDS = { bow: 1, draw: 2, barrel: 4, goose: 8, throne: 16 };
 const holding = (a, k) => !!((a.holds || 0) & HOLDS[k]), hold2 = (a, k, on) => { a.holds = on ? (a.holds || 0) | HOLDS[k] : (a.holds || 0) & ~HOLDS[k]; };
 
 // ----- The purse and the bag: this player's own, kept in this browser -----
-const BAGGED = ['coins', 'meat', 'bread', 'apple', 'pie'], bag = Object.fromEntries(BAGGED.map(k => [k, clamp(Math.floor(Number(SAVE.bag?.[k]) || 0), 0, 9999)]));
+const BAGGED = ['coins', 'meat', 'bread', 'apple', 'pie', 'emerald'], bag = Object.fromEntries(BAGGED.map(k => [k, clamp(Math.floor(Number(SAVE.bag?.[k]) || 0), 0, 9999)]));
 const keepBag = () => { save('bag', bag); };
 function earn(crowns, why = '') { bag.coins += crowns; keepBag(); play('ring', .1, 2.1); if (why) tell(why + ': ' + crowns + ' crowns'); }
 function spend(crowns) { if (bag.coins < crowns) { tell('You need ' + crowns + ' crowns'); return false; } bag.coins -= crowns; keepBag(); play('ring', .08, 1.6); return true; }

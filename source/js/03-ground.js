@@ -97,7 +97,7 @@ const lands = [];                                      // pieces of bare ground,
   const place = (i, j) => [LAND.x0 + i * B, LAND.z0 + j * B], cut = (i, j) => i < 0 || j < 0 || i >= W || j >= D ? 0 : cuts[i + j * W];
   const pools = PONDS.map(p => { const r = p.r * 1.24, lo = [p.x - r - LAND.x0, p.z - r - LAND.z0].map(v => Math.floor(v / B)), hi = [p.x + r - LAND.x0, p.z + r - LAND.z0].map(v => Math.ceil(v / B)); return { p, i0: lo[0], j0: lo[1], i1: hi[0], j1: hi[1] }; });
   for (let i = 0; i < W; i++) for (let j = 0; j < D; j++) {
-    const [x, z] = place(i, j), cx = x + B / 2, cz = z + B / 2; if (!inLand(cx, cz)) continue;
+    const [x, z] = place(i, j), cx = x + B / 2, cz = z + B / 2; if (!inOld(cx, cz)) continue;
     const gap = cx < -190 ? lakeGap(cx, cz) : 99;
     cuts[i + j * W] = Math.abs(gap) < 9 || whirlGap(cx, cz) < 12 ? 8 : gap < 0 ? 4 : groundCut(cx, cz);
   }

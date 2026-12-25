@@ -5,7 +5,7 @@
 const BOWNOCK = .22, BOWQUICK = .55, BOWFULL = 1.15, ARROW_G = 9, ARROW_FAR = 75;      // seconds: string in hand, the shortest draw, fully drawn; pull of the ground; metres
 const bow = { want: false, out: false, t: -1, cool: 0, again: false, mouse: false, look: 0, near: 0, on: null, down: 0, skin: null, told: 0 };
 const bowOut = () => bow.out, bowDraws = () => bow.t >= 0;
-const noBow = () => mine.swim || mine.dive || mine.fall || mine.wet > .8 ? 'Not in the water' : seat || mine.down > 0 || mine.ride ? 'Not now' : mine.might ? 'Put the great weapon away first'
+const noBow = () => mine.swim || mine.dive || mine.fall || mine.wet > .8 ? 'Not in the water' : seat || mine.down > 0 || mine.ride || mine.mount ? 'Not now' : mine.might ? 'Put the great weapon away first'
   : hideGame.phase ? 'No bows in hide and seek' : doomsday.on ? 'Not now' : holding(mine, 'barrel') || holding(mine, 'goose') || holding(mine, 'throne') ? 'Your hands are full' : '';
 function toggleBow() {
   if (menu || desk) return; if (bow.want) return putBow(); const why = noBow(); if (why) return tell(why); if (busy(mine) && mine.move !== 'sheathe') return;
@@ -41,7 +41,8 @@ function meets(x, y, z, s) {                           // s: { by, cave, house, 
   if (s.cave) { if (caveField(x, y, z) > 0) { met.kind = 'wall'; return true; } return false; }
   if (x < VALE.edge) { if (valeWood(x, y, z)) { met.kind = 'wood'; return true; } return false; }
   if (y > PEAK.H + .5 && Math.hypot(x - PEAK.x, z - PEAK.z) < TOWER.out && towerSolid(metAt.set(x, y, z)) || portcullis.y < 1.7 && Math.abs(x) < 3 && Math.abs(z - ARENA.gate) < .2 && y > portcullis.y) { met.kind = 'wall'; return true; }      // the wizard's tower, and the bars of the Warden's gate
-  for (const b of blocks) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y < b.h + .4) { met.kind = 'wall'; return true; }
+  if (x > 380 && x < 620 && oakStone(x, y, z)) { met.kind = 'wall'; return true; }      // the round wall of Oakhaven
+  for (const b of blocksAt(x, z)) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y < b.h + .4) { met.kind = 'wall'; return true; }
   if (valeWood(x, y, z)) { met.kind = 'wood'; return true; }
   return false;
 }
@@ -141,15 +142,16 @@ function arrowIn(d, i) {                               // the arrow stays in its
   m.layers.set(1); m.position.set(side * .06, .04 + i * .07, .16 - i * .3); m.rotation.set(0, -side * 1.35, 0); m.scale.set(1.3, 1.3, 1); d.body.add(m); (d.arrows ||= []).push(m);
 }
 function mendDeer(d) { d.wounds = 0; for (const m of d.arrows || []) m.parent?.remove(m); d.arrows = []; }
+const wildReturn = d => { if (Math.hypot(d.home[0] - mine.x, d.home[1] - mine.z) < 130) { d.away2 = wind.value + 4; return true; } mendDeer(d); Object.assign(d, { away2: 0, felled: null, speed: 0, act: 'graze', until: 6, scare: 0 }); [d.x, d.z] = wildSpot(d.home[0], d.home[1], 8); d.tx = d.x; d.tz = d.z; d.group.rotation.set(0, d.heading, 0); d.tail.rotation.x = 0; return false; };      // hook: nature
 function felledDeer(d, dt) {                           // called for each deer by updateDeer(); true: it is not walking about
   const f = d.felled; if (!f) { if (d.wounds && wind.value > d.healed) mendDeer(d); return false; }
   if (d.away2) {                                       // gone. Later another wanders in, somewhere you are not
-    d.group.visible = false; if (wind.value < d.away2) return true; const h = deer[Math.floor(Math.random() * deer.length)].home, [x, z] = spot(1, () => [h[0] + between(-6, 6), h[1] + between(-6, 6)]);
+    d.group.visible = false; if (wind.value < d.away2) return true; if (d.wild) return wildReturn(d); const old = deer.filter(o => !o.wild), h = old[Math.floor(Math.random() * old.length)].home, [x, z] = spot(1, () => [h[0] + between(-6, 6), h[1] + between(-6, 6)]);
     if (Math.hypot(x - mine.x, z - mine.z) < 80) { d.away2 = wind.value + 3; return true; }
     mendDeer(d); Object.assign(d, { away2: 0, felled: null, x, z, tx: x, tz: z, home: [h[0], h[1]], speed: 0, act: 'graze', until: 6, scare: 0 }); d.group.rotation.set(0, d.heading, 0); d.group.scale.setScalar(d.kind === 'stag' ? 1.12 : .98); d.tail.rotation.x = 0; return false;
   }
   f.t += dt; if (f.taken || wind.value - f.at > LIES) f.sank += dt * .8; if (f.sank > 1) { d.away2 = wind.value + 110 + Math.random() * 60; return true; }
-  const away = Math.hypot(d.x - mine.x, d.z - mine.z); d.group.visible = away < 78 && !mine.cave; if (!d.group.visible) return true; d.mesh.onAway(Math.hypot(d.x - camera.position.x, d.z - camera.position.z));
+  const away = Math.hypot(d.x - mine.x, d.z - mine.z); d.group.visible = away < (d.wild ? 125 : 78) && !mine.cave; if (!d.group.visible) return true; d.mesh.onAway(Math.hypot(d.x - camera.position.x, d.z - camera.position.z));
   f.speed *= Math.exp(-dt * 3.2); d.x += Math.sin(d.heading) * f.speed * dt; d.z += Math.cos(d.heading) * f.speed * dt; if (f.speed > .1) collide(d);
   // Knees first, then over onto the side.
   const kneel = smooth(f.t, 0, .32), k = smooth(f.t, .16, .78), over = k * k * 1.5 * f.side, settle = Math.sin(Math.max(0, f.t - .78) * 16) * .04 * Math.exp(-Math.max(0, f.t - .78) * 7), r = over + settle * f.side, size = d.group.scale.x, h = (.86 - .3 * kneel * (1 - k)) * (1 - k) + .15 * k, c = Math.cos(d.heading), s = Math.sin(d.heading), off = Math.sin(r) * .5;

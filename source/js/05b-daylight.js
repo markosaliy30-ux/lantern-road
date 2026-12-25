@@ -49,9 +49,9 @@ function updateDay(dt) {
   scene.fog.color.copy(a.haze).lerp(b.haze, k); scene.fog.near = mid(a.near, b.near) + day.view * 160; scene.fog.far = mid(a.far, b.far) + day.view * 780;
   skyLook.top.value.copy(a.top).lerp(b.top, k); skyLook.stars.value = mid(a.stars, b.stars);
   hemi.color.copy(a.up).lerp(b.up, k); hemi.groundColor.copy(a.down).lerp(b.down, k);
-  const within = indoors || mine.tower && !high ? 1 : 0; day.in = (day.in || 0) + (within - (day.in || 0)) * Math.min(1, dt * 3);
+  const within = indoors || mine.tower && !high || mine.gcl ? 1 : 0; day.in = (day.in || 0) + (within - (day.in || 0)) * Math.min(1, dt * 3);      // hook: hall (mine.gcl, here and below)
   hemi.intensity = mid(a.sky, b.sky) * (1 - day.in) + (.95 - .3 * day.dark) * day.in;
-  sun.color.copy(a.sun).lerp(b.sun, k); sun.intensity = mid(a.sunny, b.sunny) * (mine.tower && !high ? 1 - day.in : 1); sunAt.copy(a.at).lerp(b.at, k);
+  sun.color.copy(a.sun).lerp(b.sun, k); sun.intensity = mid(a.sunny, b.sunny) * (mine.tower && !high || mine.gcl ? 1 - day.in : 1); sunAt.copy(a.at).lerp(b.at, k);
   // The sun you see swings from east to west; the moon follows it over.
   const arc = (day.t / .72) * Math.PI, moon = ((day.t - .7) / .32) * Math.PI;
   skyLook.sun.value.set(-Math.cos(arc), Math.sin(arc) * .8 + .01, .42).normalize(); skyLook.glow.value.copy(sun.color).multiplyScalar(1 - day.dark); if (day.t > .74 && day.t < .97) skyLook.glow.value.setScalar(0);

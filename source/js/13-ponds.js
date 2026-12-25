@@ -138,6 +138,7 @@ const waterMat = new THREE.ShaderMaterial({
   }
   reed.push(paint(limb(V(0, 0, 0), V(0, 1.15, 0), .008, .005), 0x76803a),
     paint(new THREE.CapsuleGeometry(.024, .15, 1, 6).translate(0, 1.0, 0), 0x5b361c));
+  tileKit.reed = merge(reed);                          // hook: nature
   scattered(merge(reed), windy(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 1.1, .07, false, false, 'plant'), reeds);
 }
 

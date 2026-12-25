@@ -2,7 +2,7 @@
 // Nothing old is broken. While the land lies in ruins the old things are only left out of the picture and others are
 // drawn in their place, so 0505 puts back exactly what was there. The film itself is 22g-nuke-show.js; numbers: 00c-nuke.js.
 //   doomsday.t       seconds since the button was pressed; the host's clock counts (every world message carries it)
-//   doomsday.ruined  from the moment it bursts until the great mending. Nobody gets up again while this is true.
+//   doomsday.ruined  from the moment it bursts until the great mending. Nobody whom it killed gets up again while this is true.
 const doomsday = { on: false, ruined: false, t: 0, done: false, spared: false, me: null, kept: new Map(), fires: [], keep: null, work: null, looks: [], built: false };
 const zeroGap = (x, z) => Math.hypot(x - NUKE.x, z - NUKE.z), CLEAR = NUKE.hole * 1.55;      // nothing old is left standing nearer than CLEAR
 
@@ -11,7 +11,7 @@ const zeroGap = (x, z) => Math.hypot(x - NUKE.x, z - NUKE.z), CLEAR = NUKE.hole 
 // that signs locked up with the owner's password. The rest of the password is in nobody's file.
 const OWNER_SEAL = {"pub":"BCO5cip9CRVM8Wwnz/byEIDKkzX7DlboJnezU8lNJoK5sHbUxESaRcFVn8jnZG3jZCCj61fINC6FZ+WNGJL8Hts=","salt":"UaveMgIU/DKrqJJFWbtefg==","iv":"7rexQwg5sTcihooq","rounds":600000,"box":"SC5tNHwdFgJazudqSDTtblBFv2rMy7sv8U2MCPyyaRS0T8zBMzLDgCZ4xRsWmMd3m0o9aGfHOBikElVC3loCeaC/1+CpeZGhK3Dv7xSRYBC4ZxXhlbArUw7gEVnzQPUkgOqqaczmgtZaib8sbydyH/2ETXaZRD4G0GdvBZYtP5U6X3efII+Zexuow8W3077EtMMxwvy9pOBraQ=="};
 const OWNER = { key: null, asked: null, open: false, said: '' }, unpack = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), safePlace = () => !!globalThis.crypto?.subtle;
-const DOOM = { code: '0606', id: 'nuke', name: 'The end of days', says: 'One bomb. Nobody is spared but you, and only you can bring them back, with 0505', touch: 'One bomb. Nobody is spared but you, and only you can bring them back, with 0505' };
+const DOOM = { code: '0606', id: 'nuke', name: 'The end of days', says: 'One bomb. Only the caves are safe, and you. Only you can bring the others back, with 0505', touch: 'One bomb. Only the caves are safe, and you. Only you can bring the others back, with 0505' };
 function ownerIs(key) {                                // with the key the code exists; without it there is no such code
   OWNER.key = key; const at = CHEATS.indexOf(DOOM); if (at >= 0) CHEATS.splice(at, 1); delete byCode[DOOM.code];
   if (key) { CHEATS.splice(CHEATS.length - 2, 0, DOOM); byCode[DOOM.code] = DOOM; }
@@ -84,25 +84,26 @@ function hearDoom(t) {                                 // a guest: what the host
   if (t < 0) { if (doomsday.on) mendDoom(); return; }
   if (!doomsday.on) return beginDoom(t); const off = t - doomsday.t; if (Math.abs(off) > .25) doomsday.t = Math.abs(off) > 3 || off > 0 ? t : doomsday.t - .02;      // ahead of the host: wait for him a little
 }
-function updateDoom(dt, time) {
+function updateDoom(dt, time) { stepDoom(dt, time); updateRefuge(dt); }
+function stepDoom(dt, time) {
   if (!doomsday.on) return;
   dt /= cheat.tempo || 1; doomsday.t += dt; if (typeof nukeShow === 'object' && nukeShow.on && Math.abs(nukeShow.t - doomsday.t) > .15) nukeShow.t = doomsday.t;      // the film keeps the same time
   if (doomsday.work) { const until = performance.now() + 5; do if (doomsday.work.next().done) doomsday.work = null; while (doomsday.work && performance.now() < until); }      // the ruins are made ready while the bomb is on its way
   if (doomsday.t >= NUKE.hit && !doomsday.ruined) ruinLand();
   if (!doomsday.ruined) return;
   const reach = nukeReach(doomsday.t);
-  if (!doomsday.done) { for (const n of npcs) if (!n.holy && !doomsday.kept.has(n) && (reach > zeroGap(n.x, n.z) || reach > 480)) reap(n); doomsday.done = reach > 480; }
+  if (!doomsday.done) { for (const n of npcs) if (!n.holy && !n.cave && !doomsday.kept.has(n) && (reach > zeroGap(n.x, n.z) || reach > NUKE.all)) reap(n); doomsday.done = reach > NUKE.all; }
   for (const [n, was] of doomsday.kept) if (n.dead && (n.dead.t > 20 || n.dead.t < 3 && was && doomsday.t > was.fell + 4)) n.dead.t = 20;      // they lie where they fell: nobody is left to bury them
-  if (!doomsday.me && !doomsday.spared && (reach > zeroGap(mine.x, mine.z) || reach > 480)) OWNER.key ? spareMe() : reapMe();
+  if (!doomsday.me && !doomsday.spared && (reach > zeroGap(mine.x, mine.z) || reach > NUKE.all)) { if (underRock(mine)) holdMe(); else OWNER.key ? spareMe() : reapMe(); }
   if (doomsday.me && !(mine.down > 0)) layMeDown();
-  for (const f of friends) if (f.down > 0 && !(f.slain > 99)) { f.slain = Infinity; f.laid = 0; char(f); } else if (!(f.down > 0) && f.slain > 99) { regrow(f); unchar(f); }
-  ruinLook.y = .22 + .78 * Math.exp(-(doomsday.t - NUKE.hit) / 70); smoulder(time);
+  for (const f of friends) if (f.down > 0 && !f.cave && !(f.slain > 99)) { f.slain = Infinity; f.laid = 0; char(f); } else if (!(f.down > 0) && f.slain > 99) { regrow(f); unchar(f); }
+  watchEast(doomsday.keep); ruinLook.y = .22 + .78 * Math.exp(-(doomsday.t - NUKE.hit) / 70); smoulder(time);
   const el = $('doom'), show = !!doomsday.me && (doomsday.t > NUKE.free || typeof startNukeShow !== 'function' && doomsday.t > NUKE.hit + 3); if (el.hidden === show) el.hidden = !show;
   if (show) { const text = !OWNER.key ? 'Everything is gone. Only the one who called it down can mend it' : touching ? 'Everything is gone. Only 0505 can mend this. Tap here for the codes' : 'Everything is gone. Only 0505 can mend this'; if (el.textContent !== text) el.textContent = text; }
 }
 $('doom').onclick = () => { if (OWNER.key) openMenu('pause', 'cheats'); };
 
-// ----- Death. No invincibility, no roof, no cave and no height helps: this does not go through hurt(). -----
+// ----- Death. No invincibility, no roof, no water and no height helps: this does not go through hurt(). Only the caves do (22ha-refuge.js). -----
 function reap(n) {
   if (n.dead) return void doomsday.kept.set(n, null);      // fell earlier, by another hand
   const was = { x: n.x, z: n.z, heading: n.heading, base: n.base || 0, house: n.house || null, inside: !!n.inside, visit: n.visit || null, cave: n.cave, gone: !!n.gone, state: n.state, rest: n.rest, fell: doomsday.t }; doomsday.kept.set(n, was);
@@ -112,12 +113,16 @@ function reap(n) {
   if (!n.cave) n.base = groundAt(n.x, n.z); if (n.boss) n.state = 'dead'; if (n.fiend) n.state = 'gone';
   const d = zeroGap(n.x, n.z) || 1; n.gone = unseen || !n.cave && d < CLEAR; if (!n.gone && !late) { n.kx = (n.x - NUKE.x) / d * 9; n.kz = (n.z - NUKE.z) / d * 9; } char(n);      // near the middle nothing at all is left of them
 }
+function comeBack(n, was) {                            // alive again where they fell
+  raise(n); const { state, rest, fell, ...place } = was; if (n.fiend || n.boss) return;
+  Object.assign(n, place); if (n.grendel) n.state = state; if (n.to) { n.to.x = n.x; n.to.z = n.z; n.to.base = n.base; } if (n.bandit) n.gone = true;
+}
 const lieStill = (n, dt) => { n.talk = 0; n.vx = n.vz = n.speed = 0; if (n.freeze > 0) n.freeze = 0; if (n.dead.t < 1) { slide(n, dt); collide(n); } };
 const layMeDown = () => Object.assign(mine, { hp: 0, down: Infinity, downFor: Infinity, slain: Infinity });
 function spareMe() {                                   // the owner stands untouched where the wave went by; only roofs, towers and seats are gone from under them
   const m = mine; doomsday.spared = true; if (seat) standUp(); if (scare.held) scare.held = false; if (glass.on) lookOut();
   if (m.tower) { m.tower = null; m.x = PEAK.x + Math.cos(TOWER.door) * 10; m.z = PEAK.z + Math.sin(TOWER.door) * 10; m.y = m.vy = 0; }
-  if (!m.cave) { m.house = null; m.wasIn = null; m.storey = 'lower'; m.base = groundAt(m.x, m.z); }
+  { m.house = null; m.wasIn = null; m.storey = 'lower'; m.base = groundAt(m.x, m.z); }
   if (m.down > 0) regrow(m); Object.assign(m, { down: 0, hp: m.max, flung: null });
 }
 function reapMe() {
@@ -139,11 +144,12 @@ const cutOut = m => {                                  // a piece of ground with
   if (!any) return null; const o = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) o.setAttribute(k, a); o.setIndex(idx); if (!g.boundingSphere) g.computeBoundingSphere(); o.boundingSphere = g.boundingSphere; o.boundingBox = g.boundingBox; return o;
 };
 function sortLand() {                                  // once: what stays and is only blackened, and what goes
-  const T = townMaterials, stony = new Set([0x8a847a, 0x8d8678, 0x8b8378, 0x76746a, 0x7d776a]), grass = tileKit.grass[1], corn = fieldKits.wheat[0].material, K = doomsday.keep = { gone: [], dark: new Map(), cut: [] }, folk = new Set([player, cave.root, mere.root, ...npcs.map(n => n.group)]);
+  const T = townMaterials, stony = new Set([0x8a847a, 0x8d8678, 0x8b8378, 0x76746a, 0x7d776a]), grass = tileKit.grass[1], corn = fieldKits.wheat[0].material, K = doomsday.keep = { gone: [], dark: new Map(), cut: [], swap: [], seen: new Set(scene.children), count: 0 }, listed = new Set([...far, ...chunks]), ground = new Set(eastGround), folk = new Set([player, cave.root, mere.root, ...npcs.map(n => n.group)]);
   const turfy = m => m.customProgramCacheKey().startsWith('turf'), dim = (m, r, g, b) => K.dark.set(m, [r, g, b]), stay = new Set([sky, bits, spots, puddleMesh, graveMesh, beyond]), roadBed = m => m.material.color?.getHex() === 0x4a3a2a;
   for (const m of new Set([...standing0, ...far, ...chunks])) {
+    if (folk.has(m) || stay.has(m) || m.isLight) continue; { const [x, z] = placeOf(m); if (eastern(x, z) && !(ground.has(m) && m.material === T.dirt)) { burnThing(K, m); continue; } if (ground.has(m)) { dim(T.dirt, .37, .4, .46); continue; } }      // the east: 22hb-ashes.js
     if (m.isLight || m.userData.holy || folk.has(m) || stay.has(m) || !(m.isMesh || m.isPoints || m.isGroup)) continue; const mat = m.material;
-    if (mat === grass || mat === corn) continue; const inLists = far.includes(m) || chunks.includes(m);
+    if (mat === grass || mat === corn) continue; const inLists = listed.has(m);
     if (m.isMesh && !inLists && m.layers.mask === 2 && m !== suitStand) continue;      // strokes and waves: they come and go by themselves
     if (mat && !Array.isArray(mat) && mat.color) {
       if (lands.includes(m) || mat === T.dirt || roadBed(m)) { const c = cutOut(m); if (c) K.cut.push([m, m.geometry, c]); }
@@ -160,8 +166,8 @@ function ruinLand() {                                  // under the white of the
   while (doomsday.work) if (doomsday.work.next().done) doomsday.work = null; doomsday.ruined = true; robbery.state = 'none'; if (robbery.victim) robbery.victim.robbed = null; robbery.victim = null; portcullis.shut = portcullis.dropped = false; waves.length = 0;
   const K = doomsday.keep, h = HILL.h, d = hillMap.image.data;
   pinned.h = h.slice(); pinned.d = d.slice(); h.set(doomsday.h); d.set(doomsday.d); hillMap.needsUpdate = true;
-  for (const e of K.gone) { e[1] = e[0].layers.mask; e[0].layers.mask = 0; }
-  for (const [m, , c] of K.cut) m.geometry = c;
+  lateGrown(K); for (const e of K.gone) { e[1] = e[0].layers.mask; e[0].layers.mask = 0; }
+  for (const [m, , c] of K.cut) m.geometry = c; burnEast(K);
   for (const [m, k] of K.dark) { k.was = m.color.clone(); m.color.multiply(tmpColor.setRGB(...k)); }
   for (const [name, list, now] of [['solids', solids, doomsday.solids], ['blocks', blocks, doomsday.blocks], ['trunks', darkTrees, []]]) { pinned[name] = list.slice(); list.length = 0; for (const x of now) list.push(x); } grid = null; fiend.tree = null;
   for (const m of doomsday.looks) m.visible = true; ruinLook.set(CLEAR, 1, NUKE.x, NUKE.z); if (loaded && !indoors) load(null);
@@ -170,11 +176,10 @@ function mendDoom() {                                  // everything back exactl
   if (!doomsday.on) return; const ruined = doomsday.ruined; doomsday.on = doomsday.ruined = false; doomsday.t = 0; if (typeof stopNukeShow === 'function') stopNukeShow(); $('doom').hidden = true; if (!ruined) { doomsday.kept.clear(); return; }
   const K = doomsday.keep, refill = (list, was) => { list.length = 0; for (const x of was) list.push(x); };
   HILL.h.set(pinned.h); hillMap.image.data.set(pinned.d); hillMap.needsUpdate = true; ruinLook.set(0, 0, 0, 0);
-  for (const e of K.gone) e[0].layers.mask = e[1]; for (const [m, g] of K.cut) m.geometry = g; for (const [m, k] of K.dark) m.color.copy(k.was);
+  for (const e of K.gone) e[0].layers.mask = e[1]; for (const [m, g] of K.cut) m.geometry = g; mendEast(K); for (const [m, k] of K.dark) m.color.copy(k.was);
   refill(solids, pinned.solids); refill(blocks, pinned.blocks); refill(darkTrees, pinned.trunks); grid = null; for (const k in pinned) delete pinned[k]; for (const m of doomsday.looks) m.visible = false; forest.stale = true;
   for (const [n, was] of doomsday.kept) {
-    if (!was) continue; raise(n); const { state, rest, fell, ...place } = was; if (n.fiend || n.boss) continue;
-    Object.assign(n, place); if (n.grendel) n.state = state; if (n.to) { n.to.x = n.x; n.to.z = n.z; n.to.base = n.base; } if (n.bandit) n.gone = true;
+    if (was) comeBack(n, was);
   }
   for (const l of candleLights) { const [c, far0, decay] = l.userData.was; l.color.setHex(c); l.distance = far0; l.decay = decay; }
   doomsday.kept.clear(); for (const f of friends) if (f.slain > 99) { regrow(f); unchar(f); f.down = 0; }
@@ -242,9 +247,10 @@ function* buildRuins() {
   yield;
   // Where stones and walls still block the way, and where it burns.
   const rocky = new Set(), v = new THREE.Matrix4(), K = doomsday.keep, solidsNow = doomsday.solids = [], fires = doomsday.fires, fire = (x, y, z, s, smoke = 0) => fires.push({ x, y, z, s, smoke });
-  for (const m of scene.children) if (m.isInstancedMesh && K.dark.has(m.material)) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, v); rocky.add(Math.round(v.elements[12] * 5) + ',' + Math.round(v.elements[14] * 5)); }
+  const stony = new Set(K.swap.map(s => s.m)); for (const m of scene.children.slice()) if (m.isInstancedMesh && (K.dark.has(m.material) || stony.has(m))) { if (m.count > 200) yield; for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, v); rocky.add(Math.round(v.elements[12] * 5) + ',' + Math.round(v.elements[14] * 5)); } }
+  yield;
   for (const s of solids) if (zeroGap(s[0], s[1]) > CLEAR && (rocky.has(Math.round(s[0] * 5) + ',' + Math.round(s[1] * 5)) || Math.hypot(s[0] - HOLE.x, s[1] - HOLE.z) < 9 || s[1] < ARENA.gate + 1 && s[1] > ARENA.far - 3 && Math.abs(s[0]) < 24)) solidsNow.push(s);
-  doomsday.blocks = blocks.filter(b => b.holy || !b.house && b.x0 >= -ARENA.half - 3 && b.x1 <= ARENA.half + 3 && b.z1 <= ARENA.gate + 2).map(b => b.holy ? b : { ...b, h: Math.min(b.h, 2.6) });
+  const out = b => eastern((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) && b.h > 1.2; doomsday.blocks = blocks.filter(b => b.holy || !b.house && out(b) || !b.house && b.x0 >= -ARENA.half - 3 && b.x1 <= ARENA.half + 3 && b.z1 <= ARENA.gate + 2).map(b => b.holy ? b : { ...b, h: Math.min(b.h, 2.6) });
   yield;
   const stop = (m, x, z, r) => { const p = V(x, 0, z).applyMatrix4(m); solidsNow.push([p.x, p.z, r]); };
   // A house: a broken ring of stone, black posts leaning out of it, fallen beams, a heap of ash and the chimney, which always stands longest.
@@ -268,7 +274,7 @@ function* buildRuins() {
   const power = (x, z) => .35 + 1.25 * smooth(zeroGap(x, z), 60, 170);      // how much is left standing
   const settle = pile => pile.pos.length && ruinMesh(new THREE.Mesh(pile.done(), cinder), 1);
   const plots = new Map(), plot = (x, z) => { const id = Math.floor(x / 60) + ',' + Math.floor(z / 60); return plots.get(id) || plots.set(id, boxPile()).get(id); };
-  for (const o of HOUSES) if (zeroGap(o.x, o.z) > 62) { own0(() => shell(plot(o.x, o.z), o.x, o.z, o.turn, o.w, o.d, 1.15 * power(o.x, o.z), o.storeys)); yield; }
+  for (const o of HOUSES) if (eastern(o.x, o.z)) { own0(() => ashHeap(plot(o.x, o.z), o, fire, stop, b => doomsday.blocks.push(b))); yield; } else if (zeroGap(o.x, o.z) > 62) { own0(() => shell(plot(o.x, o.z), o.x, o.z, o.turn, o.w, o.d, 1.15 * power(o.x, o.z), o.storeys)); yield; }
   own0(() => {
     shell(plot(...MILL), MILL[0], MILL[1], .3, 4.6, 4.6, 2.6, 2, false); for (const [x, z] of BARNS) shell(plot(x, z), x, z, Math.PI / 2, 9, 6, .5, 1, false);
   }); yield;
@@ -281,7 +287,7 @@ function* buildRuins() {
     for (let i = 0; i < 9; i++) { const a = i * .7 + rand() * .4, r = i < 4 ? 8 + rand() * 20 : 50 + rand() * 16; fire(NUKE.x + Math.sin(a) * r, 0, NUKE.z + Math.cos(a) * r, .9 + rand() * .7, 1); }
   }); yield;
   // The court of the Warden: the very same walls, sheared off and blackened.
-  const court = boxPile(); for (const m of far.filter(m => !m.isInstancedMesh && m.userData.range === 130)) {
+  const court = boxPile(); for (const m of far.filter(m => !m.isInstancedMesh && m.userData.range === 130 && !eastern(...placeOf(m)))) {
     const g = m.geometry, p = g.attributes.position, c = g.attributes.color, cut = (x, z) => 1.5 + 1.5 * Math.sin(x * .31 + 1) * Math.sin(z * .27) + 1.1 * Math.sin(x * 1.3 + z * 1.7) + 1.4 * smooth(Math.abs(Math.abs(x) - 6.6), 5, 0) + 1.5 * smooth(-z, 100, 138);
     for (let i = 0; i < p.count; i += 3) {
       const T = [i, i + 1, i + 2].map(k => [p.getX(k), p.getY(k), p.getZ(k), .05 + (c.getX(k) + c.getY(k) + c.getZ(k)) * .055]), top = T.map(t => Math.max(.12, cut(t[0], t[2]))); if (Math.min(...T.map(t => t[1])) > Math.max(...top) || T[0][2] > ARENA.gate + 8) continue;
@@ -302,16 +308,14 @@ function* buildRuins() {
   for (const p of plots.values()) { settle(p); yield; }
   // The forest: black trunks, snapped off or laid flat, every one pointing away from ground zero.
   const trunk = own0(() => { const P = boxPile(), g = new THREE.CylinderGeometry(.6, 1, 1, 6, 4, true).translate(0, .5, 0), q = g.attributes.position; for (let i = 0; i < q.count; i++) if (q.getY(i) > .9) q.setY(i, .84 + .3 * Math.abs(Math.sin(Math.atan2(q.getZ(i), q.getX(i)) * 2.5 + 1))); P.raw(g, i => i % 5 ? 0x231c18 : 0x382e27, .07); for (const [y, a, l] of [[.42, 0, 3.4], [.58, 2.2, 2.6], [.74, 4.1, 2.9]]) P.box(matrix(V(Math.sin(a) * .5, y, Math.cos(a) * .5), a, V(1, .3, 1), 1.25), .34, l, .34, 0x1d1815, .1); return P.done(); }), stand = new Map(); let count = 0;
-  own0(() => {
-    for (const c of forest.cells.values()) for (const t of c.trees) {
+  { const all = [...forest.cells.values()]; for (let from = 0; from < all.length; from += 16) { own0(() => { for (const c of all.slice(from, from + 16)) for (const t of c.trees) {
       const r = zeroGap(t.x, t.z), s = t.tall; if (r < 68 || forest[t.k].low || s < 2.2 || rand() < .12 || r > 330 && rand() < .4) continue;
       const up = rand() < .2 + .5 * smooth(r, 80, 240), a = outward(t.x, t.z) + (rand() - .5) * (up ? 1 : .5), thick = Math.min(.34, .09 + s * .02) * (.8 + rand() * .4), long = up ? Math.max(.7, s * (.12 + .5 * rand() * smooth(r, 70, 200))) : Math.min(s, 11) * (.45 + rand() * .4);
-      const id = Math.floor(t.x / 56) + ',' + Math.floor(t.z / 56); (stand.get(id) || stand.set(id, []).get(id)).push(matrix(V(t.x, t.y + (up ? -.1 : thick * .7), t.z), a, V(thick, long, thick), up ? rand() * .3 : 1.5 + rand() * .06));
+      const wide = eastern(t.x, t.z) ? 112 : 56, id = wide + ',' + Math.floor(t.x / wide) + ',' + Math.floor(t.z / wide); (stand.get(id) || stand.set(id, []).get(id)).push(matrix(V(t.x, t.y + (up ? -.1 : thick * .7), t.z), a, V(thick, long, thick), up ? rand() * .3 : 1.5 + rand() * .06));
       if (up && t.y < 1) solidsNow.push([t.x, t.z, thick + .08]); if (count++ % 70 === 5 && t.y < 1) fire(t.x, up ? long * .7 : .1, t.z, .5 + rand() * .6, count % 140 === 6 ? 1 : 0);
-    }
-  }); yield;
+    } }); yield; } }
   const stick = own0(() => { const P = boxPile(); P.raw(new THREE.CylinderGeometry(.55, 1, 1, 3, 1, true).translate(0, .5, 0), () => 0x231c18, .05); return P.done(); });      // the same from far away: three sides
-  for (const list of stand.values()) { const m = new THREE.InstancedMesh(trunk, cinder, list.length); list.forEach((x, i) => m.setMatrixAt(i, x)); m.computeBoundingSphere(); ruinMesh(m, 1); m.userData.near = trunk; m.userData.plain = stick; }
+  for (const list of stand.values()) { yield; const m = new THREE.InstancedMesh(trunk, cinder, list.length); list.forEach((x, i) => m.setMatrixAt(i, x)); m.computeBoundingSphere(); ruinMesh(m, 1); m.userData.near = trunk; m.userData.plain = stick; }
   yield;
   // Fire, smoke and falling ash: flat pictures that turn to the camera.
   const quads = (list, wide, tall, frag, solid, order) => {
@@ -328,5 +332,7 @@ function* buildRuins() {
     const m = ruinMesh(new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { uTime: wind, uLight: daylight }, transparent: true, depthWrite: false, vertexShader: `uniform float uTime; varying float vK; void main(){ vec3 p = position; p.y -= uTime * (.5 + fract(position.x) * .5); p.x += uTime * .7 + sin(uTime + position.z) * .4; vec3 w = mod(p - cameraPosition, 44.0) - 22.0 + cameraPosition; vK = fract(position.z * 7.0); vec4 v = viewMatrix * vec4(w, 1.0); gl_PointSize = clamp(26.0 / -v.z, 1.0, 3.0); gl_Position = projectionMatrix * v; }`,
       fragmentShader: `uniform vec3 uLight; varying float vK; void main(){ gl_FragColor = vK > .94 ? vec4(1.0, .42, .08, 1.0) : vec4(vec3(.42, .39, .36) * uLight, .75);\n#include <colorspace_fragment>\n}` }))); m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.renderOrder = 62; }
   yield; doomsday.built = true; if (seed !== keep) seed = keep;
-  for (const m of doomsday.looks) m.visible = true; try { renderer.compileAsync?.(scene, camera); } catch { /* it will be done when first drawn */ } for (const m of doomsday.looks) m.visible = doomsday.ruined;
+  // The shaders are made ready one by one, so nothing waits for them under the flash.
+  { const done = new Set(), ready = (o, mat) => { const id = mat.uuid + !!o.isInstancedMesh + !!o.instanceColor; if (done.has(id)) return false; done.add(id); const was = o.material; o.material = mat; try { renderer.compile({ traverse: f => f(o), traverseVisible() {} }, camera, scene); } catch { /* it will be done when first drawn */ } o.material = was; return true; };
+    for (const e of K.swap) if (ready(e.m, e.to)) yield; for (const m of doomsday.looks) if (!Array.isArray(m.material) && m.material && ready(m, m.material)) yield; }
 }

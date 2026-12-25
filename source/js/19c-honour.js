@@ -87,7 +87,7 @@ const REACT = {
   home: [6, ['greetGood', 'bow', 'glad'], ['home', 'gasp', 'angry'], ['flee', 'cower', 'afraid']],
   hello: [4.2, ['greetGood', 'bow', 'glad'], ['greet', 'wave', 'glad'], ['greetBad', 'shake', 'afraid']]
 };
-const free = n => !n.dead && !n.boss && !n.bandit && !n.inside && !n.angry && !(n.scared > 0) && !n.mourn && !n.robbed && !n.move && (n.group.visible || net.on);
+const free = n => !n.dead && !n.boss && !n.bandit && !n.inside && !n.angry && !(n.scared > 0) && !n.mourn && !n.robbed && !n.move && (n.group.visible || n.small || net.on);
 function react(kind, must) {
   if (net.guest) return 0;
   const [reachOf, ...by] = REACT[kind], r = rank(), [line, act, mood] = by[r <= 1 ? 0 : r <= 3 ? 1 : 2], now = wind.value;
@@ -142,7 +142,7 @@ const GANG = [0x2e2a2c, 0x33291f].map((coat, i) => {
 const robbery = { wait: 40, victim: null, time: 0, state: 'none' };
 function startRobbery() {
   if (doomsday.on || hideGame.phase) return false;         // hook: nuke, law
-  const from = 15, list = npcs.filter(n => free(n) && !n.armed && !n.house && !n.visit && n.kin && Math.abs(n.x) < 118 && (d => d > from && d < 40)(Math.hypot(n.x - hero.x, n.z - hero.z)));
+  const from = 15, list = npcs.filter(n => free(n) && !n.armed && !n.house && !n.visit && n.kin && (n.folk ? !!townOf(n) : Math.abs(n.x) < 118) && (d => d > from && d < 40)(Math.hypot(n.x - hero.x, n.z - hero.z)));
   const v = list[Math.floor(Math.random() * list.length)]; if (!v) return false;
   const away = Math.atan2(v.x - hero.x, v.z - hero.z);
   GANG.forEach((b, i) => {
@@ -169,7 +169,7 @@ function banditDown(n) {
 }
 function updateRobbery(dt) {
   const R = robbery;
-  if (R.state === 'none') { R.wait -= dt; if (R.wait <= 0) R.wait = !indoors && !boss.angry && hero.z > -90 && !npcs.some(n => n.angry) && GANG.every(b => b.gone) && startRobbery() ? 99 : 6; return; }
+  if (R.state === 'none') { R.wait -= dt; if (R.wait <= 0) R.wait = !indoors && !boss.angry && (hero.z > -90 || hero.x > 190) && !npcs.some(n => n.angry) && GANG.every(b => b.gone) && startRobbery() ? 99 : 6; return; }
   const v = R.victim; R.time += dt;
   if (!v || v.dead || v.angry || Math.hypot(v.x - hero.x, v.z - hero.z) > 75) { if (v) v.robbed = null; R.victim = null; R.state = 'none'; R.wait = 60; GANG.forEach(b => { if (b.law) return; b.flee = true; if (Math.hypot(b.x - hero.x, b.z - hero.z) > 34) b.gone = true; }); return; }
   const near = GANG.find(b => !b.dead && !b.gone && !b.law && Math.hypot(b.x - v.x, b.z - v.z) < 3.2);

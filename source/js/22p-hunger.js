@@ -42,18 +42,22 @@ POSES.push(a => {                                      // a piece of bread in th
 });
 
 // ----- The market -----
-const sellers = npcs.filter(n => n.stops?.some(s => s[0] === 'sell')).map(n => ({ n, at: n.stops.find(s => s[0] === 'sell') }));
-const minds = ({ n, at }) => !n.dead && !n.gone && !n.inside && !(n.down > 0) && !n.angry && !(n.scared > 0) && !(n.robbed) && Math.hypot(n.x - at[1], n.z - at[2]) < 2;      // at the stall, alive and at ease
-const sellerNear = () => mine.house || mine.cave || mine.y > .5 || robbery.victim ? null : sellers.find(s => Math.hypot(s.n.x - mine.x, s.n.z - mine.z) < 3.6 && minds(s)) || null;
+// Bakers, butchers and innkeepers (n.role) trade wherever they are at work, also in their own house; stallholders at their stall. sells: what they have; buys: do they take meat?
+const ROLETRADE = { baker: { title: 'Bakery', small: 'Fresh from the oven', sells: ['bread', 'pie'], hello: ['Fresh bread! What will it be?', 'Pies are just out. Careful, hot.'] }, butcher: { title: 'Butcher', small: 'Meat bought, pies sold', sells: ['pie'], buys: true, hello: ['Got something for my hooks?', 'I buy venison. I sell pies.'] }, innkeeper: { title: 'The inn', small: 'Food for the road', sells: ['bread', 'pie'], buys: true, hello: ['Sit down, sit down. Hungry?', 'What will it be, traveller?'] } };
+const STALL = { title: 'Market stall', small: 'Meat bought, food sold', sells: ['bread', 'apple', 'pie'], buys: true };
+const sellers = npcs.filter(n => n.stops?.some(s => s[0] === 'sell') || ROLETRADE[n.role]).map(n => ({ n, at: ROLETRADE[n.role] ? null : n.stops.find(s => s[0] === 'sell'), role: ROLETRADE[n.role] || STALL }));      // hook: folk
+const minds = s => s.at ? atStall(s) : !!s.n.task && atStall({ n: s.n, at: [0, s.n.x, s.n.z] });
+const atStall = ({ n, at }) => !n.dead && !n.gone && !n.inside && !(n.down > 0) && !n.angry && !(n.scared > 0) && !(n.robbed) && Math.hypot(n.x - at[1], n.z - at[2]) < 2;      // at the stall, alive and at ease
+const sellerNear = () => mine.cave || mine.y > .5 || robbery.victim ? null : sellers.find(s => (s.n.house || null) === (mine.house || null) && Math.hypot(s.n.x - mine.x, s.n.z - mine.z) < 3.6 && minds(s)) || null;
 const SAYS = { meat: ['Fine venison. Here you are.', 'Fresh from the wood? I will take it.', 'That will be gone by noon.'], bread: ['Baked this morning.', 'Still warm. Mind your fingers.'], apple: ['The sweetest in the shire.', 'Good and crisp, these.'], pie: ['Best pie on the road.', 'Eat it while it is hot.'], hello: ['What will it be?', 'Bread, apples, pies! Come and look.', 'I buy meat too, if it is fresh.'] };
-const saysTo = (n, what) => { const l = SAYS[what]; n.talk = 0; mutter(n, l[Math.floor(Math.random() * l.length)]); n.stare = Math.max(n.stare || 0, 3); };
+const saysTo = (n, what, own2) => { const l = own2 || SAYS[what]; n.talk = 0; mutter(n, l[Math.floor(Math.random() * l.length)]); n.stare = Math.max(n.stare || 0, 3); };
 const some = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 function openTrade() {
-  const s = sellerNear(); if (!s) return; const n = s.n; saysTo(n, 'hello'); mine.heading = heading = Math.atan2(n.x - mine.x, n.z - mine.z);
+  const s = sellerNear(); if (!s) return; const n = s.n, R = s.role; saysTo(n, 'hello', R.hello); mine.heading = heading = Math.atan2(n.x - mine.x, n.z - mine.z);
   const sell = k => { k = Math.min(k, bag.meat); if (k < 1) return; bag.meat -= k; earn(k * MEAT_PRICE); did('sold', mine, k); saysTo(n, 'meat'); showFood(); }, buy = k => ({ text: 'Buy ' + (k === 'bread' ? 'a loaf of bread' : k === 'pie' ? 'a meat pie' : FOODS[k][2]), value: FOODS[k][1] + ' crowns', off: bag.coins < FOODS[k][1], go() { if (!spend(FOODS[k][1])) return; bag[k]++; keepBag(); did('bought'); saysTo(n, k); showFood(); } });
-  openDesk('Market stall', 'Meat bought, food sold', () => [
+  openDesk(R.title, R.small, () => [
     'You have ' + some(bag.coins, 'crown', 'crowns') + ', ' + some(bag.meat, 'piece of meat', 'pieces of meat') + ', ' + bag.bread + ' bread, ' + some(bag.apple, 'apple', 'apples') + ' and ' + some(bag.pie, 'pie', 'pies') + '.',
-    { text: 'Sell one piece of meat', value: MEAT_PRICE + ' crowns', off: !bag.meat, go: () => sell(1) }, ...(bag.meat > 1 ? [{ text: 'Sell all ' + bag.meat + ' pieces', value: bag.meat * MEAT_PRICE + ' crowns', go: () => sell(bag.meat) }] : []), buy('bread'), buy('apple'), buy('pie'),
-    ...(bag.meat ? [] : ['Deer in the woods give good meat.'])], () => minds(s) && Math.hypot(n.x - mine.x, n.z - mine.z) < 4.6);
+    ...(!R.buys ? [] : [{ text: 'Sell one piece of meat', value: MEAT_PRICE + ' crowns', off: !bag.meat, go: () => sell(1) }]), ...(R.buys && bag.meat > 1 ? [{ text: 'Sell all ' + bag.meat + ' pieces', value: bag.meat * MEAT_PRICE + ' crowns', go: () => sell(bag.meat) }] : []), ...(s.at && R.buys ? gemRows(n) : []), ...R.sells.map(buy),
+    ...(bag.meat ? [] : ['Deer in the woods give good meat.'])], () => { if (!s.at && !net.guest) n.stare = Math.max(n.stare, .5); return (s.at ? minds(s) : atStall({ n, at: [0, n.x, n.z] })) && Math.hypot(n.x - mine.x, n.z - mine.z) < 4.6; });
 }
 USES.push([() => sellerNear() ? 'Trade' : '', openTrade]);

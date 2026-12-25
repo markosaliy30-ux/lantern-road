@@ -9,6 +9,7 @@ const fireMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.Do
 const rayMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: .1, vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 const KINDS = ['weaver', 'bakery', 'scholar', 'family', 'tavern', 'barber', 'merchant', 'herbalist', 'guard', 'tavern', 'family', 'smith', 'tavern', 'family', 'merchant', 'farm', 'woodcutter', 'farm', 'family', 'bakery',
   'weaver', 'bakery', 'merchant', 'potter', 'scholar', 'smith', 'tavern', 'family'];
+HOUSES.forEach(h => { if (h.style.kind) KINDS[h.id] = h.style.kind; });      // houses of the east country say themselves what they are
 const toLocal = (h, x, z) => { const s = Math.sin(h.turn), c = Math.cos(h.turn), dx = x - h.x, dz = z - h.z; return [dx * c - dz * s, dx * s + dz * c]; };
 const toWorld = (h, x, z) => { const s = Math.sin(h.turn), c = Math.cos(h.turn); return [h.x + x * c + z * s, h.z - x * s + z * c]; };
 

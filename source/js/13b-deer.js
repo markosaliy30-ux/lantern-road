@@ -1,11 +1,13 @@
 // ---------- Deer in the woods ----------
 // Each deer is one mesh moved by bones, like the ducks. A herd grazes, wanders, looks up and bolts.
+const deerShapes = {};                                // hook: nature: the shape of each kind, made once
 const deerMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 function makeDeer(kind) {                              // 'stag', 'doe' or 'fawn'
   const fawn = kind === 'fawn', stag = kind === 'stag', c = new THREE.Color(), group = new THREE.Group(), bones = [], pieces = [];
   const bone = (parent, x, y, z) => { const b = new THREE.Bone(); b.position.set(x, y, z); parent.add(b); bones.push(b); return b; };
   // weigh gives the share taken by a second bone, so joints bend smoothly
   const add = (b, geo, other = null, weigh = null) => {
+    if (deerShapes[kind]) return;                      // hook: nature
     group.updateMatrixWorld(true); if (geo.index) geo = geo.toNonIndexed();
     geo.deleteAttribute('uv');
     const p = geo.attributes.position, ids = [], w = [];
@@ -56,8 +58,8 @@ function makeDeer(kind) {                              // 'stag', 'doe' or 'fawn
   };
   const legs = [leg(-1, true), leg(1, true), leg(-1, false), leg(1, false)];
   group.updateMatrixWorld(true);
-  const mesh = new THREE.SkinnedMesh(mergeGeometries(pieces), deerMat);
-  const whole = mesh.geometry, plain = coarse(whole, .075); mesh.onAway = d => { mesh.geometry = d < 24 ? whole : plain; };
+  const mesh = new THREE.SkinnedMesh((deerShapes[kind] ||= [mergeGeometries(pieces)])[0], deerMat);
+  const whole = mesh.geometry, plain = deerShapes[kind][1] ||= coarse(whole, .075); mesh.onAway = d => { mesh.geometry = d < 24 ? whole : plain; };
   group.add(mesh); mesh.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
   mesh.boundingSphere = new THREE.Sphere(V(0, .9, 0), 1.3); mesh.castShadow = mesh.receiveShadow = true;
   if (fawn) head.scale.setScalar(1.15);
@@ -77,11 +79,11 @@ function updateDeer(dt, time) {
   deer.forEach((d, i) => {
     if (felledDeer(d, dt)) return;                      // hook: bow (22o-bow.js)
     const away = Math.hypot(d.x - hero.x, d.z - hero.z);
-    d.group.visible = away < 78 && !hidden(d.x, d.z, .9, 1.7);
+    d.group.visible = away < (d.wild ? 125 : 78) && !hidden(d.x, d.z, .9, 1.7);      // hook: nature (d.wild: a deer of the east, 13g-eastlife.js)
     d.mesh.onAway(Math.hypot(d.x - camera.position.x, d.z - camera.position.z));
-    if (away > 95) return;
+    if (away > (d.wild ? 140 : 95)) return;
     // Notice danger: freeze and stare first, bolt when it comes closer. Creeping up slowly works better.
-    let danger = null, near = 99;
+    let danger = null, near = 999;
     for (const t of threats) { const q = Math.hypot(d.x - t.x, d.z - t.z); if (q < near) { near = q; danger = t; } }
     const nerve = danger.speed > 3 || danger.move ? 13 : 6.5;
     if (near < nerve && d.scare <= 0) for (const o of deer) if (Math.hypot(o.x - d.x, o.z - d.z) < 14) { o.scare = between(2.6, 4.4) + rand(); o.from = danger; }
@@ -90,13 +92,14 @@ function updateDeer(dt, time) {
     if (d.scare > 0) {
       const a = Math.atan2(d.x - d.from.x, d.z - d.from.z) + Math.sin(time * 1.3 + i) * .35;
       d.act = 'flee'; want = d.kind === 'fawn' ? 7.4 : d.wounds ? 6.2 : 8.6; steerTo = a;
+      if (d.wild) { steerTo = wildWay(d, a); d.home = [d.x, d.z]; } else {      // hook: nature
       if (Math.max(Math.abs(d.x), Math.abs(d.z)) > HALF - 5) steerTo = Math.atan2(-d.x, -d.z) + (i % 2 ? .9 : -.9);   // turn along the hills
       d.home = [clamp(d.x, -HALF + 12, HALF - 12), clamp(d.z, -HALF + 12, HALF - 12)];
-      if (Math.abs(d.home[0]) < 16) d.home[0] = d.home[0] < 0 ? -30 : 30;     // settle well away from the road
+      if (Math.abs(d.home[0]) < 16) d.home[0] = d.home[0] < 0 ? -30 : 30; }     // settle well away from the road
     } else if (near < nerve + 6) { d.act = 'watch'; d.until = 1.5; steerTo = Math.atan2(danger.x - d.x, danger.z - d.z); }
     else if (d.until <= 0) {
       const roll = Math.random(); d.act = roll < .55 ? 'graze' : roll < .7 ? 'watch' : 'walk'; d.until = d.act === 'graze' ? between(4, 11) : between(2, 5);
-      if (d.act === 'walk') { const [x, z] = spot(.8, () => [d.home[0] + between(-9, 9), d.home[1] + between(-9, 9)]); d.tx = x; d.tz = z; d.until = 9; }
+      if (d.act === 'walk') { const [x, z] = d.wild ? wildSpot(d.home[0], d.home[1], 10) : spot(.8, () => [d.home[0] + between(-9, 9), d.home[1] + between(-9, 9)]); d.tx = x; d.tz = z; d.until = 9; }
     }
     if (d.act === 'walk') { const q = Math.hypot(d.tx - d.x, d.tz - d.z); if (q < .7) d.until = 0; else { want = d.kind === 'fawn' ? 1.15 : .95; steerTo = Math.atan2(d.tx - d.x, d.tz - d.z); } }
     if (want) for (const [ox, oz, r] of solidsNear(d.x, d.z)) {      // swing around trunks

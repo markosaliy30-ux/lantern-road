@@ -36,9 +36,10 @@
   #epitaph.show{animation:grieve 8.5s both} @keyframes grieve{0%,8%{opacity:0}22%,78%{opacity:1}100%{opacity:0}}
   @font-face{font-family:Fell;src:url(data:font/woff2;base64,/*FONT*/) format('woff2')}
   #map{position:fixed;inset:0;z-index:3;display:grid;place-items:center;pointer-events:none;visibility:hidden;opacity:0;background:rgba(12,8,4,.45);transition:opacity .22s,visibility .22s}
-  #map.open{visibility:visible;opacity:1}
-  #map div{position:relative;height:min(95vh,60vw);aspect-ratio:3400/2160;transform:rotate(-1.2deg) translateY(30px) scale(.94);transition:transform .28s cubic-bezier(.2,.9,.3,1);filter:drop-shadow(0 14px 22px rgba(0,0,0,.6))}
-  #map.open div{transform:rotate(-1.2deg)} #map canvas{position:absolute;inset:0;width:100%;height:100%;transition:transform .16s ease-out}
+  #map.open{visibility:visible;opacity:1;pointer-events:auto;cursor:grab;touch-action:none} #map.open:active{cursor:grabbing}
+  #map div{position:relative;height:min(96vh,46.4vw);aspect-ratio:5020/2400;transform:rotate(-1.2deg) translateY(30px) scale(.94);transition:transform .28s cubic-bezier(.2,.9,.3,1);filter:drop-shadow(0 14px 22px rgba(0,0,0,.6))}
+  #map.open div{transform:rotate(-1.2deg)} #map canvas{position:absolute;inset:0;width:100%;height:100%}
+  #map.open ~ #food{opacity:0}
   @media (prefers-reduced-motion:reduce){#map,#map div{transition:none}}
   #msg{position:fixed;left:0;right:0;bottom:7vh;text-align:center;pointer-events:none;z-index:6;font:20px Fell,Georgia,serif;color:#e9d9b4}
   /* The menu: ink and parchment over the living road */
@@ -126,6 +127,7 @@
   /* hook: nuke */
   #doom{position:fixed;left:50%;bottom:max(64px,calc(env(safe-area-inset-bottom) + 56px));transform:translateX(-50%);z-index:3;max-width:min(560px,66vw);padding:10px 20px;font:21px/1.2 Fell,Georgia,serif;text-align:center;color:#f3e6c6;background:rgba(18,9,5,.82);border:1px solid rgba(214,96,40,.6);border-radius:3px;cursor:pointer} #doom[hidden],body.menu #doom,body.vision #doom{display:none} body.touch #doom{bottom:auto;top:58%;max-width:44vw;font-size:18px} body.touch.aiming #doom,body.touch #doom{pointer-events:auto}
   .sheet .owner{background:none;border:0;padding:12px 0;min-height:44px;font:16px Fell,Georgia,serif;color:rgba(90,56,20,.62);cursor:pointer} .sheet .owner:hover{color:#5b3a1c;text-decoration:underline}
+  #touch [data-do=horse]{display:none} body.horsey #touch [data-do=horse]{display:grid;right:0;bottom:200px;width:52px;height:52px}
   #touch [data-do=might]{display:none} body.mighty #touch [data-do=might]{display:grid;color:#ffdf96;border-color:#ffdf96}
   .sheet .code{gap:14px;text-align:left} .sheet .code i{flex:0 0 58px;font-style:normal;font-size:22px;letter-spacing:.06em;color:#8c2f16} .sheet .code span{flex:1} .sheet .code strong{display:block;font-weight:400} .sheet .code small{display:block;font-size:15.500px;line-height:1.15} .sheet .code.on{background:rgba(224,170,70,.28)} #cheatsays{min-height:22px;color:#8c2f16;margin:4px 0}
 </style>
@@ -160,7 +162,7 @@
     <button data-do="menu" aria-label="Menu and settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.4"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button>
   </div>
   <div id="pads">
-    <button data-do="attack" aria-label="Slash"><svg viewBox="0 0 24 24"><path d="M20 3L9 14M20 3l-1 5-8 8M20 3l-5 1-8 8M5 12l7 7M8 16l-4.5 4.5"/></svg></button>
+    <button data-do="horse" aria-label="Whistle for your horse"><svg viewBox="0 0 24 24"><path d="M7 20 4.6 20 C3 13 3.5 4 12 4 S21 13 19.4 20 L17 20 C18 13 17.5 7.5 12 7.5 S6 13 7 20Z"/></svg></button><button data-do="attack" aria-label="Slash"><svg viewBox="0 0 24 24"><path d="M20 3L9 14M20 3l-1 5-8 8M20 3l-5 1-8 8M5 12l7 7M8 16l-4.5 4.5"/></svg></button>
     <button data-do="stab" aria-label="Stab"><svg viewBox="0 0 24 24"><path d="M2 12h5M7 7v10M7 10h11l4 2-4 2H7"/></svg></button>
     <button data-do="roll" aria-label="Roll"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 3v4.5h-4.5"/><circle cx="12" cy="12" r="1.8"/></svg></button>
     <button data-do="guard" aria-label="Hold to guard"><svg viewBox="0 0 24 24"><path d="M12 3l7 2.5V11c0 5-3.4 8-7 10-3.6-2-7-5-7-10V5.5zM12 3v18M5 10.5h14"/></svg></button>

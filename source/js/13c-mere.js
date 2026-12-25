@@ -186,7 +186,7 @@ function drift(a, dt) {
   if (a.dry > 0 && !a.swim && !(a.wet > .3) && !a.fall && (a.dry -= dt) <= 0 && !(a.down > 0) && !a.torch) toggleTorch();      // the torch you had lit is lit again on dry ground
   if (a.fall) return sweep(a, dt);
   a.fell = a.y > .1 ? Math.max(a.fell || 0, -a.vy) : (a.fell || 0) * .8;
-  if (a.cave && a.swim) { const dx = a.x - PLUNGE.x, dz = a.z - PLUNGE.z, r = Math.hypot(dx, dz) || 1, k = .75 * melt(r, 4.6, 1.5) * dt; a.x += dx / r * k; a.z += dz / r * k; }     // the falling water pushes you off
+  if (a.cave && a.swim && a.z > NETHER.z) netherCurrent(a, dt); else if (a.cave && a.swim) { const dx = a.x - PLUNGE.x, dz = a.z - PLUNGE.z, r = Math.hypot(dx, dz) || 1, k = .75 * melt(r, 4.6, 1.5) * dt; a.x += dx / r * k; a.z += dz / r * k; }     // the falling water pushes you off
   if (a.cave || a.fly || !(a.wet > .3) || a.y > .1) return;
   const v = current(a.x, a.z), k = a.swim ? 1 : (a.wet - .3) * .5; a.x += v[0] * dt * k; a.z += v[1] * dt * k;
   if (a.swim) { const near = melt(whirlGap(a.x, a.z), 11, 3); shake = Math.max(shake, near * .16); }
@@ -195,7 +195,7 @@ function drift(a, dt) {
 // Round and down: the water has you. Stage by stage: the swirl, the throat, then the open drop into the cave.
 const SWIRL = 2.5, THROAT = .95;
 function sweep(a, dt) {
-  const f = a.fall; growCave(4); if (f.stage === 'throat' && f.t >= THROAT + .2 && !cave.built) { growCave(25); a.speed = 0; return; }      // only if the cave was not ready: wait in the dark
+  const f = a.fall; if (f.stage === 'leap') return netherLeap(a, dt); growCave(4); if (f.stage === 'throat' && f.t >= THROAT + .2 && !cave.built) { growCave(25); a.speed = 0; return; }      // only if the cave was not ready: wait in the dark
   f.t += dt; a.vy = 0; a.y = 0; a.kx = a.kz = 0; a.move = null; a.swim = true; a.speed = 0;
   if (f.stage === 'swirl') {
     const k = Math.min(1, f.t / SWIRL), r = 3.2 + (f.r - 3.2) * (1 - k) - 1.95 * k * k; f.w = 1.25 + 4.6 * k * k; f.q += f.w * dt;
@@ -210,7 +210,7 @@ function sweep(a, dt) {
     f.v = Math.min(15, f.v + 11 * dt); f.high -= f.v * dt; f.q += dt * 1.6; a.x = CAVE.rooms[0].x + Math.cos(f.q) * .7; a.z = CAVE.rooms[0].z + Math.sin(f.q) * .7; a.y = Math.max(0, f.high); a.vy = -f.v; heading = a.heading;
     if (f.high <= 0) { a.y = 0; a.vy = 0; a.wet = 1.6; f.stage = 'under'; f.t = 0; splash(a, 1); splash(a, 1); shake = Math.max(shake, .8); caveRing(a.x, a.z, 1); }
   } else {                                             // under for a moment, then up for air
-    const k = Math.min(1, f.t / 1.5); a.base = CAVE.y + POOL_TOP - SWIM_DEEP - 1.5 * Math.sin(k * Math.PI) * (1 - k * .5); a.z += dt * .7; if (k >= 1) { a.fall = null; a.wake = 1; if (!mere.landed) { mere.landed = true; banner('The Drowned Hall', 'No light but its own'); } }
+    const k = Math.min(1, f.t / 1.5); a.base = (f.top ?? CAVE.y + POOL_TOP) - SWIM_DEEP - (f.top ? 2.4 : 1.5) * Math.sin(k * Math.PI) * (1 - k * .5); a.z += dt * .7; if (k >= 1) { a.fall = null; a.wake = 1; if (f.top) netherLanded(); else if (!mere.landed) { mere.landed = true; banner('The Drowned Hall', 'No light but its own'); } }
   }
 }
 // ----- Where the camera goes for all of this -----
@@ -218,16 +218,17 @@ const view = { base: null, rock: 9, dark: 0, blend: 0, cut: false, from: V(0, 0,
 const gloomPane = document.createElement('div'); gloomPane.style.cssText = 'position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(circle,rgba(1,5,10,.86),#01040a 60%);opacity:0'; document.body.append(gloomPane);
 const darken = v => { v = Math.round(clamp(v, 0, 1) * 50) / 50; if (v !== view.dark) { view.dark = v; gloomPane.style.opacity = v; } };
 function mereView(look, dt) {
-  if (inVale(mine)) { view.base = mine.base || 0; darken(0); return; }                  // hook: vale-land
+  if (inVale(mine) || mine.gcl) { view.base = mine.base || 0; darken(0); return; }                  // hook: vale-land, hall
+  if (gemView(look, dt)) return;                       // hook: emerald
   const a = mine, f = a.fall, want = (a.base || 0) + (a.swim ? .95 : 0); if (view.base === null || Math.abs(view.base - want) > 14 && !f) view.base = want;
   view.base += (want - view.base) * Math.min(1, dt * (f ? 14 : 7));
   darken(crawl.k > 0 ? crawl.k : f?.stage === 'swirl' ? melt(f.t, SWIRL - .5, SWIRL) * .35 : f?.stage === 'throat' ? .35 + melt(f.t, .05, .6) * .65 : f?.stage === 'drop' ? 1 - melt(f.t, .05, .7) : 0);
   const byHole = !a.cave && !a.house && rockAt && Math.hypot(a.x - HOLE.x, a.z - HOLE.z) < 11;
   if (!byHole && !a.swim && !a.cave && !f && !(a.wet > 0) && Math.abs(view.base - (a.base || 0)) < .02) { view.base = a.base || 0; return; }
   if (f?.stage === 'swirl') { yaw -= f.w * dt * .55; pitch += (.72 - pitch) * dt * 1.4; }
-  look.set(a.x, view.base + (f?.stage === 'drop' ? a.y : a.y * .6) + (a.swim ? .85 : 1.25), a.z);
+  if (f?.stage === 'leap') view.base = a.base; look.set(a.x, view.base + (f?.stage === 'leap' || f?.stage === 'drop' ? a.y : a.y * .6) + (a.swim ? .85 : 1.25), a.z);
   let far = Math.min(dist, a.cave ? 5.6 : 9); if (f && f.stage !== 'under') far = Math.min(far, 5.2);
-  const tight = a.cave ? melt(a.x, -182.5, -179) : 0, tip = pitch + (Math.min(pitch, -.12) - pitch) * tight; if (tight) { look.y += .2 * tight; far = Math.min(far, 5.6 - 2.4 * tight); }      // in the crack the roof is low
+  const tight = !a.cave ? 0 : a.z > 67 ? netherTight(a) : melt(a.x, -182.5, -179), tip = pitch + (Math.min(pitch, -.12) - pitch) * tight; if (tight) { look.y += .2 * tight; far = Math.min(far, 5.6 - 2.4 * tight); }      // in the crack the roof is low
   const at = camera.position; at.set(look.x + Math.sin(yaw) * Math.cos(tip) * far, look.y + Math.sin(tip) * far, look.z + Math.cos(yaw) * Math.cos(tip) * far);
   if (f?.stage === 'throat') { const k = melt(f.t, 0, .45); at.lerp(V(LAKE.x + Math.sin(yaw) * .5, a.base + 5.4 + SWIM_DEEP, LAKE.z + Math.cos(yaw) * .5), k); }
   else if (byHole) {                                   // come closer rather than looking from inside the rocks
@@ -240,8 +241,8 @@ function mereView(look, dt) {
     // Come closer rather than looking from inside the rock, and ease back out.
     const way = at.clone().sub(look).normalize(); let t = .2; for (let i = 0; i < 24 && t < far; i++) { const q = -caveField(look.x + way.x * t, look.y + way.y * t, look.z + way.z * t, true) - (.42 - .14 * tight); if (q < .03) break; t += Math.max(q * .8, .05); }
     t = Math.min(t, far); view.rock = t < view.rock ? t : view.rock + (t - view.rock) * Math.min(1, dt * 3); at.copy(look).addScaledVector(way, Math.max(.5, view.rock));
-    const low = caveFloor(at.x, at.z) + (inPool(at.x, at.z) ? POOL_TOP - (caveFloor(at.x, at.z) - CAVE.y) + .3 : .35); if (at.y < low) at.y = low;
-    if (f || view.blend > 0) {                         // a wide first look at the cavern as you drop into it
+    if (at.z > NETHER.z) netherView(look, at, f, dt); else { const low = caveFloor(at.x, at.z) + (inPool(at.x, at.z) ? POOL_TOP - (caveFloor(at.x, at.z) - CAVE.y) + .3 : .35); if (at.y < low) at.y = low; }
+    if (f && !f.top || view.blend > 0) {                         // a wide first look at the cavern as you drop into it
       if (!f || f.stage === 'under' && f.t > .9) view.blend = Math.max(0, view.blend - dt / 2.1); const k = view.blend * view.blend * (3 - 2 * view.blend), c = CAVE.rooms[0];
       view.from.set(c.x - 8.6, CAVE.y + 2.1, c.z - 8.2); at.lerp(view.from, k); view.aim.set(a.x, Math.max(CAVE.y + 1.6, CAVE.y + a.y * .8), a.z); look.lerp(view.aim, k);
       const fov = 55 + 17 * k; if (Math.abs(camera.fov - fov) > .05) { camera.fov = fov; camera.updateProjectionMatrix(); }
@@ -249,9 +250,9 @@ function mereView(look, dt) {
   }
 }
 function mereDraw() {                                  // called from draw(), once the camera is where it will be
-  const u = composite.uniforms, near = mine.cave || vale.shown || mere.root.visible && Math.hypot(camera.position.x - LAKE.x, camera.position.z - LAKE.z) < 60; u.uPool.value = !near ? -999 : vale.shown ? 0 : mine.cave ? CAVE.y + POOL_TOP : LAKE.y + mere.root.position.y;
+  const u = composite.uniforms, near = mine.cave || vale.shown || mere.root.visible && Math.hypot(camera.position.x - LAKE.x, camera.position.z - LAKE.z) < 60; u.uPool.value = !near ? -999 : vale.shown ? 0 : gemHere(mine) ? gemPool() : mine.cave ? caveLevel() : LAKE.y + mere.root.position.y;
   if (near) { camera.updateMatrixWorld(); u.uBack.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); }
-  if (mine.cave) caveMirror();
+  netherCull(); if (gemHere(mine)) gemReflect(); else if (mine.cave) caveMirror();      // hook: emerald
 }
 // ----- Sound -----
 const mereLoops = { whirl: 0, falls: 0, under: 0, caveair: 0 };
@@ -259,7 +260,7 @@ function mereSound(dt) {
   if (!sound.ctx || !sound.on) return;
   for (const n in mereLoops) if (!sound.loops[n] && sound.clips[n]) sound.loops[n] = play(n, 0, n === 'whirl' ? .8 : 1, true);
   const set = (n, v) => { const l = sound.loops[n]; if (l) l.gain.gain.setTargetAtTime(v * l.level, sound.ctx.currentTime, n === 'under' ? .08 : .25); }, f = mine.fall, deep = f?.stage === 'under' || f?.stage === 'throat' && f.t > .35;
-  const near = Math.max(0, 1 - (mine.cave ? Math.hypot(mine.x - PLUNGE.x, mine.z - PLUNGE.z) / 40 : whirlGap(mine.x, mine.z) / 52)) ** 2;
+  const near = Math.max(0, 1 - (mine.cave ? Math.min(Math.hypot(mine.x - PLUNGE.x, mine.z - PLUNGE.z) / 40, Math.hypot(mine.x + 250, mine.z - 104) / 58) : whirlGap(mine.x, mine.z) / 52)) ** 2;
   set('whirl', mine.cave || indoors ? 0 : f ? (deep ? .25 : .85) : near * .6); set('falls', !mine.cave ? (f?.stage === 'throat' ? .4 : 0) : deep ? .15 : f ? .8 : near * .5); set('under', deep ? .9 : 0); set('caveair', mine.cave && !deep ? .28 : 0);
   if (mine.swim && !f) { mere.beat = (mere.beat || 0) + dt * (.5 + mine.speed * .35); if (mere.beat > 1) { mere.beat = 0; play('stroke2', .08 + mine.speed * .13, .86 + Math.random() * .24); } }
   if (mine.cave) { mere.drip = (mere.drip ?? 1) - dt; if (mere.drip < 0) { mere.drip = 1.2 + Math.random() * 4.5; play(Math.random() < .5 ? 'drip1' : 'drip2', .07 + Math.random() * .16, .85 + Math.random() * .4); } }

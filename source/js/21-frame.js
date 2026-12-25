@@ -36,7 +36,7 @@ function foeFor(reach) {
 }
 let blow = 0, blowWay = null;                        // the last blow begun, and which way it is thrown
 // Something solid here for the camera?
-const inWall = q => inVale(mine) ? valeWall(q) : mine.tower ? towerSolid(q) : mine.x < -80 && groundAt(q.x, q.z) + .45 > q.y || blocks.some(b => (!indoors || b.house !== indoors) && q.x > b.x0 - .2 && q.x < b.x1 + .2 && q.z > b.z0 - .2 && q.z < b.z1 + .2 && q.y < b.h + 1);
+const inWall = q => mine.gcl ? gcCamera(q) : inRock(q) || (inVale(mine) ? valeWall(q) : mine.tower ? towerSolid(q) : mine.x < -80 && groundAt(q.x, q.z) + .45 > q.y || q.x > 400 && oakStone(q.x, q.y, q.z) || blocksAt(q.x, q.z).some(b => (!indoors || b.house !== indoors) && q.x > b.x0 - .2 && q.x < b.x1 + .2 && q.z > b.z0 - .2 && q.z < b.z1 + .2 && q.y < b.h + 1));      // inRock: hook: wonders
 // Is the thing in the wood really after somebody? If it is far off, or has not stirred for a while, the player gets their own view back.
 const trail = { x: 0, z: 0, still: 0 };
 function lostInterest(f, dt) {
@@ -54,8 +54,8 @@ function update(dt, time) {
   const way0 = Math.atan2(ix, iz) + yaw;
   hero.rollWait = (hero.rollWait || 0) - dt;
   if (rollAsked) { rollAsked = false; start(hero, 'roll'); hero.act = null; hero.rollWait = 1; hero.rollWay = amount > .05 ? way0 : hero.heading; hero.speed = Math.max(hero.speed, amount * 3); burst(V(hero.x, (hero.base || 0) + .08, hero.z), 0x9a8462, 6, 1.4); }
-  const facesView = eyes.on || aiming() || bowDraws();               // side-stepping and backing away instead of turning
-  const attacking = hero.move && MOVES[hero.move].hit, step = hero.freeze > 0 ? 0 : dt;
+  const facesView = !hero.mount && (eyes.on || aiming() || bowDraws());               // side-stepping and backing away instead of turning
+  const attacking = hero.move && MOVES[hero.move].hit, step = hero.freeze > 0 || hero.mount ? 0 : dt;      // hook: horses (a rider is moved by rideHorse)
   hero.heading = heading;
   // Guard: hold Q. The guard faces the nearest opponent, or wherever you look when the view is held.
   const guarding = (holdGuard || keys.has('KeyQ')) && hero.drawn && !hero.move && hero.down <= 0 && hero.y === 0;
@@ -93,7 +93,7 @@ function update(dt, time) {
   if (facesView && lunge) { if (iz > .3) lunge = 0; else { vx = hs; vz = hc; } }                // step into the blow, unless backing away
   if (rolling) { vx = Math.sin(hero.rollWay); vz = Math.cos(hero.rollWay); }
   const v = rolling ? 4.6 + 1.5 * smooth(hero.t, 0, .16) - 3.4 * smooth(hero.t, .5, .86) : Math.max(hero.speed, lunge);
-  const pace = hero.dive ? 0 : rolling ? 1 : paceOf(hero, running); hero.x += vx * v * pace * step; hero.z += vz * v * pace * step; if (hero.swift && hero.y === 0) hero.phase += step * hero.speed * 2.2;
+  const pace = hero.dive ? 0 : rolling ? 1 : paceOf(hero, running) * wadePace(hero); hero.x += vx * v * pace * step; hero.z += vz * v * pace * step; if (hero.swift && hero.y === 0) hero.phase += step * hero.speed * 2.2;
   if (hero.move === 'leap' && hero.t > .2 && hero.t < .3 && hero.y === 0) hero.vy = 4.6;
   if (hero.spring) springUp(hero, step);
   const falling = hero.y > 0, impact = -hero.vy;
@@ -103,9 +103,10 @@ function update(dt, time) {
     if (hero.move === 'leap') { shake = Math.max(shake, .55); burst(V(hero.x + hs * .8, (hero.base || 0) + .08, hero.z + hc * .8), 0x9a8462, 14, 2.4); }
     else { const hard = smooth(impact, 5, 14); burst(V(hero.x, (hero.base || 0) + .06, hero.z), 0x9a8462, 5 + Math.round(hard * 12), 1.2 + hard * 1.4); if (hard) shake = Math.max(shake, hard * .7); }
   }
+  if (hero.mount) rideHorse(dt, ix, iz, amount, running); else      // hook: horses
   if (seat) holdSeat(); else if (hero.fly) collideInAir(hero); else collide(hero);
-  for (const n of [...npcs, ...bodies()]) {            // hook: vale-voice (bodies). Do not walk through people
-    if (seat || n.inside || n.dead || !together(n, hero)) continue;
+  for (const n of [...awake, ...bodies()]) {            // hook: vale-voice (bodies). Do not walk through people
+    if (seat || hero.mount || n.inside || n.dead || !together(n, hero)) continue;
     const d = Math.hypot(hero.x - n.x, hero.z - n.z);
     if (d < .62 && hero.speed > .5 && !n.boss && !n.friend && !net.guest && n.quiet <= 0 && !n.angry && !(n.down > 0)) { say(n, 'bump'); n.stare = 2; gesture(n, 'shake', 1.4); feel(n, 'angry', 3); push(n, hero, hero.speed * .35, 1.6); }
     const body = (n.girth || .55) * (hero.size > 1 ? 1 + (hero.size - 1) * .35 : 1); if (d < body && d > .001 && hero.y < 1) { hero.x = n.x + (hero.x - n.x) / d * body; hero.z = n.z + (hero.z - n.z) / d * body; }
@@ -122,13 +123,7 @@ function update(dt, time) {
 
   animate(hero, dt, time); charmPose(hero, dt, time);
   strikes(hero, net.duel && !freeze.on ? [...npcs, ...friends] : npcs);
-  for (const n of npcs) {
-    if (net.guest) mirror(n, dt); else asPlayer(nearestPlayer(n), () => apart(n, () => think(n, dt)));
-    n.group.visible = !n.inside && !n.gone && (!n.house || !!n.house.room) && !n.cave === !hero.cave && Math.hypot(n.x - hero.x, n.z - hero.z) < (day.view > .5 ? 400 : 42);   // far ones are hidden by haze
-    // A friend far from the host may be fighting somebody the host cannot see: keep them moving, undrawn.
-    if (n.group.visible || (net.host && !n.inside && !n.gone && friends.some(f => Math.hypot(n.x - f.x, n.z - f.z) < 42))) animate(n, dt, time);
-    else if (n.freeze > 0) n.freeze -= dt;             // animate() counts this down for those it draws; the unseen must thaw too
-  }
+  stepPeople(dt, time);                                // hook: folk (who thinks, who is drawn)
   if (fiend.state !== 'gone' && !fiend.dead) fiend.gone = false;
   if (!net.guest && hunting(fiend) && !fiend.rampage) fiend.prey = nearestPlayer(fiend);      // whoever it is really after, so only they see it through their own eyes
   updateFriends(dt, time); fiendGrip(dt); updateNet(dt);
@@ -139,13 +134,13 @@ function update(dt, time) {
   updateSealife(dt, time);                             // hook: vale-life
 
   const p = player.position;
-  updateDay(dt); if (!mine.cave && !vale.shown) updateOutdoors(dt, time, p); updateCave(dt, time); updateMere(dt, time); updateVale(dt, time);      // hook: mere
+  updateDay(dt); if (!mine.cave && !vale.shown) updateOutdoors(dt, time, p); updateCave(dt, time); updateMere(dt, time); updateEast(dt, time); updateVale(dt, time); updateGold(dt, time);      // hook: mere, hall
   playerPos.value.copy(p);
   wind.value = time;
 
   // Camera orbits the player, and stays above the ground and inside the hills.
-  const ground = hero.base || 0, tall = hero.size || 1, look = V(p.x, ground + hero.y * (.6 + .4 * (hero.soar || 0)) + 1.25 * tall, p.z), reachBack = (tall > 1 ? 1 + (tall - 1) * .36 : .35 + .65 * tall) * (zoomed += ((indoors || mine.tower ? Math.min(dist, 4.3) : dist) - zoomed) * Math.min(1, dt * 6)) * (1 - .12 * aim.k - .2 * bow.near);
-  const rear = armoury && !indoors && !mine.tower ? armoury.stand(dt) : 0, high = rear > .01 ? pitch + (Math.max(pitch, .4) - pitch) * rear : pitch, back = reachBack * (1 + .7 * rear);
+  const ground = hero.base || 0, tall = hero.size || 1, look = V(p.x, ground + hero.y * (.6 + .4 * (hero.soar || 0)) + 1.25 * tall, p.z), reachBack = (tall > 1 ? 1 + (tall - 1) * .36 : .35 + .65 * tall) * (zoomed += ((indoors || mine.tower ? Math.min(dist, 4.3) : mine.gcl ? Math.min(dist, 5.2) : dist) - zoomed) * Math.min(1, dt * 6)) * (1 - .12 * aim.k - .2 * bow.near);
+  const rear = armoury && !indoors && !mine.tower ? armoury.stand(dt) : 0, high = rear > .01 ? pitch + (Math.max(pitch, .4) - pitch) * rear : pitch, back = reachBack * (1 + .7 * rear) * rideBack(); rideView(look, dt);      // hook: horses
   if (rear > .01) { look.y += .9 * rear; look.x += Math.cos(yaw) * 1.3 * rear * tall; look.z -= Math.sin(yaw) * 1.3 * rear * tall; }
   if (aim.k > 0) {                                     // the held view looks over the right shoulder, unless a wall is there
     const k = smooth(aim.k, 0, 1), out = V(look.x + Math.cos(yaw) * .85, look.y, look.z - Math.sin(yaw) * .85); aim.side += ((inWall(out) ? 0 : 1) - aim.side) * Math.min(1, dt * 7);
@@ -171,6 +166,7 @@ function update(dt, time) {
   if (rear > .01) armoury.face(look);
   if (freeze.face) freezeFace(look);                   // hook: vale-voice
   camera.position.y += riseAt(camera.position); look.y += riseAt(look);                 // hook: land. The view goes up and down with the hills
+  overHills(look);                                     // hook: horses
   camera.lookAt(look); sky.position.set(camera.position.x, camera.position.y - 1.5, camera.position.z);
   updateGiants(dt, time);                              // hook: vale-giants (after the camera: a catch is seen through your own eyes)
   if (shake > .01) {                                   // a short rattle when blows land
@@ -181,6 +177,7 @@ function update(dt, time) {
   sight.value = camera.position.distanceTo(look);
   if (nukeShow.on) updateNukeShow(dt);                 // hook: nuke
   updateRoom(time); if (!mine.cave && !vale.shown) cullOutdoors();    // hook: mere
+  updateWilds(dt, time);                               // hook: nature (grass, flowers and small beasts of the east)
   const up = ground < -5 ? ground : ground + rise(p.x, p.z);                             // hook: land
   sun.position.set(p.x + sunAt.x, up + sunAt.y, p.z + sunAt.z);
   sun.target.position.set(p.x, up, p.z);

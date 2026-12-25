@@ -5,7 +5,7 @@ const nukeShow = { on: false, t: 0, cued: 0, film: false, made: null, sounds: []
 const nukeCamera = () => nukeShow.on && nukeShow.film;
 function startNukeShow(t0 = 0) {
   if (nukeShow.on) stopNukeShow(); if (vision.on) endVision();
-  const made = nukeShow.made ||= buildNukeShow(); Object.assign(nukeShow, { on: true, t: t0, cued: t0 > .3 ? t0 : -1, film: t0 < NUKE.free, calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  const made = nukeShow.made ||= buildNukeShow(); Object.assign(nukeShow, { on: true, t: t0, cued: t0 > .3 ? t0 : -1, film: t0 < NUKE.free && !ownEyes(), calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
   if (nukeShow.film) { keys.clear(); document.body.classList.add('nukefilm'); } made.begin();
 }
 function stopNukeShow() {
@@ -16,7 +16,7 @@ function endNukeFilm() {                               // the view goes back to 
 }
 function updateNukeShow(dt) {                          // called from update(), when the player's own view has been set and before anything is culled
   const s = nukeShow; if (!s.on) return; s.t += dt; if (s.t >= NUKE.end) return stopNukeShow();
-  if (s.film && s.t >= NUKE.free) endNukeFilm();
+  if (s.film && (s.t >= NUKE.free || s.t < NUKE.hit && ownEyes())) endNukeFilm(); else if (s.film && s.t >= NUKE.cut && !mine.cave && zeroGap(mine.x, mine.z) > NUKE.far) { endNukeFilm(); if (!indoors && !mine.tower && !(mine.down > 0)) { yaw = Math.atan2(mine.x - NUKE.x, mine.z - NUKE.z); pitch = -.02; } }      // far off: look toward it
   s.made.update(s.t, dt);
 }
 
@@ -325,7 +325,7 @@ function buildNukeShow() {
     const q = clamp(t - NUKE.drop, 0, FALL); if (t < NUKE.drop) { inJet(bomb.position, 0, -1.86, -.6); bomb.quaternion.copy(jet.quaternion); return; }
     const y0 = HIGH - 1.86, f = q / FALL; from(bomb.position, zero, -BACK - .6 + (BACK + .6) * slowed(q), 0, y0 + (1.5 - y0) * f * f); const vx = (BACK + .6) * K * Math.exp(-K * q) / (1 - Math.exp(-K * FALL)), vy = -2 * (y0 - 1.5) * q / FALL / FALL; bomb.rotation.set(Math.atan2(-vy, vx) * .92 + Math.sin(q * 5) * .05 * Math.exp(-q * .6), NUKE.way + Math.cos(q * 4.3) * .04 * Math.exp(-q * .6), q * 1.3); fell.copy(D).multiplyScalar(vx).setY(vy).normalize();
   }
-  const FAR = { x: -246, y: 26, z: 74 }, NEAR = { x: 112, y: 17, z: 78 }, CUT = 12.15;
+  const FAR = { x: -246, y: 26, z: 74 }, NEAR = { x: 112, y: 17, z: 78 }, CUT = NUKE.cut;
   const CLOSE = 3.02, RELEASE = 4.4;                   // the pilot fills the picture between these
   function shoot(t) {                                  // seven shots; returns the lens
     if (t < 1.9) { a.set(TOWN.x + 3, 2.1, TOWN.z + .5); a.y += rise(a.x, a.z); const k = smooth(t, .2, 1.9); at.copy(jet.position).addScaledVector(D, -10 * k); const near = at.distanceTo(a); look.copy(at); look.y -= near * .1 * (1 - smooth(t, .7, 1.2)); return 58 + 10 * smooth(t, .8, 1.3); }
@@ -360,7 +360,7 @@ function buildNukeShow() {
   }
   function sweep(t) {                                  // dust wall, pale dome, ash
     const u = t - NUKE.hit, r = nukeReach(t), lit = S.look.uLit.value, hot = heatOf(u * 1.4); lit.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar(sun.intensity * .22).add(t3.set(hemi.color.r, hemi.color.g, hemi.color.b).multiplyScalar(hemi.intensity * .32));
-    S.wall.visible = u > 0 && r < 560; S.look.uTime.value = t; S.look.uWave.value = r; S.look.uK.value = smooth(u, .1, .5) * (1 - smooth(r, 420, 560)); S.look.uHot.value = hot * .9; S.look.uTurnTo.value.copy(sunAt); S.look.uFar.value = nukeShow.film ? 900 : 260;
+    S.wall.visible = u > 0 && r < 1000 && (nukeShow.film || !mine.cave); S.look.uTime.value = t; S.look.uWave.value = r; S.look.uK.value = smooth(u, .1, .5) * (1 - smooth(r, 760, 1000)); S.look.uHot.value = hot * .9; S.look.uTurnTo.value.copy(sunAt); S.look.uFar.value = nukeShow.film ? 900 : Math.max(260, scene.fog.far);
     const k = Math.sin(clamp((u - .5) / 2.3, 0, 1) * Math.PI); S.dome.visible = k > 0; S.dome.scale.setScalar(Math.max(1, 30 + 85 * Math.max(0, u - .4) * .95)); S.domeU.uK.value = k * .42;
     const fall = smooth(t, 12.5, 18) * (1 - smooth(t, 36, NUKE.end)); S.ash.visible = fall > 0 && (nukeShow.film || !mine.cave && !indoors); S.ashU.uK.value = fall * .85; S.ashU.uHigh.value = worldTarget.height; S.ashU.uHot.value = Math.exp(-Math.max(0, u - 6) / 9);
   }
@@ -369,8 +369,8 @@ function buildNukeShow() {
 
   // ----- Sound: clips the game already has, slowed, sped and laid over each other -----
   const keep = (s, rate) => { if (s) { s.rate = rate; nukeShow.sounds.push(s); s.source.onended = () => { const i = nukeShow.sounds.indexOf(s); if (i >= 0) nukeShow.sounds.splice(i, 1); }; } return s; }, due = [];
-  const strike = (name, volume, rate, after = 0) => { if (after) due.push([nukeShow.t + after, name, volume, rate]); else keep(peal(name, volume, rate), rate); };      // like peal(), but it waits on the show's own clock
-  const loop = (name, volume, rate) => { if (!sound.ctx || !sound.on) return null; const s = keep(play(name, 0, rate, true), rate); s?.gain.gain.setTargetAtTime(volume * s.level, sound.ctx.currentTime, .08); return s; }, to = (s, volume, rate, ease) => { if (!s) return; const now = sound.ctx.currentTime; if (volume !== null) s.gain.gain.setTargetAtTime(volume * s.level, now, ease); if (rate) { s.rate = rate; s.source.playbackRate.setTargetAtTime(rate, now, ease); } };
+  const strike = (name, volume, rate, after = 0) => { volume *= faint(); if (after) due.push([nukeShow.t + after, name, volume / faint(), rate]); else keep(peal(name, volume, rate), rate); };      // like peal(), but it waits on the show's own clock
+  const loop = (name, volume, rate) => { if (!sound.ctx || !sound.on) return null; const s = keep(play(name, 0, rate, true), rate); s?.gain.gain.setTargetAtTime(volume * s.level, sound.ctx.currentTime, .08); return s; }, to = (s, volume, rate, ease) => { if (!s) return; const now = sound.ctx.currentTime; if (volume !== null) s.gain.gain.setTargetAtTime(volume * faint() * s.level, now, ease); if (rate) { s.rate = rate; s.source.playbackRate.setTargetAtTime(rate, now, ease); } };
   let still = false; const hold = on => { if (on === still) return; still = on; if (!sound.ctx) return; const now = sound.ctx.currentTime; for (const s of nukeShow.sounds) { const p = s.source.playbackRate; p.cancelScheduledValues(now); p.setValueAtTime(on ? 0 : s.rate, now); } };      // a lone player pauses: every sound stops where it is, and goes on from there
   const bed = {}; const CUES = [
     [0, () => { bed.roar = loop('falls', .05, 1.9); bed.howl = loop('wind', .12, 2.6); to(bed.roar, .75, 1.75, .45); to(bed.howl, .7, 2.3, .4); }],
@@ -391,12 +391,12 @@ function buildNukeShow() {
   const quiet = () => { still = false; due.length = 0; for (const s of [...nukeShow.sounds]) try { s.gain.gain.setTargetAtTime(0, sound.ctx.currentTime, .2); s.source.stop(sound.ctx.currentTime + 1.5); } catch { /* already over */ } nukeShow.sounds.length = 0; for (const k in bed) delete bed[k]; };
 
   function flashes(t) {                                // white over everything while the land is swapped; dust between shots
-    const u = t - NUKE.hit, soft = nukeShow.calm || flash > 0; let w = 0; if (u > (soft ? -.3 : -.12)) w = soft ? smooth(u, -.3, -.07) * (1 - smooth(u, .55, 1.7)) : u > -.05 ? 1 - smooth(u, .5, 1.6) : 0;
+    const u = t - NUKE.hit, soft = nukeShow.calm || flash > 0; let w = 0; if (u > (soft ? -.3 : -.12)) w = soft ? smooth(u, -.3, -.07) * (1 - smooth(u, .55, 1.7)) : u > -.05 ? 1 - smooth(u, .5, 1.6) : 0; if (mine.cave && !nukeShow.film) w = 0;
     show2(white, 'opacity', Math.round(w * 100) / 100); show2(white, 'background', soft ? '#cfc2a6' : u < .3 ? '#fff' : '#fffaf0');
-    const d = Math.max(smooth(t, CUT - .35, CUT - .06) * (1 - smooth(t, CUT + .05, CUT + .9)), smooth(t, NUKE.free - .4, NUKE.free - .05) * (1 - smooth(t, NUKE.free + .05, NUKE.free + .7))); show2(dust, 'opacity', Math.round(d * 100) / 100); const k = .35 + .65 * (1 - day.dark); show2(dust, 'background', `rgb(${Math.round(104 * k)},${Math.round(80 * k)},${Math.round(60 * k)})`);
+    const d = !nukeShow.film && t < NUKE.cut ? 0 : Math.max(smooth(t, CUT - .35, CUT - .06) * (1 - smooth(t, CUT + .05, CUT + .9)), smooth(t, NUKE.free - .4, NUKE.free - .05) * (1 - smooth(t, NUKE.free + .05, NUKE.free + .7))); show2(dust, 'opacity', Math.round(d * 100) / 100); const k = .35 + .65 * (1 - day.dark); show2(dust, 'background', `rgb(${Math.round(104 * k)},${Math.round(80 * k)},${Math.round(60 * k)})`);
   }
   function quake(t) {                                  // how hard the picture shakes
-    const u = t - NUKE.hit; let k = t < 1.9 ? 1.6 * Math.exp(-(((t - PASS - .1) / .28) ** 2)) : t < CLOSE ? .12 : t < RELEASE ? .035 : t < 5.75 ? .3 : t < 7.7 ? .35 : u < 0 ? .1 : .5 * Math.exp(-u * .5) + 3 * Math.exp(-(((t - 11.95) / .4) ** 2)) + (nukeShow.film ? .25 : .2 * Math.exp(-(t - NUKE.free) / 5)); return k * (nukeShow.calm ? .2 : 1);
+    const u = t - NUKE.hit; let k = t < 1.9 ? 1.6 * Math.exp(-(((t - PASS - .1) / .28) ** 2)) : t < CLOSE ? .12 : t < RELEASE ? .035 : t < 5.75 ? .3 : t < 7.7 ? .35 : u < 0 ? .1 : .5 * Math.exp(-u * .5) + (nukeShow.film ? 3 * Math.exp(-(((t - 11.95) / .4) ** 2)) + .25 : (nukeReach(t) > zeroGap(mine.x, mine.z) ? .6 : .12) * Math.exp(-Math.max(0, t - NUKE.free) / 5)); return !nukeShow.film && mine.cave ? 0 : k * (nukeShow.calm ? .2 : 1);
   }
   return {
     begin() {

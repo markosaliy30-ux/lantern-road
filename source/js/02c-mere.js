@@ -24,5 +24,12 @@ const CAVE = {
   ponds: [[-229, 36, 4.2], [-243, 19, 3], [-257, 73, 3.6], [-203, 66, 3.8], [-211, 54, 2.8]]
 };
 // Metres to the cave's wall: below 0 is open floor.
-const caveGap = (x, z) => Math.min(...CAVE.rooms.map(q => Math.hypot(x - q.x, z - q.z) - q.r), ...CAVE.ways.map(([i, j, w]) => { const a = CAVE.rooms[i], b = CAVE.rooms[j], X = b.x - a.x, Z = b.z - a.z, t = clamp(((x - a.x) * X + (z - a.z) * Z) / (X * X + Z * Z), 0, 1); return Math.hypot(x - a.x - X * t, z - a.z - Z * t) - w; }));
+// bottom: for somebody at the bottom of the falls, who cannot reach what is up at the brink. him: only where Grendel fits.
+function caveGap(x, z, bottom = false, him = false) {
+  if (z < -400) return gemOpen(x, z);                 // hook: emerald (02cd-emerald.js)
+  let gap = 1e9; const up = z < NETHER.z;              // no room of one floor reaches past the line between them, only the passages do
+  for (const q of up ? HIGH_ROOMS : LOW_ROOMS) if (!(bottom && q.brink || him && q.tight)) gap = Math.min(gap, Math.hypot(x - q.x, z - q.z) - q.r);
+  for (const way of up ? HIGH_WAYS : LOW_WAYS) { const a = CAVE.rooms[way[0]], b = CAVE.rooms[way[1]]; if (bottom && (a.brink || b.brink) || him && (a.tight || b.tight)) continue; const X = b.x - a.x, Z = b.z - a.z, t = clamp(((x - a.x) * X + (z - a.z) * Z) / (X * X + Z * Z), 0, 1); gap = Math.min(gap, Math.hypot(x - a.x - X * t, z - a.z - Z * t) - way[2]); }
+  return gap;
+}
 // caveFloor(x, z), the height of the floor, is with the rock in 10e-cave.js.

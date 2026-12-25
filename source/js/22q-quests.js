@@ -3,7 +3,7 @@
 // (reward()) and, for the job with the thief, that robbers come soon. What is carried is in a.holds, so friends see it.
 const WORKSPOTS = { farm: [24.6, 25.6], inn: [-138.4, 29.7], mill: [115.6, 53.4], herbs: [11.3, -54.3], pond: [-6.7, -7.4] };
 const GOOSELAND = [[21.5, 14.5, 'by Willow Water'], [-17, 54, 'behind the houses of the hamlet'], [19, 40, 'near the Old Farm'], [-26, -23, "by the woodcutter's house"], [12, -65, 'behind the market square']];
-const STALLS = npcs.flatMap(n => (n.stops || []).filter(s => s[0] === 'sell').map(s => [s[1], s[2]]));      // where the stallholders stand
+const STALLS = npcs.flatMap(n => (n.stops || []).filter((s, i) => s[0] === 'sell' || !i && n.role === 'butcher').map(s => [s[1], s[2]]));      // where the stallholders stand
 const job = { id: '', step: 0, t: 0, clock: 0, lamps: [], place: null, done: '', doneFor: 0, rest: {}, last: [0, 0, 0], hp: 100, house: null, paused: false, reading: '', told: 0, near: null, ask: 0, empty: 0 };
 const person = name => npcs.find(n => n.name?.startsWith(name)), away = (x, z) => Math.hypot(x - mine.x, z - mine.z);
 const alive = n => n && !n.dead && !n.gone;
@@ -127,7 +127,7 @@ function chestOf() {
 
 // ----- The lanterns on the north road (only on this screen) -----
 function dimRoad() {
-  job.lamps.length = 0; lanterns.forEach((l, i) => { if (l.big || l.lane || l.tower || l.room || l.at.z > -54 || l.at.z < -82 || l.at.y < -40) return; job.lamps.push(i); l.at.y -= 60; l.pool = -60; showLamp(l, i); });
+  job.lamps.length = 0; lanterns.forEach((l, i) => { if (l.big || l.lane || l.tower || l.room || l.at.z > -54 || l.at.z < -82 || Math.abs(l.at.x) > 40 || l.at.y < -40) return; job.lamps.push(i); l.at.y -= 60; l.pool = -60; showLamp(l, i); });
 }
 const relightLamp = i => { const l = lanterns[i]; if (l.at.y < -40) { l.at.y += 60; l.pool = undefined; showLamp(l, i); } };
 const lightRoad = () => { for (const i of job.lamps) relightLamp(i); };

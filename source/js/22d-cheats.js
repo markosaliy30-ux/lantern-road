@@ -160,8 +160,9 @@ function soar(a, dt, running) {                        // takes the place of gra
 // In the air only walls, the mountain and low trees are in the way. Height above the plan is base + y.
 const airWas = { x: 0, z: 0 };
 function collideInAir(a) {
+  if (a.x > 700 && goldAir(a)) return;                 // hook: hall
   [a.x, a.z] = keepOnLand(a.x, a.z, .8); const high = (a.base || 0) + a.y;
-  for (const b of blocks) {                            // over a roof you are lifted; into a wall you slide along it
+  for (const b of blocksAt(a.x, a.z)) {                            // over a roof you are lifted; into a wall you slide along it
     const l = a.x - b.x0 + .4, r = b.x1 + .4 - a.x, n = a.z - b.z0 + .4, f = b.z1 + .4 - a.z, m = Math.min(l, r, n, f), top = b.h + 1.5; if (m <= 0 || high > top) continue;
     if (top - high < 1.1) { a.y = top - (a.base || 0); a.lift = Math.max(0, a.lift); } else if (m === l) a.x -= l; else if (m === r) a.x += r; else if (m === n) a.z -= n; else a.z += f;
   }
@@ -169,6 +170,8 @@ function collideInAir(a) {
   if (a.y < 4) for (const [x, z, r] of solidsNear(a.x, a.z)) { const d = Math.hypot(a.x - x, a.z - z), min = r + .22; if (d < min && d > .001) { a.x = x + (a.x - x) / d * min; a.z = z + (a.z - z) / d * min; } }
   const T = Math.hypot(a.x - PEAK.x, a.z - PEAK.z); if (T < TOWER.out + .8 && high < TOWER.deck + 7 && T > .01) { a.x = PEAK.x + (a.x - PEAK.x) / T * (TOWER.out + .8); a.z = PEAK.z + (a.z - PEAK.z) / T * (TOWER.out + .8); }
   let floor = groundAt(a.x, a.z); if (floor > high + 1.2) { a.x = airWas.x; a.z = airWas.z; floor = groundAt(a.x, a.z); }      // a cliff
+  if (a.x > 400) floor = Math.max(floor, oakAir(a, high));      // hook: oakhaven
+  if (inRock({ x: a.x, y: high + .9, z: a.z })) { a.x = airWas.x; a.z = airWas.z; } floor = Math.max(floor, highFloor(a.x, a.z, high + .6)); if (floor > high + 1.2) { a.x = airWas.x; a.z = airWas.z; }      // hook: wonders
   airWas.x = a.x; airWas.z = a.z; a.base = floor; a.y = Math.max(.06, high - floor);
 }
 function flyPose(a, dt, time) {                        // laid over the ordinary pose: hovering upright, or stretched out along the way
@@ -211,10 +214,11 @@ function updateGale(dt) {
 // ----- Each frame -----
 function updateCheats(dt, time) {
   const m = mine;
-  if (net.guest && !net.charms && !hideGame.phase && hasCharm(m)) { dropOwn(); decree('Cheats', 'The host has put a stop to them'); }
+  wonderCharms();                                      // hook: wonders (the mushroom rings)
+  if (net.guest && !net.charms && !hideGame.phase && !ringed() && hasCharm(m)) { dropOwn(); decree('Cheats', 'The host has put a stop to them'); }
   if (net.on) cheat.slow = false;
   if (m.fly && !aloft(m)) { m.fly = false; }
-  const stoop = m.house || m.tower || m.cave || seat, size = cheat.own.giant && !stoop ? 3 : cheat.own.tiny ? .34 : 1;      // a giant stoops to come indoors
+  const stoop = m.house || m.tower || m.cave || seat, size = cheat.own.giant && !stoop ? 3 : cheat.own.tiny || ringSmall() ? .34 : 1;      // a giant stoops to come indoors
   if ((m.size || 1) !== size) { m.size = (m.size || 1) + (size - (m.size || 1)) * Math.min(1, dt * 4.5); if (Math.abs(m.size - size) < .01) m.size = size; }
   if (cheat.sky) { const s = cheat.sky, step = Math.min(s.left, dt * (.1 + .42 * smooth(s.for, 0, .8))); s.for += dt; s.left -= step; day.t = (day.t + step) % 1; day.told = true; if (s.left <= 0) cheat.sky = null; }
   if (cheat.dance > 0) updateDance(dt);
@@ -235,6 +239,7 @@ const guarded = victim => {                            // hook in hurt(): the bl
 const packCharms = a => (a.might || 0) << 3 | (a.swift ? 32 : 0) | (a.safe ? 64 : 0) | (a.moon ? 128 : 0);      // beside cave, swim and fly in packHero
 function heardCharms(a, flags, size) {                 // the host takes no notice of cheats it has not allowed
   const ok = net.guest || net.charms, wings = ok || mayWing(a); a.fly = wings && !!(flags & 4); a.might = ok ? flags >> 3 & 3 : 0; a.swift = ok && !!(flags & 32); a.safe = ok && !!(flags & 64); a.moon = ok && !!(flags & 128); a.size = ok && num(size) ? clamp(size, .3, 3) : 1;
+  if (!ok) ringGuest(a, flags, size);                  // hook: wonders
   if (!wings && a.to) a.to.y = Math.min(a.to.y, 6);
 }
 fromGuest.cheat = (a, m) => {

@@ -10,15 +10,15 @@ const LEVEL = [];                                     // [how far away a place i
   for (const [i, h] of [...HOMES, ...FARMS].entries()) { const near = h[6] === 'hamlet' ? [0, 55] : h[6] === 'far north' ? [0, -70] : h[6] === 'gate' ? null : [h[0], h[1]]; LEVEL.push([round(h[0], h[1]), h[3] * .82 + 1.2, 13, near ? swell(...near) * (near[1] === -70 ? .3 : .8) : 0]); }
   LEVEL.push([box(GARDEN[0] - GARDEN[2], GARDEN[1] - GARDEN[3], GARDEN[0] + GARDEN[2], GARDEN[1] + GARDEN[3]), 1, 12, swell(31, 30) * .8]);
   BARNS.forEach((b, i) => LEVEL.push([round(b[0], b[1]), 6, 13, swell(FARMS[i][0], FARMS[i][1]) * .8])); LEVEL.push([round(MILL[0], MILL[1]), 5, 14, swell(FARMS[2][0], FARMS[2][1]) * .8]);
-  const { n, step, h } = HILL, half = THREE.DataUtils.toHalfFloat;
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const x = HILL.x + (i + .5) * step, z = HILL.z + (j + .5) * step; let most = 0, sum = 0, all = 0;
+  const { n, m, step, h } = HILL, half = THREE.DataUtils.toHalfFloat;
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+    const x = HILL.x + (i + .5) * step, z = HILL.z + (j + .5) * step; const out = Math.max(LAND.x0 - x, x - LAND.x1, LAND.z0 - z, z - LAND.z1, 0); if (out > 34) { h[i + j * n] = eastLand[i + j * n]; continue; } let most = 0, sum = 0, all = 0;
     for (const [far, keep, fade, y] of LEVEL) { const w = 1 - smooth(far(x, z), keep, keep + fade); if (w <= 0) continue; const k = w * w / (1.0001 - w); most = Math.max(most, w); sum += k * y; all += k; }
     const lane = laneGap(x, z), wild = x < -20 ? .55 : .25;             // years of carts have worn the lanes into the ground, deepest in the woods
-    const free = swell(x, z) - wild * (1 - smooth(lane, 1.5, 6.5)), out = Math.max(LAND.x0 - x, x - LAND.x1, LAND.z0 - z, z - LAND.z1, 0);
-    h[i + j * n] = (all ? free + (sum / all - free) * most : free) * (1 - smooth(out, 26, 34));
+    const free = swell(x, z) - wild * (1 - smooth(lane, 1.5, 6.5));
+    h[i + j * n] = (all ? free + (sum / all - free) * most : free) * (1 - smooth(out, 26, 34)) + eastLand[i + j * n];
   }
-  const d = hillMap.image.data, at = (i, j) => h[clamp(i, 0, n - 1) + clamp(j, 0, n - 1) * n];
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) d.set([half(at(i, j)), half((at(i + 1, j) - at(i - 1, j)) / step / 2), half((at(i, j + 1) - at(i, j - 1)) / step / 2), 0], (i + j * n) * 4);
+  const d = hillMap.image.data, at = (i, j) => h[clamp(i, 0, n - 1) + clamp(j, 0, m - 1) * n];
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) d.set([half(at(i, j)), half((at(i + 1, j) - at(i - 1, j)) / step / 2), half((at(i, j + 1) - at(i, j - 1)) / step / 2), 0], (i + j * n) * 4);
   hillMap.needsUpdate = true;
 }

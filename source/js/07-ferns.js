@@ -28,6 +28,7 @@
   }
   aside(626, () => { for (let i = 0; i < 3400; i++) { const x = between(NOOK.x0, NOOK.x1), z = between(NOOK.z0, NOOK.z1); if (!oldShire(x, z) && openGround(x, z, .4) && rand() < gloom(x, z) * .75) list.push(matrix(V(x, 0, z), rand() * 6.3, between(.8, 1.5))); } });     // knee-deep bracken in the dark wood
   aside(616, () => { for (let i = 0; i < 700; i++) { const x = between(MERE.x0, MERE.x1), z = between(MERE.z0, MERE.z1), gap = lakeGap(x, z); if (openGround(x, z, .5) && rand() < (gap < 6 ? .5 : .16)) list.push(matrix(V(x, 0, z), rand() * 6.3, between(.6, 1.2))); } });
+  forest.fern = [merge(fronds), merge(plain), tex];         // hook: nature
   scattered(merge(fronds), windy(new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, alphaTest: .4, side: THREE.DoubleSide }), .4, .03, true, false, 'plant'), list, false, merge(plain));
 }
 

@@ -73,8 +73,8 @@ const WHO = [
   ['Edda, baker', 'Her bread is still in the oven.', [33, 36]], ['Old Cuthbert', 'He was telling the story of how he met his wife.', [39]], ['Maud', 'She was bringing old Cuthbert his supper.', [38]], ['Master Ambrose, barber-surgeon', 'He had stitched up half the town, and never asked for payment.', [7, 21]]
 ];
 npcs.forEach((n, i) => {
-  [n.name, n.life, n.kin] = WHO[i] || ['A guard', 'Somebody was waiting for them.', []];
-  n.kin = n.kin.map(k => npcs[k]); n.woman = n.model.userData.woman; n.tone = .94 + (i * 7 % 11) / 11 * .13; n.seen = {}; n.grief = n.moodFor = 0;
+  [n.name, n.life, n.kin] = n.who || WHO[i] || ['A guard', 'Somebody was waiting for them.', []];
+  n.kin = n.kin.map(k => npcs[k]); if (!n.folk) n.woman = n.model.userData.woman; n.tone = .94 + (i * 7 % 11) / 11 * .13; n.seen = {}; n.grief = n.moodFor = 0;
 });
 
 // ----- After a death -----

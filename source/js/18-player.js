@@ -43,7 +43,7 @@ const npcs = [];
 const together = (a, b) => !a.cave === !b.cave && ((a.house || null) === (b.house || null) || Math.hypot(a.x - b.x, a.z - b.z) < 1.3) && Math.abs((a.base || 0) + a.y - (b.base || 0) - b.y) < 1;
 // Somebody above ground pays no heed to a player in the cave below them, nor the other way round.
 function apart(n, fn) { if (!n.cave === !hero.cave) return fn(); const h = hero; h.x += 2000; try { fn(); } finally { h.x -= 2000; } }
-const afloat = () => laden() || hero.dive || hero.swim || hero.fall || hero.wet > .8;       // no hand free for anything else. laden(): hook: quests
+const afloat = () => laden() || hero.mount || hero.dive || hero.swim || hero.fall || hero.wet > .8;       // no hand free for anything else. laden(): hook: quests
 let holdGuard = false;                              // is the guard key held?
 
 function attack() {
@@ -120,6 +120,7 @@ function hurt(victim, from, damage, move = {}) {
   if (victim === hero && slippery()) { hero.dodged = 1; return; }         // rolled clear
   const heavy = damage >= 30, front = Math.abs(facing(victim, from)) < 1.2;
   if (victim === mine && seat) standUp();
+  if (victim === mine && mine.mount && heavy) thrownOff();      // hook: horses
   const at = V(victim.x + (from.x - victim.x) * .3, (victim.base || 0) + victim.y + 1.2, victim.z + (from.z - victim.z) * .3), felt = victim === mine || from === mine;
   if (victim.guard && front && !move.crush) {                         // steel on steel
     const perfect = victim === hero && hero.guardFor < .22;

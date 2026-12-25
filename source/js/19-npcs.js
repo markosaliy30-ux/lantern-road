@@ -205,7 +205,7 @@ function steer(n, x, z, speed) {
   };
   for (const [ox, oz, r, whole] of solidsNear(n.x, n.z)) if (!whole) around(ox, oz, r + .25);
   if (Math.abs(n.x - SCAFFOLD.x) < 5 && Math.abs(n.z - SCAFFOLD.z) < 5 && stageStands()) around(SCAFFOLD.x, SCAFFOLD.z, 2.75);      // hook: law (round all of it at once)
-  for (const o of npcs) if (o !== n && !o.inside && !o.dead && Math.abs(o.x - n.x) < 2 && Math.abs(o.z - n.z) < 2) around(o.x, o.z, .4);
+  for (const o of awake) if (o !== n && !o.inside && !o.dead && Math.abs(o.x - n.x) < 2 && Math.abs(o.z - n.z) < 2) around(o.x, o.z, .4);
   const l = Math.hypot(vx, vz) || 1;
   return [vx / l * speed, vz / l * speed];
 }
@@ -213,7 +213,7 @@ function steer(n, x, z, speed) {
 // A monster on the loose close by (n.rampage, see 19d). Guards and robbers turn on it, everyone else runs from it.
 function dread(n) {
   let best = null, least = n.armed ? 17 : 14;
-  for (const m of npcs) if (m.rampage && !m.dead && !m.inside && !m.cave) { const d = Math.hypot(m.x - n.x, m.z - n.z); if (d < least) { least = d; best = m; } }
+  for (const m of wild) if (m.rampage && !m.dead && !m.inside && !m.cave) { const d = Math.hypot(m.x - n.x, m.z - n.z); if (d < least) { least = d; best = m; } }
   if (!best && n.foe) { n.foe = null; n.angry = false; n.scared = Math.min(n.scared, 1.2); }
   if (!best || n.inside) return null;
   if (n.foe !== best) { n.foe = best; n.mourn = null; n.weeping = false; leaveTask(n); if (!n.armed && n.quiet <= 0) say(n, 'flee'); }
@@ -315,12 +315,12 @@ function routine(n, dt, go, face) {
   if (n.task) {
     face(facing); n.wait -= dt;
     if (TASKS[name].free) { n.x += (x - n.x) * Math.min(1, dt * 4); n.z += (z - n.z) * Math.min(1, dt * 4); }
-    if (name === 'chat') { const o = npcs.find(o => o !== n && o.task?.name === 'chat' && Math.hypot(o.x - n.x, o.z - n.z) < 2); if (o) face(Math.atan2(o.x - n.x, o.z - n.z)); }
+    if (name === 'chat') { const o = awake.find(o => o !== n && o.task?.name === 'chat' && Math.hypot(o.x - n.x, o.z - n.z) < 2); if (o) face(Math.atan2(o.x - n.x, o.z - n.z)); }
     if (n.wait <= 0) { leaveTask(n); n.stop = (n.stop + 1) % n.stops.length; n.stuck = 0; }
     return;
   }
   if (carry && !n.carry) { n.carry = carry; n.tools[carry].visible = true; }
-  const close = TASKS[name].free ? .75 : .28;
+  const close = TASKS[name].free ? .75 : .28; if (n.folk && heldUp(n, dt, gap, x, z)) return;      // hook: folk
   n.stuck += dt;
   if (name === 'pass') { if (gap < .9) { n.stop = (n.stop + 1) % n.stops.length; n.stuck = 0; if (n.carry && n.stops[n.stop][5] !== n.carry) { n.tools[n.carry].visible = false; n.carry = null; } return; } }
   else if (gap < close || (gap < 1.6 && n.stuck > 90)) {
@@ -332,7 +332,7 @@ function routine(n, dt, go, face) {
     return;
   }
   // Long trips follow the street; the last stretch goes straight to the spot.
-  const lane = n.x > 0 ? 1.4 : -1.4, far = Math.abs(n.x) < 60 && Math.abs(z - n.z) > 7 && !(inTown(n.x, n.z, -3) && inTown(x, z, -3));
+  const lane = n.x > 0 ? 1.4 : -1.4, far = !n.folk && Math.abs(n.x) < 60 && Math.abs(z - n.z) > 7 && !(inTown(n.x, n.z, -3) && inTown(x, z, -3));
   const via = far ? [Math.abs(n.x) > 2.4 ? lane : clamp(n.x, -1.7, 1.7), Math.abs(n.x) > 2.4 && !inTown(n.x, n.z) ? n.z + Math.sign(z - n.z) * .8 : n.z + Math.sign(z - n.z) * 4] : [x, z];
   go(steer(n, via[0], via[1], n.pace * (gap < .8 ? .7 : 1)));
 }
@@ -356,7 +356,7 @@ function visit(n, dt, go, face) {
     n.wait -= dt;
     if (h.room && n.inside) { n.inside = false; const k = h.room.nooks[n.visit.spot ??= 0]; [n.x, n.z] = toWorld(h, k[0], k[1]); n.house = h; n.storey = 'lower'; n.wasIn = null; n.heading = h.turn + k[2]; n.task = { name: 'inside' }; n.taskFor = 1; }
     if (!h.room) { n.inside = true; n.task = null; } else face(h.turn + h.room.nooks[n.visit.spot][2]);
-    if (n.wait > 0) return;
+    if (n.wait > 0 || bedtime(n)) return;               // hook: folk
     n.visit.leg = 'out'; n.stuck = 0; n.task = null;
     if (n.inside) { n.inside = false; n.house = h; [n.x, n.z] = toWorld(h, 0, h.d / 2 - .7); }
     return;

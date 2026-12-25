@@ -31,6 +31,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyX' || e.code === 'KeyL') toggleTorch();
   if (e.code === 'KeyZ') toggleAim();
   if (e.code === 'KeyM') toggleMap();
+  if (e.code === 'KeyK') whistle();                      // hook: horses
   if (e.code === 'KeyN') micKey();                       // hook: vale-voice
   if (e.code === 'KeyH') openMenu('pause', 'controls');
 });
@@ -151,8 +152,8 @@ zone.addEventListener('pointermove', e => { if (e.pointerId === stick.id) moveSt
 const dropStick = () => { stick.x = stick.y = 0; stick.id = null; knob.style.transform = ''; stickEl.classList.remove('on', 'run'); stickEl.style.left = stickEl.style.top = stickEl.style.bottom = ''; };
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(type, e => { if (e.pointerId === stick.id) dropStick(); });
 const hit3 = () => mine.dive || laden() ? undefined : mine.might ? unleash() : bowOut() ? pullBow() : attack();      // with a great weapon in hand every blow is its own
-const spring = () => { if (aloft(mine) || mine.dive) return; jump(laden() ? 2.6 : mine.moon ? 8.2 : SPRING); };      // laden(), here and above: hook: quests
-const DO = { attack: () => hit3(), stab: () => mine.might ? hit3() : stab(), roll: () => { if (!mine.fly) roll(); }, jump: () => spring(), sword: () => { if (!mine.might) toggleSword(); }, might: () => nextWeapon(), torch: () => toggleTorch(), bow: () => toggleBow(), lock: () => toggleAim(), map: () => toggleMap(), menu: () => openMenu('pause') };
+const spring = () => { if (mine.mount) return horseJump(); /* hook: horses */ if (aloft(mine) || mine.dive) return; jump(laden() ? 2.6 : mine.moon ? 8.2 : SPRING); };      // laden(), here and above: hook: quests
+const DO = { attack: () => hit3(), stab: () => mine.might ? hit3() : stab(), roll: () => { if (!mine.fly) roll(); }, jump: () => spring(), sword: () => { if (!mine.might) toggleSword(); }, might: () => nextWeapon(), torch: () => toggleTorch(), bow: () => toggleBow(), lock: () => toggleAim(), map: () => toggleMap(), horse: () => whistle(), menu: () => openMenu('pause') };
 const pads = Object.fromEntries([...document.querySelectorAll('#touch [data-do]')].map(b => [b.dataset.do, b]));
 for (const [name, b] of Object.entries(pads)) {
   let at = null;
@@ -166,7 +167,6 @@ for (const [name, b] of Object.entries(pads)) {
   b.addEventListener('pointermove', e => { if (!at) return; turnView(e.clientX - at[0], e.clientY - at[1]); at = [e.clientX, e.clientY]; });   // sliding off a button turns the view
   for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, up);
 }
-$('map').addEventListener('pointerdown', () => { if (touching && MAP.open) toggleMap(false); });
 addEventListener('contextmenu', e => { if (touching) e.preventDefault(); });
 function updatePads() {
   if (!touching) return;

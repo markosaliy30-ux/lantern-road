@@ -2,8 +2,8 @@
 // It lies over the living road. On the title page the camera wanders; when paused alone, the world waits.
 const CONTROLS = {
   keys: [['WASD', 'Walk (arrow keys work too)'], ['Shift', 'Run'], ['Space', 'Jump'], ['Right mouse', 'Hold and drag to look around; scroll to zoom'], ['Z', 'Hold the view: the mouse turns you, you side-step, and blows go where you look'], ['Click or F', 'Slash. Press again for combos'], ['V', 'Stab: long reach, narrow aim'], ['G', 'Jump slash'], ['Q', 'Guard, while held'],
-    ['C or E', 'Roll. Nothing can hit you'], ['R', 'Draw the sword or put it away'], ['Y', 'Take out the bow or put it away. Hold the attack to draw, let go to shoot'], ['U', 'Eat something from your bag'], ['X or L', 'Light the torch or put it out'], ['T', 'Greet, and whatever the sign on the screen offers: trade, take meat, tie up a thief, read a notice board, sit'], ['M', 'Map'], ['N', 'With friends: talk, or mute your microphone'], ['Esc', 'Let go of the view, or open this menu']],
-  touch: [['Left thumb', 'Touch and slide to walk. Push all the way to run'], ['Drag', 'Look around; pinch to zoom'], ['Red button', 'Slash. Tap again for combos'], ['Bow', 'With the bow out, hold the red button to draw, slide to aim, let go to shoot'], ['Bread', 'Tap it to eat'], ['Small ring', 'Stab, roll, guard (hold) and jump'], ['Top corner', 'Hold the view (you face where you look), torch, sword, bow, map and this menu; with friends, your microphone']]
+    ['C or E', 'Roll. Nothing can hit you'], ['R', 'Draw the sword or put it away'], ['Y', 'Take out the bow or put it away. Hold the attack to draw, let go to shoot'], ['U', 'Eat something from your bag'], ['X or L', 'Light the torch or put it out'], ['T', 'Greet, and whatever the sign on the screen offers: trade, take meat, tie up a thief, read a notice board, sit'], ['K', 'Whistle for your horse. In the saddle: Shift gallops, Space jumps, T gets off'], ['M', 'Map'], ['N', 'With friends: talk, or mute your microphone'], ['Esc', 'Let go of the view, or open this menu']],
+  touch: [['Left thumb', 'Touch and slide to walk. Push all the way to run'], ['Drag', 'Look around; pinch to zoom'], ['Red button', 'Slash. Tap again for combos'], ['Bow', 'With the bow out, hold the red button to draw, slide to aim, let go to shoot'], ['Bread', 'Tap it to eat'], ['Horseshoe', 'Whistle for your horse'], ['Small ring', 'Stab, roll, guard (hold) and jump'], ['Top corner', 'Hold the view (you face where you look), torch, sword, bow, map and this menu; with friends, your microphone']]
 };
 function drawControls() {
   const list = document.createElement('dl');
@@ -15,6 +15,7 @@ function showPage(name) {
   for (const p of ['friends', 'settings', 'controls', 'cheats', 'words']) $('p-' + p).hidden = p !== name;
   $('mainmenu').hidden = !!name; $('menu').classList.toggle('open-sheet', !!name);
   if (name === 'controls') drawControls(); if (name === 'friends') drawFriends(); if (name === 'cheats') drawCheats();
+  showWonders(name === 'wonders');                     // hook: wonders
   if (name === 'words') drawWords();                 // hook: words
   $('menu').page = name;
 }

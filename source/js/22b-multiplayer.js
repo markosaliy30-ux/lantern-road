@@ -2,7 +2,7 @@
 // Players connect to each other directly (WebRTC). A public meeting server (PeerJS) only introduces them, by room code.
 // Everything that arrives is checked before use: numbers must be numbers, and names must be ones this game knows.
 const PEER_LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', PEER_HASH = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
-const LETTERS_OK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAME_VERSION = 13, MOST = 4, near2 = v => Math.round(v * 100) / 100;
+const LETTERS_OK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAME_VERSION = 14, MOST = 4, near2 = v => Math.round(v * 100) / 100;
 const hideGame = { phase: 0, t: 0, seekers: [], place: 0, round: 0, fly: false };      // hide and seek: 0 off, 1 somebody counts, 2 they look (22k-hide.js)
 let tagsShown = SAVE.tags !== 0; const showTags = () => setRow('tags', tagsShown ? 'On' : 'Off'); $('tags').onclick = () => { tagsShown = !tagsShown; save('tags', tagsShown ? 1 : 0); showTags(); }; showTags();
 const roomInLink = (location.hash.match(/room=([A-Za-z0-9]{5})\b/) || [])[1]?.toUpperCase() || '';
@@ -42,8 +42,10 @@ function heardBody(a, s) {
   const [x, z] = s[13] < -20 || s[0] < VALE.edge ? [s[0], s[1]] : keepOnLand(s[0], s[1], 0), p = a.to, now = performance.now() / 1000, gap = p ? clamp(now - p.at, .03, 1.2) : 1;
   if (p && Math.hypot(x - p.x, z - p.z) > 14 && Math.hypot(x - p.x, z - p.z) > 32 * gap) p.x = x, p.z = z;      // put somewhere else, not running
   const vx = p ? clamp((x - p.x) / gap, -30, 30) : 0, vz = p ? clamp((z - p.z) / gap, -30, 30) : 0;
-  a.to = { x, z, y: clamp(s[2], 0, s[13] < -20 ? 40 : 60), h: s[3], speed: clamp(s[4], 0, 9), along: [clamp(s[5], -1, 1), clamp(s[6], -1, 1)], base: s[0] < VALE.edge ? clamp(s[13], -420, 300) : clamp(s[13], -60, 90), vx, vz, at: now, age: 0 };
-  if (!p || Math.hypot(a.x - x, a.z - z) > 5) { a.x = x; a.z = z; a.heading = s[3]; a.base = a.to.base; }
+  a.to = { x, z, y: clamp(s[2], 0, s[13] < -20 ? 40 : 60), h: s[3], speed: clamp(s[4], 0, a.mount ? 13 : 9), along: [clamp(s[5], -1, 1), clamp(s[6], -1, 1)], base: s[0] < VALE.edge ? clamp(s[13], -420, 300) : clamp(s[13], -100, 90), vx, vz, at: now, age: 0 };
+  if (s[13] < -20 && a.base < -20 && Math.abs(a.to.base - a.base) > 8) { a.y = Math.max(0, a.y + a.base - a.to.base); a.base = a.to.base; a.arc = a.spring = null; a.leapt = false; }      // hook: nether. Over the brink: the floor is suddenly far below them
+  if (a.mount) steadyRider(a);                         // hook: horses
+  if (!p || Math.hypot(a.x - x, a.z - z) > (a.mount ? 10 : 5)) { a.x = x; a.z = z; a.heading = s[3]; a.base = a.to.base; }
   if (s[8] !== a.heard) { a.heard = s[8]; if (s[7]) { start(a, s[7]); a.t = clamp(s[9], 0, MOVES[s[7]].length); a.wasAir = false; } else a.move = null; }
   else if (!s[7] && a.move && a.t < MOVES[a.move].length - .3) a.move = null;       // they were interrupted
   if (!a.move) a.drawn = !!(s[10] & 1);
@@ -66,7 +68,8 @@ function flyArc(a, dt) {
 function follow(a, dt) {                               // glide toward where they were last heard to be
   const t = a.to; if (!t || a.freeze > 0) return;
   t.age += dt; const k = 1 - Math.exp(-dt * 12), on = Math.min(t.age, .22);
-  a.x += (t.x + t.vx * on - a.x) * k; a.z += (t.z + t.vz * on - a.z) * k; a.speed += ((t.age > .8 ? 0 : t.speed) - a.speed) * k; turnTo(a, t.h, dt * 13); a.along = mixTo(a.along, t.along, k);
+  if (a.mount) glideRider(a, t, dt); else { a.x += (t.x + t.vx * on - a.x) * k; a.z += (t.z + t.vz * on - a.z) * k; }      // hook: horses
+  a.speed += ((t.age > .8 ? 0 : t.speed) - a.speed) * k; turnTo(a, t.h, dt * 13); a.along = mixTo(a.along, t.along, k);
   if (a.arc) flyArc(a, dt);
   else { const was = a.y; if (!a.leapt || t.age > .5) a.y += (t.y - a.y) * Math.min(1, dt * 22); if (a.y < .015) a.y = 0; a.vy = a.y && dt ? a.vy + ((a.y - was) / dt - a.vy) * Math.min(1, dt * 14) : 0; }      // leapt: already down here, though the last word had them in the air
   a.base = (a.base || 0) + (t.base - (a.base || 0)) * k;
@@ -74,7 +77,7 @@ function follow(a, dt) {                               // glide toward where the
 }
 function updateFriends(dt, time) {
   for (const a of friends) {
-    follow(a, dt); a.group.visible = !!a.to && !a.cave === !mine.cave && (!a.house || !!a.house.room) && Math.hypot(a.x - mine.x, a.z - mine.z) < 60;
+    follow(a, dt); a.group.visible = !!a.to && !a.cave === !mine.cave && (!a.house || !!a.house.room) && Math.hypot(a.x - mine.x, a.z - mine.z) < (a.mount ? 170 : 60);      // hook: horses
     if (a.group.visible) { animate(a, dt, time); charmPose(a, dt, time); } else if (a.freeze > 0) a.freeze -= dt;
   }
   updateFreeze(dt, time); updateHide(dt); for (const f of EACH) f(dt, time);
@@ -125,8 +128,8 @@ function sendWorld() {
   net.tick++;
   for (const [id, c] of net.conns) {
     const a = byId(id); if (!a?.to || !c.open || c.dataChannel?.bufferedAmount > 200000) continue;                  // a slow line: skip one rather than pile up
-    const list = npcs.filter((n, i) => !n.dead && (Math.hypot(n.x - a.x, n.z - a.z) < 48 ? !n.gone || net.tick % 12 === i % 12 : net.tick % 12 === i % 12)).map(packNpc);
-    send(c, { k: 'world', p: [mine, ...friends].filter(f => f.id !== id).map(f => [f === mine ? 0 : f.id, packHero(f), voiceWord(f)]), n: list, b: [boss.state, Math.round(boss.hp), portcullis.shut ? 1 : 0], h: honour.score, r: robbery.state === 'robbing' ? npcs.indexOf(robbery.victim) : -1, d: net.duel ? 1 : 0, x: net.charms ? 1 : 0, l: cheat.loose ? 1 : 0, c: Math.round(day.t * 1e4) / 1e4, f: [fiend.state, fiend.prey ? (fiend.prey === mine ? 0 : fiend.prey.id) : -1, near2(fiend.out || 0)], g: packGrendel(), v: packGiants(a), e: doomsday.on ? near2(doomsday.t) : -1 });      // hook: beasts (g), nuke (e)
+    const list = peopleFor(a);                         // hook: folk
+    send(c, { k: 'world', p: [mine, ...friends].filter(f => f.id !== id).map(f => [f === mine ? 0 : f.id, packHero(f), voiceWord(f)]), n: list, b: [boss.state, Math.round(boss.hp), portcullis.shut ? 1 : 0], h: honour.score, r: robbery.state === 'robbing' ? npcs.indexOf(robbery.victim) : -1, d: net.duel ? 1 : 0, x: net.charms ? 1 : 0, l: cheat.loose ? 1 : 0, c: Math.round(day.t * 1e4) / 1e4, f: [fiend.state, fiend.prey ? (fiend.prey === mine ? 0 : fiend.prey.id) : -1, near2(fiend.out || 0)], g: packGrendel(), v: packGiants(a), e: doomsday.on ? near2(doomsday.t) : -1, es: survivors() });      // hook: beasts (g), nuke (e)
   }
 }
 function heardWorld(m) {
@@ -136,7 +139,7 @@ function heardWorld(m) {
   if (Array.isArray(m.b) && num(m.b[1])) { boss.state = ['wait', 'rise', 'roar', 'fight', 'reel', 'dead'].includes(m.b[0]) ? m.b[0] : 'wait'; if (!boss.dead) boss.hp = clamp(m.b[1], 0, boss.max); portcullis.shut = !!m.b[2]; }
   if (num(m.c)) { const off = ((m.c - day.t + 1.5) % 1 + 1) % 1 - .5; day.t = (day.t + (Math.abs(off) > .004 ? off : off * .1) + 1) % 1; }
   if (Array.isArray(m.f) && FIEND_STATES.includes(m.f[0])) { fiend.state = m.f[0]; fiend.prey = m.f[1] < 0 ? null : byId(m.f[1]) || null; fiend.out = num(m.f[2]) ? clamp(m.f[2], -1, 1) : 0; }
-  if (num(m.e)) hearDoom(m.e);                         // hook: nuke
+  if (num(m.e)) hearDoom(m.e); hearSurvivors(m.es);                         // hook: nuke
   heardGrendel(m.g);                                   // hook: beasts
   heardGiants(m.v);                                    // hook: vale-giants
   if (num(m.h) && m.h !== honour.score) { honour.score = clamp(m.h, -100, 100); showRank(); }
@@ -146,7 +149,7 @@ function heardHero(a, s) {
   if (!a || a === mine || !goodBody(s)) return;
   const act = own(ACTS, s[17]) ? s[17] : null, sits = !!s[16];
   const wasDeep = a.cave, dived = a.dive; a.dive = !!(s[19] & 256); a.spell = !!(s[19] & 512); a.ride = a.dive ? s[19] >> 12 & 3 : 0; heardBody(a, s); if (!!dived !== a.dive) a.base = a.to.base;      // hook: vale-water
-  a.torch = !!s[18]; a.cave = !!(s[19] & 1); if (!!wasDeep !== a.cave) { a.base = a.to.base; a.y = a.to.y; }      // hook: mere
+  a.torch = !!s[18]; a.cave = !!(s[19] & 1); if (!!wasDeep !== a.cave) { a.base = a.to.base; a.y = a.to.y; } gemHeard(a);      // hook: mere, emerald
    a.swim = !!(s[19] & 2); heardCharms(a, s[19], s[20]); if (num(s[21])) a.view = s[21]; heardJump(a, num(s[22]) ? clamp(s[22], -40, 12) : null); a.storey = ['lower', 'stairs', 'upper'][s[14]] || 'lower'; if (!!s[15] !== !!a.plated) redress(a, a.look, !!s[15]);
   if (sits !== !!a.task) { a.task = sits ? { name: 'chair' } : null; a.taskFor = 0; }
   a.holds = Number.isInteger(s[23]) ? s[23] & 255 : 0;
@@ -253,6 +256,7 @@ function welcome(c, m) {                               // the host hears from a 
   const [x, z] = mine.house ? toWorld(mine.house, 0, mine.house.d / 2 + 1.6) : inCourtyard(mine) ? [0, -89] : [mine.x, mine.z];
   a.x = x; a.z = z;
   send(c, { k: 'welcome', id, x: near2(x), z: near2(z), h: honour.score, players: [[0, mine.name, LOOK], ...friends.filter(f => f !== a).map(f => [f.id, f.name, f.look])], dead: npcs.map((n, i) => n.dead && !n.bandit && !doomsday.kept.has(n) ? i : -1).filter(i => i >= 0), scars: armoury ? armoury.scars() : [], graves: graves.map(g => [near2(g.x), near2(g.z), near2(g.turn || 0), g.name]) });
+  send(c, allHorses());                                // hook: horses
   toAll({ k: 'join', id, name: a.name, l: a.look }, id); note(a.name + ' has joined'); drawFriends();
 }
 function hangUp(id) { const c = net.conns.get(id), a = byId(id); net.conns.delete(id); try { c?.close(); } catch { /* already gone */ } if (a && a !== mine) { note(a.name + ' has left'); dropFriend(a); } toAll({ k: 'bye', id }); drawFriends(); }
@@ -276,7 +280,7 @@ async function joinRoad(code) {
   });
 }
 function arrive(m, c, code) {
-  mendDoom();                                          // hook: nuke
+  mendDoom(); forgetHorses();                          // hook: nuke, horses
   Object.assign(net, { on: true, guest: true, host: false, id: m.id, code, quiet: 0, lost: false, away: false, own: honour.score, busy: '' }); net.conns.set(0, c); mine.id = m.id;
   if (seat) standUp();
   GANG.forEach(b => { if (!b.dead) b.gone = true; }); robbery.state = 'none'; robbery.victim = null;

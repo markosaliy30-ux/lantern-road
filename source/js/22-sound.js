@@ -51,7 +51,7 @@ function updateAudio() {
   set('battle', fighting ? .35 : 0);
   set('tune', (fighting ? 0 : inTown(hero.x, hero.z) ? .22 : .1) * (1 - Math.min(1, sorrow * 1.6)));      // the music stops when someone dies
   // Compare each person with the last frame to find the moment something happens.
-  for (const a of [hero, ...npcs, ...friends]) {
+  for (const a of [hero, ...awake, ...friends]) {
     const now = { stride: Math.floor(a.phase / Math.PI), air: a.y > 0, move: a.move, t: a.t, hp: a.hp, clash: a.clash || 0 };
     const was = sound.seen.get(a) || now;
     sound.seen.set(a, now);

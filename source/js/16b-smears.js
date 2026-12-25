@@ -47,7 +47,7 @@ const curve = (p, k, f, out) => {                      // smooth path through th
 };
 function updateSmears(dt) {
   let used = 0;
-  for (const a of [hero, ...npcs, ...friends]) {
+  for (const a of [hero, ...awake, ...friends]) {
     const m = a.move && MOVES[a.move], swinging = m?.hit && a.t > m.hit[0] - .1 && a.t < m.hit[1] + .05 && a.group.visible, path = a.path ||= [];
     if (dt > 0) {
       for (const p of path) p.age += dt;

@@ -6,15 +6,15 @@
 //   userData.foot = { x, z } on a mesh in the scene lifts it whole with whoever stands there.
 //   Below y = -5 (the cave), and in any other scene than the world, nothing is lifted.
 // A ShaderMaterial of your own: uniforms { ...HILLS }, '#include <hills>' at the top of the vertex shader, then add hillAt(world.xyz).x to world.y.
-const HILL = { n: 256, step: 2, x: -345, z: -305, h: new Float32Array(256 * 256) };           // heights every 2 m, filled in by 02d-rolling.js
+const HILL = { n: 648, m: 512, step: 2, x: -345, z: -641, h: new Float32Array(648 * 512) };      // heights every 2 m, n along x and m along z, filled in by 02d-rolling.js
 const rise = (x, z) => {
-  const u = (x - HILL.x) / HILL.step - .5, v = (z - HILL.z) / HILL.step - .5, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i > HILL.n - 2 || j > HILL.n - 2) return 0;
+  const u = (x - HILL.x) / HILL.step - .5, v = (z - HILL.z) / HILL.step - .5, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i > HILL.n - 2 || j > HILL.m - 2) return 0;
   const a = u - i, b = v - j, k = i + j * HILL.n, h = HILL.h; return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + HILL.n] * (1 - a) + h[k + HILL.n + 1] * a) * b;
 };
 const riseAt = v => v.y < -5 ? 0 : rise(v.x, v.z);
 const onScreen = v => { v.y += riseAt(v); return v.project(camera); };
 // The same heights as a picture for the graphics card: height, and how steeply it climbs along x and z.
-const hillMap = new THREE.DataTexture(new Uint16Array(HILL.n * HILL.n * 4), HILL.n, HILL.n, THREE.RGBAFormat, THREE.HalfFloatType);
+const hillMap = new THREE.DataTexture(new Uint16Array(HILL.n * HILL.m * 4), HILL.n, HILL.m, THREE.RGBAFormat, THREE.HalfFloatType);
 hillMap.minFilter = hillMap.magFilter = THREE.LinearFilter; hillMap.clone = () => hillMap;     // three copies its uniforms for each material: all must share this one
 const hillsOn = new THREE.Vector2(1, 0); hillsOn.clone = () => hillsOn;
 // Small plants and stones shrink into the ground at the end of their range instead of vanishing: how far, for small things and for large.
@@ -29,7 +29,7 @@ THREE.ShaderChunk.hills = `
   vec3 hillAt(vec3 w) {                                // height, climb along x, climb along z
     if (modelMatrix[0][3] > 5e-7) return vec3(modelMatrix[1][3] * 1e6, 0.0, 0.0);     // lifted whole: see below
     if (uHills.x < .5 || w.y < -5.0) return vec3(0.0);
-    return textureLod(tHills, (w.xz - vec2(${HILL.x.toFixed(1)}, ${HILL.z.toFixed(1)})) / ${(HILL.n * HILL.step).toFixed(1)}, 0.0).xyz;
+    return textureLod(tHills, (w.xz - vec2(${HILL.x.toFixed(1)}, ${HILL.z.toFixed(1)})) / vec2(${(HILL.n * HILL.step).toFixed(1)}, ${(HILL.m * HILL.step).toFixed(1)}), 0.0).xyz;
   }`;
 const LEAN = 'vNormal = normalize(vNormal - (viewMatrix * vec4(hill.y, 0.0, hill.z, 0.0)).xyz * max(0.0, dot(vNormal, viewMatrix[1].xyz)));';   // slopes catch the light
 {

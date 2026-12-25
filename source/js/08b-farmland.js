@@ -38,7 +38,7 @@ aside(2024, () => {
   fieldKits.cabbage = [kit([cabbage, plantMat], patch, c => c.setScalar(between(.8, 1.1)))];
 
   const grow = (x0, x1, z0, z1, lakeside) => { for (let x = x0 + 4; x < x1; x += 8) for (let z = z0 + 4; z < z1; z += 8) {
-    if (lakeside === (within(SHIRE, x, z) || within(NOOK, x, z)) || oldLand(x, z) || !inLand(x, z) || nearPeak(x, z, -8)) continue;
+    if (lakeside === (within(SHIRE, x, z) || within(NOOK, x, z)) || oldLand(x, z) || !inOld(x, z) || nearPeak(x, z, -8)) continue;
     const f = inField(x, z), kind = f && f[4], n = Math.floor(rand() * 4), spin = Math.floor(rand() * 4);
     if (f && fieldKits[kind]) { const k = fieldKits[kind]; lay(k[n % k.length], x, z, rand() < .5 ? 0 : 2); chunks[chunks.length - 1].userData.crop = true; continue; }
     if (kind === 'plough' || (inArena(x, z, -4) && z < ARENA.near)) continue;
@@ -87,7 +87,7 @@ aside(2024, () => {
   for (const [x, z] of [[97, 27.4 + 14.4], [104.4, 42], [104.5, -63.4], [95.4, -63], [62, -98], [118.2, 57.4]]) { stacks.push(matrix(V(x, 0, z), rand() * 6, between(.85, 1.1))); solids.push([x, z, 1.5]); }
   scattered(stook, straw, stooks, true); scattered(stack, straw, stacks, true);
   const rail = merge([[-1, 0], [0, 0]].map(([x]) => paint(new THREE.BoxGeometry(.1, 1.1, .1).translate(x, .55, 0), 0x6b4c31)).concat([.42, .85].map((y, i) => paint(new THREE.BoxGeometry(2.1, .08, .06).rotateZ(i ? .02 : -.02).translate(0, y, .05), i ? 0x7d5a3a : 0x70502f))));
-  const fence = (x, z0, z1, gate) => { for (let z = z0 + 1; z < z1; z += 2) { if (Math.abs(z - gate) < 1.6) continue; rails.push(matrix(V(x, 0, z), Math.PI / 2 + between(-.03, .03))); for (const e of [-.75, 0, .75]) solids.push([x, z + e, .28]); } };
+  const fence = (x, z0, z1, gate) => { for (let z = z0 + 1; z < z1; z += 2) { if (Math.abs(z - gate) < 1.6) continue; rails.push(matrix(V(x, 0, z), Math.PI / 2 + between(-.03, .03))); for (const e of [-.75, 0, .75]) solids.push(Object.assign([x, z + e, .28], { low: true }));      /* hook: horses (low: a horse can jump it) */ } };
   for (const [x0, z0, x1, z1] of FIELDS) { if (x0 < -84) { fence(x0 - .2, z0, z1, 999); fence(x1 + .2, z0, z1, (z0 + z1) / 2); } if (x1 === 108) fence(108.2, z0, z1, (z0 + z1) / 2); if (x0 === 116) fence(115.8, z0, z1, (z0 + z1) / 2); }
   scattered(rail, new THREE.MeshLambertMaterial({ vertexColors: true }), rails, true);
 });

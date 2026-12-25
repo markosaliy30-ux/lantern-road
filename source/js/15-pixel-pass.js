@@ -96,6 +96,7 @@ function draw() {
   // World pass, including everyone's shadows.
   mereDraw();                                          // hook: mere (what the cave's ponds reflect)
   deepDraw();                                          // hook: vale-water
+  riverDraw();                                         // hook: land (wading)
   if (nukeShow.on) nukeShow.made.draw(nukeShow.t);     // hook: nuke
   camera.layers.set(mine.cave && !nukeCamera() ? 2 : 0);                // hook: mere (the cave is on a layer of its own; !nukeCamera(): hook: nuke)
   renderer.shadowMap.autoUpdate = false;

@@ -16,7 +16,7 @@ const soleHeight = p => p >= 0 ? ANKLE * Math.cos(p) + BALL * Math.sin(p) : ANKL
 // Keeps count of where in a jump somebody is. Runs once a frame, before the pose is made.
 function hopStep(a, dt, cadence) {
   const h = a.hop ||= { up: false, t: 9, left: 0, w: 0, push: 0, down: 0, dip: 0, dipV: 0, lead: 0, side: 1, go: 0, big: 0, tall: 1, wild: 0, steer: false, hit: 0, chosen: false, redo: false, body: [0, 0, 0, 0] };
-  const other = a.swim || a.fly || a.fall || a.dead || a.down > 0 || a.move === 'roll', size = a.size || 1, up = a.y > 0 && !other, pull = pullOf(a), ready = a.spring && !other ? a.spring : null;
+  const other = a.swim || a.fly || a.fall && a.fall.stage !== 'leap' || a.dead || a.down > 0 || a.move === 'roll', size = a.size || 1, up = a.y > 0 && !other, pull = pullOf(a), ready = a.spring && !other ? a.spring : null;
   if ((ready || up && !h.up) && !h.chosen) {           // push off with whichever foot is on the ground, or has just left it
     const c = ((a.phase / (Math.PI * 2) + cadence * (ready ? CROUCH + .02 : .02)) % 1 + 1) % 1;
     h.chosen = true; h.lead = a.speed < .3 ? 1 - h.lead : c > .08 && c < .58 ? 1 : 0; h.redo = h.w > 0; h.big = ready ? 1 : 0;

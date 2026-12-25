@@ -119,6 +119,7 @@ function updatePrompt() {
     else if (graves.some(g => Math.hypot(g.x - hero.x, g.z - hero.z) < 2.2)) text = 'Kneel';
     else if (touching && !hero.drawn && npcs.some(n => free(n) && together(n, hero) && Math.hypot(n.x - hero.x, n.z - hero.z) < 2.6)) text = 'Greet';
   }
+  if (mine.mount && text) text = rideWords();          // hook: horses
   if (seat?.throne && !menu) text = throneWords();     // hook: boss
   if (text === prompted) return;
   prompted = text; $('prompt').hidden = !text; $('prompt').textContent = ''; if (!touching) { const b = document.createElement('b'); b.textContent = 'T'; $('prompt').append(b); } $('prompt').append(text);

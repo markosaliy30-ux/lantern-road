@@ -120,7 +120,7 @@ const grendel = (() => {
 })();
 
 // ----- Finding his way under the lake -----
-const ROUND = [3, 1, 0, 2, 0], roomGap = (i, x, z) => Math.hypot(x - CAVE.rooms[i].x, z - CAVE.rooms[i].z) - CAVE.rooms[i].r;
+const ROUND = [3, 1, 0, 2, 0], ROUND_DOWN = [3, 1, BRINK, BLACK_HALL, HER_ROOM, BLACK_HALL, 14, BLACK_HALL, BRINK, 1, 0], hisRound = g => g.goesDown ? ROUND_DOWN : ROUND, roomGap = (i, x, z) => Math.hypot(x - CAVE.rooms[i].x, z - CAVE.rooms[i].z) - CAVE.rooms[i].r;
 const roomAt = (x, z) => { let best = 0, least = Infinity; CAVE.rooms.forEach((q, i) => { const d = roomGap(i, x, z); if (d < least) { least = d; best = i; } }); return best; };
 const TIGHT = 4;                                       // the foot of the stair: too narrow for him. Safe there
 const NEXT = CAVE.rooms.map((_, from) => {             // from each room, the first room on the shortest way to every other
@@ -128,22 +128,27 @@ const NEXT = CAVE.rooms.map((_, from) => {             // from each room, the fi
   while (open.length) { open.sort((a, b) => cost[a] - cost[b]); const i = open.shift(); for (const [a, b] of CAVE.ways) { if (a !== i && b !== i) continue; const j = a === i ? b : a, c = cost[i] + Math.hypot(CAVE.rooms[i].x - CAVE.rooms[j].x, CAVE.rooms[i].z - CAVE.rooms[j].z); if (c < cost[j]) { cost[j] = c; first[j] = i === from ? j : first[i]; open.push(j); } } }
   return first;
 });
-const caveClear = (a, b, room = .25) => { const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d / 1.2); for (let i = 1; i < n - (room > .5 ? 1 : 0); i++) if (caveGap(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n) > -room) return false; return true; };
+const hisGap = (g, x, z) => caveGap(x, z, (g.base ?? CAVE.y) < -52, true);      // where he fits, on the level he is on
+const caveClear = (a, b, room = .25) => { const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d / 1.2); for (let i = 1; i < n - (room > .5 ? 1 : 0); i++) { const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n; if ((room > .5 ? hisGap(a, x, z) : caveGap(x, z)) > -room) return false; } return true; };
 // Pillars of rock and big crystals: he walks round them, and cannot see through them.
-const pillars = () => typeof caveSolids === 'undefined' ? [] : caveSolids;
+let hisPillars = [], pillarsOf = -1; const pillars = () => { if (pillarsOf !== caveSolids.length) { pillarsOf = caveSolids.length; hisPillars = [[NETHER_CHAPEL.x, NETHER_CHAPEL.z, 5.4], ...caveSolids.filter(q => q[1] < NETHER.z || q[2] > .5)]; } return hisPillars; };      // down below he steps over small things, and the drowned chapel is one thing to him: he goes round it, never in
 const screened = (a, b) => { const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1; for (const [x, z, r] of pillars()) { if (r < .8) continue; const k = ((x - a.x) * dx + (z - a.z) * dz) / d; if (k > .4 && k < d - .3 && Math.abs((x - a.x) * dz - (z - a.z) * dx) / d < r - .3) return true; } return false; };
 function roundPillars(g, vx, vz) {
   const s = Math.hypot(vx, vz); if (s < .01) return [vx, vz]; const ux = vx / s, uz = vz / s; let turn = 0;
-  for (const [x, z, r] of pillars()) { const dx = x - g.x, dz = z - g.z, k = dx * ux + dz * uz, off = dx * uz - dz * ux, wide = r + .75; if (k > -.2 && k < wide + 1.6 && Math.abs(off) < wide) { const w = (1 - Math.abs(off) / wide) * (1 - k / (wide + 1.6)) * 2.2; if (w > Math.abs(turn)) turn = w * (off > 0 ? -1 : 1); } }
+  for (const [x, z, r] of pillars()) { const dx = x - g.x, dz = z - g.z, k = dx * ux + dz * uz, off = dx * uz - dz * ux, wide = r + .75; if (k > -.2 && k < wide + 1.6 && Math.abs(off) < wide) { const w = (1 - Math.abs(off) / wide) * (1 - k / (wide + 1.6)) * 2.2; if (w > Math.abs(turn)) turn = w * (off > 0 ? -1 : 1); } if (k > 0 && dx * dx + dz * dz < (r + .55) ** 2) { if (g.duckFrom !== x) { g.duckFrom = x; g.duck = off > 0 ? -1 : 1; } turn = g.duck * (1.66 - Math.atan2(off * -g.duck, k)); break; } }
   const c = Math.cos(turn), n = Math.sin(turn); return [(ux * c + uz * n) * s, (uz * c - ux * n) * s];
 }
+// The room he stands in, counting only those on his level: the foot of the falls lies right under the brink.
+const roomOn = (x, z, y = caveFloor(x, z)) => { const up = y > -64.5 || x > -240 && z < 160 && onLine(NETHER_STAIR, x, z, 1.7).gap < .3 && ON.far < 81; let best = 0, least = Infinity; CAVE.rooms.forEach((q, i) => { if (y < -52 && q.brink || up && q.low) return; const d = roomGap(i, x, z); if (d < least) { least = d; best = i; } }); 
+  if (least > .5) { let gap = 1e9; for (const [i, j, w] of CAVE.ways) { const a = CAVE.rooms[i], b = CAVE.rooms[j]; if (y < -52 && (a.brink || b.brink) || up && a.low) continue; const d = segGap(a, b, x, z, w); if (d < gap) { gap = d; best = up && b.low || roomGap(i, x, z) < roomGap(j, x, z) ? i : j; } } }      // between two rooms: the nearer end of that passage
+  return best; };
 function caveWay(g, x, z) {                            // where to walk next to get to x, z
   if (caveClear(g, { x, z }, .82)) return [x, z];
-  const i = roomAt(g.x, g.z), j = roomAt(x, z), next = i === j ? i : NEXT[i][j], q = CAVE.rooms[i], r = CAVE.rooms[next]; if (i === j) return [q.x, q.z];
+  const i = roomOn(g.x, g.z, g.base), j = roomOn(x, z), next = i === j ? i : NEXT[i][j], q = CAVE.rooms[i], r = CAVE.rooms[next]; if (i === j) return [q.x, q.z];
   const d = Math.hypot(r.x - q.x, r.z - q.z), ux = (r.x - q.x) / d, uz = (r.z - q.z) / d, along = (g.x - q.x) * ux + (g.z - q.z) * uz, off = Math.abs((g.x - q.x) * uz - (g.z - q.z) * ux);
   return along > q.r - 3 && off < 1.4 || off < .6 && along > 0 ? [r.x, r.z] : [q.x + ux * (q.r - 1), q.z + uz * (q.r - 1)];      // to the mouth of the passage, then through it
 }
-function caveWalls(a, room = .8) { for (const [x, z, r] of pillars()) { const dx = a.x - x, dz = a.z - z, m = r + .4, d = Math.hypot(dx, dz); if (d < m && d > .001) { a.x = x + dx / d * m; a.z = z + dz / d * m; } } for (let k = 0; k < 3; k++) { const d = caveGap(a.x, a.z) + room; if (d <= 0) return; const e = .1, gx = caveGap(a.x + e, a.z) - caveGap(a.x - e, a.z), gz = caveGap(a.x, a.z + e) - caveGap(a.x, a.z - e), l = Math.hypot(gx, gz) || 1; a.x -= gx / l * d; a.z -= gz / l * d; } }
+function caveWalls(a, room = .8) { for (const [x, z, r] of pillars()) { const dx = a.x - x, dz = a.z - z, m = r + .4, d = Math.hypot(dx, dz); if (d < m && d > .001) { a.x = x + dx / d * m; a.z = z + dz / d * m; } } for (let k = 0; k < 3; k++) { const d = hisGap(a, a.x, a.z) + room; if (d <= 0) return; const e = .1, gx = hisGap(a, a.x + e, a.z) - hisGap(a, a.x - e, a.z), gz = hisGap(a, a.x, a.z + e) - hisGap(a, a.x, a.z - e), l = Math.hypot(gx, gz) || 1; a.x -= gx / l * d; a.z -= gz / l * d; } }
 function offShore(a, room) { const d = room - lakeGap(a.x, a.z); if (d <= 0) return; const e = .2, gx = lakeGap(a.x + e, a.z) - lakeGap(a.x - e, a.z), gz = lakeGap(a.x, a.z + e) - lakeGap(a.x, a.z - e), l = Math.hypot(gx, gz) || 1; a.x += gx / l * d; a.z += gz / l * d; }
 const bankPoint = (q, out) => { let r = 20; while (lakeGap(LAKE.x + Math.sin(q) * r, LAKE.z + Math.cos(q) * r) < out && r < 90) r += .5; return [LAKE.x + Math.sin(q) * r, LAKE.z + Math.cos(q) * r]; };
 
@@ -183,7 +188,7 @@ function thinkGrendel(g, dt) {
   g.gone = false; g.st += dt; g.cool -= dt; g.poise = Math.min(100, g.poise + dt * 4);
   const near = deepCompany(g), dark = day.dark > .75;
   // Nobody down there with him, or nobody within sight of the shore: he keeps his hours, unseen.
-  const alone = !g.rampage && !near.some(a => Math.hypot(a.x - g.x, a.z - g.z) < (g.cave ? 200 : 120));
+  const alone = !g.rampage && !near.some(a => Math.hypot(a.x - g.x, a.z - g.z) < (g.cave ? 330 : 120));
   if (g.state === 'dive' && g.st > 1.7) {
     g.cave = !g.cave; g.inside = true; const q = g.cave ? null : Math.random() * 6.3, p = g.cave ? [CAVE.rooms[0].x, CAVE.rooms[0].z] : bankPoint(-F2 + (Math.random() - .5) * 3, 1.2);
     [g.x, g.z] = p; g.base = g.cave ? CAVE.y : 0; g.bankAt = Math.atan2(g.x - LAKE.x, g.z - LAKE.z); g.heading = g.cave ? Math.random() * 6 : g.bankAt; g.wary = 0; g.prey = null; g.goal = null; go(g, 'climb');
@@ -191,13 +196,15 @@ function thinkGrendel(g, dt) {
   if (alone) {
     g.inside = true; g.hp = Math.min(g.max, g.hp + dt * 25); g.wary = 0; g.prey = null; g.vx = g.vz = g.speed = 0; g.angry = false;
     // Unseen, he is asleep in his bed: whoever comes down into the cave finds him there. Only by night, with somebody about by the lake and nobody below, does he go up.
-    const all = company(), abroad = dark && !all.some(a => a.cave) && all.some(a => !a.dead && !a.tower && Math.hypot(a.x - LAKE.x, a.z - LAKE.z) < 170);
+    const all = company(), abroad = dark && !all.some(a => a.cave && a.z > -400) && all.some(a => !a.dead && !a.tower && Math.hypot(a.x - LAKE.x, a.z - LAKE.z) < 170);
     g.away = abroad && g.cave ? (g.away || 0) + dt : 0;
     if (g.away > 8) { g.away = 0; g.st = 9; g.state = 'dive'; }
     else if (!abroad && !(g.cave && g.state === 'sleep')) { g.cave = true; g.base = CAVE.y; g.x = BED[0]; g.z = BED[1]; g.heading = .6; g.goal = null; g.stop = 0; go(g, 'sleep'); }
     if (g.state === 'sleep') g.rest = Math.max(g.rest, 240);
     return;
   }
+  // The falls carry up: with somebody at the bottom he does not sleep long, and goes down to see.
+  if (g.cave && g.state === 'sleep' && near.some(a => (a.base || 0) < -52)) { g.goesDown = true; g.rest = Math.min(g.rest, 70); }
   g.inside = false;
   if (g.rampage) { const q = quarry(g, dt); if (q !== g.prey) g.lost = 0; g.prey = q; }
   else if (!g.prey || g.prey.dead || !!g.prey.cave !== g.cave || !near.includes(g.prey) && oneOfUs(g.prey)) { if (g.prey) { g.prey = null; if (engaged(g)) go(g, 'search'); } }
@@ -228,11 +235,11 @@ function grendelActs(g, dt, near, dark) {
       if (!g.goal || Math.hypot(g.goal[0] - g.x, g.goal[1] - g.z) < 1.4) {
         if (g.goal && Math.random() < .45 && g.st > 3) { g.goal = null; go(g, 'listen'); }
         else if (g.cave && dark) { if (roomGap(0, g.x, g.z) < -11) { go(g, 'dive'); g.goal = null; } else g.goal = [CAVE.rooms[0].x, CAVE.rooms[0].z]; }
-        else if (g.cave) { g.stop = (g.stop + 1) % ROUND.length; const q = CAVE.rooms[ROUND[g.stop]], a = Math.random() * 6.3; if (g.stop === 0) { g.goal = null; g.rest = 90 + Math.random() * 60; if (Math.hypot(BED[0] - g.x, BED[1] - g.z) > 2.2) { g.goal = [...BED]; g.stop = ROUND.length - 1; g.tired = true; } } else g.goal = [q.x + Math.sin(a) * q.r * .55, q.z + Math.cos(a) * q.r * .55]; if (g.tired && Math.hypot(BED[0] - g.x, BED[1] - g.z) < 2.2) { g.tired = false; g.stop = 0; g.goal = null; go(g, 'sleep'); } }
+        else if (g.cave) { if (g.stop === 0 && !g.tired) g.goesDown = near.some(a => (a.base || 0) < -52) || Math.random() < .3; const ways = hisRound(g); g.stop = (g.stop + 1) % ways.length; const q = CAVE.rooms[ways[g.stop]], a = Math.random() * 6.3; if (g.stop === 0) { g.goal = null; g.rest = 90 + Math.random() * 60; if (Math.hypot(BED[0] - g.x, BED[1] - g.z) > 2.2) { g.goal = [...BED]; g.stop = ways.length - 1; g.tired = true; } } else { g.goal = [q.x + Math.sin(a) * q.r * .55, q.z + Math.cos(a) * q.r * .55]; if (Math.hypot(g.goal[0] - NETHER_CHAPEL.x, g.goal[1] - NETHER_CHAPEL.z) < 9) g.goal[0] = 2 * q.x - g.goal[0]; } if (g.tired && Math.hypot(BED[0] - g.x, BED[1] - g.z) < 2.2) { g.tired = false; g.stop = 0; g.goal = null; go(g, 'sleep'); } }
         else if (day.dark < .5) { if (lakeGap(g.x, g.z) < 1.8) { go(g, 'dive'); g.goal = null; } else g.goal = bankPoint(Math.atan2(g.x - LAKE.x, g.z - LAKE.z), 1.1); }      // dawn: back into the water
         else { const now = Math.atan2(g.x - LAKE.x, g.z - LAKE.z), wide = Math.random() < .3 ? 14 + Math.random() * 10 : 2.5 + Math.random() * 4; g.way = g.way || 1; g.goal = bankPoint(now + g.way * (.2 + Math.random() * .4), wide); if (g.goal[0] > -186 || g.balked) { g.balked = false; g.way = -g.way; g.goal = bankPoint(now + g.way * .5, wide); } }
       }
-      if (g.goal) { to = g.goal; speed = g.cave && dark ? 1.7 : 1.3; if ((g.stuck = g.went < .25 ? (g.stuck || 0) + dt : 0) > 2.5) { g.goal = null; g.stuck = 0; g.balked = true; if (g.cave) g.stop += ROUND.length - 1; } }
+      if (g.goal) { to = g.goal; speed = g.cave && dark ? 1.7 : 1.3; if ((g.stuck = g.went < .25 ? (g.stuck || 0) + dt : 0) > 2.5) { g.goal = null; g.stuck = 0; g.balked = true; if (g.cave) g.stop = (g.stop + hisRound(g).length - 1) % hisRound(g).length; } }
     }
   } else if (s === 'listen') {                         // stands, sniffs, turns his head. Stay still and he lets it go
     if (sure) attack(); else if (g.wary > .62 && g.st > 1.1) go(g, 'seek'); else if (g.st > 4.2) { go(g, 'prowl'); g.wary = Math.min(g.wary, .2); }
@@ -244,11 +251,11 @@ function grendelActs(g, dt, near, dark) {
     if (!g.poke || Math.hypot(g.poke[0] - g.x, g.poke[1] - g.z) < .8 || g.st < dt * 1.5) { const a = Math.random() * 6.3; g.poke = [g.spot.x + Math.sin(a) * 4, g.spot.z + Math.cos(a) * 4]; } if (g.st % 3 > 1.4) { to = g.poke; speed = 1.4; }
   } else if (s === 'roar') { face = Math.atan2(g.spot.x - g.x, g.spot.z - g.z); if (hunts) face = Math.atan2(hero.x - g.x, hero.z - g.z); if (g.st > 1.55) go(g, 'charge'); }
   else if (s === 'charge') {
-    const at = g.rampage || g.lost < .8 ? hunts ? { x: hero.x, z: hero.z } : { x: mine.x, z: mine.z } : g.spot, safe = g.cave && roomAt(at.x, at.z) === TIGHT, out = !g.cave && !g.rampage && (hero.x > -158 || hero.swim);
+    const at = g.rampage || g.lost < .8 ? hunts ? { x: hero.x, z: hero.z } : { x: mine.x, z: mine.z } : g.spot, tightAt = g.cave ? roomOn(at.x, at.z) : 0, safe = g.cave && (tightAt === TIGHT || !!CAVE.rooms[tightAt].tight), out = !g.cave && !g.rampage && (hero.x > -158 || hero.swim);
     g.wind = clamp(g.wind + (g.wind < 0 ? dt * .9 : -dt), -3, 4.5); if (g.wind <= 0 && g.wind > -.1) g.wind = -2.6; else if (g.wind < 0 && g.wind > -.3) g.wind = 4.5;      // runs in bursts, then drops to a heavy trot
     speed = g.wind > 0 ? 6 : 4.1; to = [at.x, at.z]; turn = 6;
     if (g.rampage && !hunts) { speed = 1.6; if (Math.hypot(to[0] - g.x, to[1] - g.z) < 9) speed = 0; }
-    else if (safe && roomGap(TIGHT, g.x, g.z) < 9 || out && (hero.swim ? lakeGap(g.x, g.z) < 2 : g.x > -165)) { if (g.barred) { g.barred = false; g.prey = null; g.wary = .1; g.calmFor = 4; g.goal = null; go(g, 'search'); } else { g.barred = true; go(g, 'roar'); } }      // too narrow, too deep or too far: he can only roar
+    else if (safe && (roomGap(tightAt, g.x, g.z) < 9 || g.st > 3 && g.went < .3) || out && (hero.swim ? lakeGap(g.x, g.z) < 2 : g.x > -165)) { if (g.barred) { g.barred = false; g.prey = null; g.wary = .1; g.calmFor = 4; g.goal = null; go(g, 'search'); } else { g.barred = true; go(g, 'roar'); } }      // too narrow, too deep or too far: he can only roar
     else if (!g.rampage && (g.lost > 3.2 && Math.hypot(to[0] - g.x, to[1] - g.z) < 2 || g.lost > 9)) { g.prey = null; g.wary = .55; go(g, 'search'); }
     else if (hunts && d < 2.9 && g.cool <= 0 && together(g, hero)) { g.side = -g.side; g.hitDone = false; go(g, !hero.fly && Math.random() < .32 ? 'grab' : 'swipe'); }
     if (hunts && d < 1.7) { speed = 0; face = Math.atan2(hero.x - g.x, hero.z - g.z); }
@@ -272,7 +279,7 @@ function grendelActs(g, dt, near, dark) {
   if (face !== null) turnTo(g, face, dt * turn * (s === 'prowl' || s === 'seek' || s === 'search' ? .5 : 1));
   // He is heavy: he runs where he is pointed, and swings wide on the corners.
   const k = Math.min(1, dt * (speed > 3 ? 3.2 : 4)), align = to && speed > 0 ? .35 + .65 * Math.max(0, Math.cos(angleGap(Math.atan2(vx, vz), g.heading))) : 1; g.vx += (vx * align - g.vx) * k; g.vz += (vz * align - g.vz) * k; g.x += g.vx * dt; g.z += g.vz * dt; g.speed = Math.hypot(g.vx, g.vz);
-  const px = g.x - g.vx * dt, pz = g.z - g.vz * dt; fall(g, dt); slide(g, dt); if (g.cave) { caveWalls(g); g.base = caveFloor(g.x, g.z); } else { collide(g); if (g.state !== 'dive') offShore(g, .9); }
+  const px = g.x - g.vx * dt, pz = g.z - g.vz * dt; fall(g, dt); slide(g, dt); if (g.cave) { caveWalls(g); const bed = caveFloor(g.x, g.z); g.base = g.z > NETHER.z && bed < NETHER.top - 1.5 && g.base < -52 ? NETHER.top - 1.5 : bed; } else { collide(g); if (g.state !== 'dive') offShore(g, .9); }
   g.went = (g.went || 0) + (Math.hypot(g.x - px, g.z - pz) / Math.max(dt, 1e-4) - (g.went || 0)) * Math.min(1, dt * 3);
 }
 

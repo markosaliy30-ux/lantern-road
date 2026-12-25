@@ -13,8 +13,8 @@
   const around = sides.reduce((n, s) => n + s.l, 0) / 1.6; let gone = 0;
   for (let side = 0; side < sides.length; side++) {
     const { p: P, q: T, l } = sides[side], N = Math.round(l / 2.8), o0 = push(side), o1 = push(side + 1), start = gone; gone += l / 1.6;
-    const nick = (x, z) => x < -298 ? smooth(Math.abs(z + 36), 3.4, 11) : 1;      // the way into the gorge is cut through them
-    const place = (i, k) => { const p = rough(i, k), n = nick(p.x, p.z); if (n < 1) p.y = p.y * n - .5 * (1 - n); if (i === 8 && p.x < -312) p.y = -1.2; return p; };      // their backs, seen from the gorge, come down to the ground
+    const nick = (x, z) => x < -298 ? smooth(Math.abs(z + 36), 3.4, 11) : x > 130 ? smooth(Math.abs(z + 8), 5.5, 17) : 1;      // the ways into the gorge and into the east country are cut through them
+    const place = (i, k) => { const p = rough(i, k), n = nick(p.x, p.z); if (n < 1) p.y = p.y * n - .5 * (1 - n); if (i === 8 && (p.x < -312 || p.x > 146 || p.z < -272)) p.y = -1.2; return p; };      // their backs, seen from the gorge, come down to the ground
     const rough = (i, k) => {                          // ring i, step k along this side
       const t = k / N, low = (c, o) => { const near = Math.abs(c[1] + 64) < 5; return [c[0] + o[0] * (near && c[0] === SHIRE.x0 ? 4.6 * i / 8 : OUT[i]), c[1] + o[1] * (near && c[0] !== MERE.x0 ? 4.6 * i / 8 : OUT[i])]; }, [x0, z0] = low(P, o0), [x1, z1] = low(T, o1), tall = Math.max(P[0], T[0]) < -80 || Math.max(P[1], T[1]) < -100 ? 1.35 : 1;
       const h = height(i, (start + t * l / 1.6) % around), x = x0 + (x1 - x0) * t; let z = z0 + (z1 - z0) * t;
@@ -39,7 +39,7 @@
     for (let n = 0; n < l * 1.35; n++) {                    // woods on the slopes
       const i = 1 + Math.floor(rand() * 6), k = Math.floor(rand() * N), t = rand(), s = rand();
       const p = place(i, k).lerp(place(i, k + 1), t).lerp(place(i + 1, k).lerp(place(i + 1, k + 1), t), s);
-      const kind = rand() < .6 ? firs : oaks, m = matrix(p.add(V(0, -.2, 0)), rand() * 6, between(.7, 1.35)); if (p.x > -298 || Math.abs(p.z + 36) > 8) kind.push(m);
+      const kind = rand() < .6 ? firs : oaks, m = matrix(p.add(V(0, -.2, 0)), rand() * 6, between(.7, 1.35)); if ((p.x > -298 || Math.abs(p.z + 36) > 8) && (p.x < 130 || Math.abs(p.z + 8) > 11)) kind.push(m);
     }
   }
   // Woods on the slopes: ragged firs and lumpy crowns, light enough to draw by the hundred.
@@ -66,7 +66,7 @@ const beyond = (() => {
   const g = new THREE.PlaneGeometry(2200, 2200, 88, 88).rotateX(-Math.PI / 2).translate(-70, 0, -90), p = g.attributes.position, c = [], a = new THREE.Color(0x4f7030), b = new THREE.Color(0x7d8445), d = new THREE.Color(0x2c4a24), t = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i), n = Math.sin(x * .013 + z * .007) + Math.sin(z * .017 - x * .006 + 2) * .8 + Math.sin(x * .031 + z * .027) * .4;
-    p.setY(i, inLand(x, z, -52) || x < -300 && Math.hypot(x + 600, z + 60) < 430 ? -14 : 3 + n * 9); t.copy(a).lerp(b, smooth(Math.sin(x * .05 + z * .03) + Math.sin(z * .06), .4, 1.2)).lerp(d, smooth(Math.sin(x * .041 - z * .037) + Math.sin(x * .02 + 4), .3, 1)); c.push(t.r, t.g, t.b);
+    p.setY(i, inLand(x, z, -52) || x > 100 && x < 990 && z > -680 && z < 420 || z < -290 && z > -680 && x > -330 && x < 990 || x < -300 && Math.hypot(x + 600, z + 60) < 430 ? -14 : 3 + n * 9); t.copy(a).lerp(b, smooth(Math.sin(x * .05 + z * .03) + Math.sin(z * .06), .4, 1.2)).lerp(d, smooth(Math.sin(x * .041 - z * .037) + Math.sin(x * .02 + 4), .3, 1)); c.push(t.r, t.g, t.b);
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals();
   const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); m.visible = false; scene.add(m); return m;

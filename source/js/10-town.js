@@ -1,6 +1,6 @@
 // ---------- The town ----------
 let townMaterials;                                   // shared with the interiors
-const HOUSES = [];
+const HOUSES = [], KIT = {};                         // KIT: the tools this file builds with, for the towns of the east (files called 10-*.js after this one)
 // The outside of the house the player is in dissolves so the room can be seen. Every piece of a house
 // carries that house's number, and the shader leaves out the one that is open.
 const openHouse = { value: 0 }, openness = { value: 0 };
@@ -40,6 +40,17 @@ let houseTag = 0;
     leaf: new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaTest: .4, map: leafTexture(['#33561f', '#45702a', '#5d8a35', '#7a9a3c'], 'birch') }),
     dirt: std(tex('#6b5639', g => speck(g, 1400, ['rgba(40,28,15,.35)', 'rgba(180,155,110,.3)', 'rgba(90,100,50,.25)']), 14, 10))
   };
+  // Other roofs, for style.roof (hook: mill): straw thatch, and plain slates that take any colour.
+  aside(4410, () => {
+    M.thatch = std(tex('#b39a62', g => {               // combed straw, running from the ridge down to the eaves
+      for (let i = 0; i < 520; i++) { const x = rand() * 128, y = rand() * 128, l = between(14, 46); g.strokeStyle = ['rgba(70,52,26,.42)', 'rgba(238,214,150,.34)', 'rgba(150,118,62,.5)', 'rgba(96,84,52,.34)'][i % 4]; g.lineWidth = between(.7, 1.8); g.beginPath(); g.moveTo(x, y); g.lineTo(x + between(-2.5, 2.5), y + l); g.stroke(); }
+      speck(g, 90, ['rgba(96,112,48,.3)', 'rgba(50,38,18,.4)'], 3, 4);
+    }));
+    M.slate = std(tex('#c9c7c2', g => {
+      for (let x = 0; x < 128; x += 16) { const l = between(168, 226); g.fillStyle = `rgb(${l},${l},${l - 3})`; g.fillRect(x, 0, 15, 128); g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(x + 2, 0, 3, 128); g.fillStyle = 'rgba(20,20,24,.55)'; g.fillRect(x + 15, 0, 1, 128); }
+      speck(g, 240, ['rgba(30,30,34,.22)', 'rgba(120,135,70,.32)', 'rgba(255,255,255,.2)'], 3, 5);
+    }));
+  });
   townMaterials = M;
   for (const [name, m] of Object.entries(M)) if (name !== 'dirt') {
     m.vertexColors = true;
@@ -72,12 +83,41 @@ let houseTag = 0;
   };
 
   const chimneys = [];
-  // A timber-framed house. It faces +z before being turned toward the square.
+  // A roof of straw, thick and round: one soft skin from eave to eave with a cut edge, a stitched cap along the ridge. For a house W wide and D deep whose walls end at `top`.
+  function thatch(W, D, top, rise, over = .42, color = 0xffffff) {
+    const nx = 22, prof = [], hd = D / 2, k = rise / hd, T = .36, c = new THREE.Color(), mossy = rand() * 9, L = W + 1.1;
+    const line = t => { const z = t * (hd + over), y = top + rise - Math.abs(z) * k; return [z, y - .07 * Math.sin(Math.min(1, Math.abs(t)) * Math.PI)]; };     // the under side: straight, a little hollow
+    for (let i = 0; i <= 14; i++) { const t = i / 7 - 1, [z, y] = line(t), n = Math.hypot(1, k), e = Math.sign(t); prof.push([z + e * T * k / n * (Math.abs(t) > .1 ? .7 : 0), y + T / n * (Math.abs(t) < .1 ? 1.35 : 1.1), Math.abs(t)]); }
+    const under = [line(1), line(.72), line(0), line(-.72), line(-1)], ring = [...prof, ...under.map(([z, y]) => [z, y, 2])], n = ring.length, pos = [], col = [], uv = [], idx = [];
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= n; j++) {
+      const [z, y, t] = ring[j % n], u = i / nx, x = (u - .5) * L, end = Math.abs(u - .5) * 2, wave = Math.sin(x * 1.3 + mossy) * .035 + Math.sin(x * 3.1 + z * 2 + mossy) * .018, brow = t > .7 ? .13 * (Math.exp(-(((Math.abs(x) - W * .31) / .55) ** 2)) + Math.exp(-((x / .75) ** 2))) * (t < .9 ? .4 : 1) : 0;      // the eaves lift a little over the windows and the door
+      pos.push(x + (t < 2 ? (i === 0 ? -.05 : i === nx ? .05 : 0) * (1 - t) : 0), y + (t < 2 ? wave : 0) + brow - Math.cos(x / L * 3) * .05, z);
+      const moss = t < 2 ? smooth(Math.sin(x * .9 + mossy * 3) + Math.sin(z * 1.7 + x * .6 + mossy) + t * .9, .9, 2.2) * .5 : 0, l = t === 2 ? .42 : (.8 + .2 * Math.sin(x * 2.3 + z * 3.7 + mossy) * .5 + .12 * (1 - t)) * (j === 0 || j === 14 ? .8 : 1);
+      c.set(color).lerp(new THREE.Color(0x8f9a58), moss).multiplyScalar(l); col.push(c.r, c.g, c.b); uv.push(x * .55, j <= 14 ? j * .32 : j * .2);
+    }
+    for (let i = 0; i < nx; i++) for (let j = 0; j < n; j++) { const a = i * (n + 1) + j, b = a + n + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    for (const i of [0, nx]) {                         // the cut ends at both gables: between the straw's top and under side
+      const at = j => i * (n + 1) + j, f = pos.length / 3; for (let j = 0; j < n; j++) { const p = at(j); pos.push(pos[p * 3], pos[p * 3 + 1], pos[p * 3 + 2]); col.push(.52, .47, .36); uv.push(pos[p * 3 + 2] * .9, pos[p * 3 + 1] * .1); }
+      const low = [19, 18, 18, 18, 17, 17, 17, 17, 17, 17, 17, 16, 16, 16, 15];      // for each point of the top edge, the point of the under edge below it
+      for (let j = 0; j < 14; j++) { const q = [f + j, f + j + 1, f + low[j], f + low[j + 1]]; const tri = !i ? [q[0], q[2], q[1], q[1], q[2], q[3]] : [q[0], q[1], q[2], q[1], q[3], q[2]]; idx.push(...tri); }
+    }
+    let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); put('thatch', g);
+    // The cap over the ridge, its lower edge cut in points, held down with hazel rods.
+    const m = Math.max(6, Math.round(L / .62)), P = [], C = [], U = [], q = T / Math.hypot(1, k), S = q * (1.1 + k * k * .7), at = (x, s, d, up) => [x, top + rise + (d < .1 ? S - .24 : S - d * k) - .05 * Math.cos(x / L * 3) + up + Math.sin(x * 1.3 + mossy) * .035, s * d];
+    for (const s of [-1, 1]) for (let i = 0; i < m; i++) {
+      const x0 = (i / m - .5) * (L + .1), x1 = ((i + 1) / m - .5) * (L + .1), xm = (x0 + x1) / 2, a = at(x0, s, 0, .1), b = at(x1, s, 0, .1), c0 = at(x0, s, .32, .1), c1 = at(x1, s, .32, .1), d0 = at(x0, s, .56, .1), d1 = at(x1, s, .56, .1), e = at(xm, s, .84, .1), e2 = at(xm, s, .82, -.06), d2 = at(x0, s, .54, -.06), d3 = at(x1, s, .54, -.06);
+      const tri = (...l) => { if (s < 0) l.reverse(); for (const v of l) { P.push(...v); const k2 = v === e2 || v === d2 || v === d3 ? .45 : v === e ? .8 : v === a || v === b ? 1.08 : .94; c.set(color).multiplyScalar(k2); C.push(c.r, c.g, c.b); U.push(v[0] * .5, v[2] * .6); } };
+      tri(a, c0, b); tri(b, c0, c1); tri(c0, d0, c1); tri(c1, d0, d1); tri(d0, e, d1); if (i === 0) for (const v of [[a, d0, d2], [a, c0, d0]]) tri(...v); if (i === m - 1) for (const v of [[b, d3, d1], [b, d1, c1]]) tri(...v); tri(d0, d2, e); tri(e, d2, e2); tri(e, e2, d1); tri(d1, e2, d3);
+    }
+    g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); put('thatch', g);
+    for (const s of [-1, 1]) { for (const d of [.3, .62]) { const y = at(0, s, d, .1); box('wood', L * .98, .035, .035, 0, y[1], y[2], 0, 0, 0xb89a68); } }
+  }
+  // A timber-framed house. It faces +z before being turned toward the square. style.roof: 'thatch', or a colour for slates; red tiles if nothing is said.
   function house(x, z, turn, w, d, storeys, name, style) {
-    const { wall = 0xffffff, paintwork = 0x5a7a6a, ivy = false, sign = null } = style;
+    const { wall = 0xffffff, paintwork = 0x5a7a6a, ivy = false, sign = null, roof = null, stone = false, boards = false, pitch = .56 } = style, face = stone ? 'stone' : boards ? 'wood' : 'plaster', tiles = roof === 'thatch' ? 'thatch' : roof === null ? 'roof' : 'slate', clay = k => roof === null || tiles === 'thatch' ? k : k.multiply(new THREE.Color(roof));      // hook: mill (roof), timber (stone, boards: what the walls are made of; pitch: how steep the roof is)
     district = name; houseTag = HOUSES.length + 1;
     frame = matrix(V(x, 0, z), turn);
-    const floor = 2.35, h = storeys * floor, top = .5 + h, out = storeys > 1 ? .3 : 0;   // upper floors lean out over the street
+    const floor = 2.35, h = storeys * floor, top = .5 + h, out = storeys > 1 && !stone ? .3 : 0;   // upper floors lean out over the street
     const beam = () => new THREE.Color().setScalar(between(.72, 1.05)), wob = k => between(-k, k);
     // The ground floor is hollow, with a real doorway in the front.
     const DOOR = .5, wing = w / 2 + .1 - DOOR;
@@ -85,12 +125,13 @@ let houseTag = 0;
     for (const e of [-1, 1]) { box('stone', .2, .55, d + .2, e * w / 2, .275, 0); box('stone', wing, .55, .2, e * (DOOR + wing / 2), .275, d / 2); }
     for (let s = 0; s < storeys; s++) {
       const o = s ? out : 0, W = w + o * .6, D = d + o * 2, y0 = .5 + s * floor, mid = y0 + floor / 2;
-      if (s) box('plaster', W, floor, D, 0, mid, 0, 0, 0, wall);
+      if (s) box(face, W, floor, D, 0, mid, 0, 0, 0, wall);
       else {
-        box('plaster', W, floor, .1, 0, mid, -D / 2 + .05, 0, 0, wall); box('plaster', DOOR * 2, .8, .1, 0, y0 + floor - .4, D / 2 - .05, 0, 0, wall);
-        for (const e of [-1, 1]) { box('plaster', .1, floor, D, e * (W / 2 - .05), mid, 0, 0, 0, wall); box('plaster', W / 2 - DOOR, floor, .1, e * (W / 4 + DOOR / 2), mid, D / 2 - .05, 0, 0, wall); }
+        box(face, W, floor, .1, 0, mid, -D / 2 + .05, 0, 0, wall); box(face, DOOR * 2, .8, .1, 0, y0 + floor - .4, D / 2 - .05, 0, 0, wall);
+        for (const e of [-1, 1]) { box(face, .1, floor, D, e * (W / 2 - .05), mid, 0, 0, 0, wall); box(face, W / 2 - DOOR, floor, .1, e * (W / 4 + DOOR / 2), mid, D / 2 - .05, 0, 0, wall); }
       }
-      for (const side of [-1, 1]) {                    // sills, plates and posts, none of them quite straight
+      if (stone) for (const a of [-1, 1]) for (const b of [-1, 1]) for (let i = 0; i < 5; i++) { const l = between(.9, 1.15) * 1.25, k = i % 2; box('stone', k ? .62 : .4, floor / 5 - .02, k ? .4 : .62, a * (W / 2 - (k ? .25 : .14)), y0 + (i + .5) * floor / 5, b * (D / 2 - (k ? .14 : .25)), 0, 0, new THREE.Color(wall).multiplyScalar(l)); }      // dressed stones at the corners
+      else for (const side of [-1, 1]) {               // sills, plates and posts, none of them quite straight
         for (const y of [y0 + .07, y0 + floor - .09]) { if (!s && side > 0 && y < 1) for (const e of [-1, 1]) box('wood', W / 2 - DOOR, .17, .13, e * (W / 4 + DOOR / 2), y, D / 2, 0, 0, beam()); else box('wood', W + .14, .17, .13, 0, y, side * D / 2, wob(.004), 0, beam()); box('wood', .13, .17, D + .14, side * W / 2, y, 0, 0, wob(.004), beam()); }
         for (let i = 0; i <= 4; i++) if (s || side < 0 || i !== 2) box('wood', i % 4 ? .13 : .2, floor, .11, -W / 2 + i * W / 4, mid, side * D / 2, wob(.012), 0, beam());
         for (let i = 0; i <= 3; i++) box('wood', .11, floor, i % 3 ? .13 : .2, side * W / 2, mid, -D / 2 + i * D / 3, 0, wob(.012), beam());
@@ -110,7 +151,7 @@ let houseTag = 0;
         }
         if (!sideways && side > 0) {                   // a box of flowers under each front window
           box('wood', .86, .17, .2, 0, -.6, .2);
-          for (let i = 0; i < 16; i++) put('plain', new THREE.IcosahedronGeometry(between(.035, .06), 0).translate(between(-.38, .38), -.5 + rand() * .13, .2 + between(-.09, .1)), i % 3 ? 0x3f6a2a : [0xc8402f, 0xe8b23a, 0xb45a9a, 0xf0e8d8][(i + s) % 4]);
+          for (let i = 0; i < (stone || boards ? 9 : 16); i++) put('plain', new (style.kind ? THREE.OctahedronGeometry : THREE.IcosahedronGeometry)(between(.035, .06), 0).translate(between(-.38, .38), -.5 + rand() * .13, .2 + between(-.09, .1)), i % 3 ? 0x3f6a2a : [0xc8402f, 0xe8b23a, 0xb45a9a, 0xf0e8d8][(i + s) % 4]);
         }
         frame = f;
       };
@@ -120,26 +161,26 @@ let houseTag = 0;
     // A heavy door frame and a worn step. The door itself is hung further down.
     for (const e of [-1, 1]) box('wood', .16, 2.12, .2, e * .58, 1.1, d / 2 + .06); box('wood', 1.44, .18, .24, 0, 2.18, d / 2 + .07);
     { const t = houseTag; houseTag = 0; box('stone', 1.4, .12, .75, 0, .06, d / 2 + .225); houseTag = t; }   // the step stays when the walls dissolve
-    if (storeys < 2) for (const side of [-1, 1]) box('roof', .95, .06, .75, side * .42, 2.62, d / 2 + .4, side * -.5, .1);   // little porch roof
+    if (storeys < 2 && tiles !== 'thatch') for (const side of [-1, 1]) box(tiles, .95, .06, .75, side * .42, 2.62, d / 2 + .4, side * -.5, .1, tiles === 'slate' ? roof : hue);   // little porch roof
     // Steep gabled roof laid in overlapping courses; the ridge runs across the house.
-    const D = d + out * 2, W = w + out * .6, over = .5, run = D / 2 + over, rise = D * .56, tilt = Math.atan2(rise, D / 2), slope = Math.hypot(run, run * rise / (D / 2)), rows = 11;
-    for (const side of [-1, 1]) for (let i = 0; i < rows; i++) {
+    const D = d + out * 2, W = w + out * .6, over = .5, run = D / 2 + over, rise = D * pitch, tilt = Math.atan2(rise, D / 2), slope = Math.hypot(run, run * rise / (D / 2)), rows = 11;
+    if (tiles === 'thatch') thatch(W, D, top, rise); else for (const side of [-1, 1]) for (let i = 0; i < rows; i++) {
       const t = (i + .5) / rows, sag = Math.sin(t * Math.PI) * -.05, l = between(.84, 1.1);
-      const g = new THREE.BoxGeometry(W + .8 + wob(.03), .06, slope / rows * 1.3, 6, 1, 1), uv = g.attributes.uv, p = g.attributes.position;
+      const g = new THREE.BoxGeometry(W + .8 + wob(.03), .06, slope / rows * 1.3, style.kind ? 3 : 6, 1, 1), uv = g.attributes.uv, p = g.attributes.position;
       for (let k = 0; k < uv.count; k++) { uv.setXY(k, uv.getX(k) * W * .45 + i * .37, uv.getY(k) * .3); p.setY(k, p.getY(k) + Math.sin(p.getX(k) * 1.7 + i * .4) * .014 - Math.cos(p.getX(k) / W * 2.6) * .035); }
-      put('roof', g.rotateX(side * (tilt - .07)).translate(0, top + rise * (1 - t * run / (D / 2)) + .1 + sag, side * run * t), new THREE.Color(l, l * between(.95, 1.03), l));
+      put(tiles, g.rotateX(side * (tilt - .07)).translate(0, top + rise * (1 - t * run / (D / 2)) + .1 + sag, side * run * t), clay(new THREE.Color(l, l * between(.95, 1.03), l)));
     }
-    for (let i = 0; i < 9; i++) put('roof', new THREE.CylinderGeometry(.13, .13, (W + .8) / 8.6, 7, 1, true, 0, Math.PI).rotateZ(R).rotateX(-R).translate(-(W + .8) / 2 + (i + .5) * (W + .8) / 9, top + rise + .06, 0), beam());
+    if (tiles !== 'thatch') for (let i = 0; i < 9; i++) put(tiles, new THREE.CylinderGeometry(.13, .13, (W + .8) / 8.6, 7, 1, true, 0, Math.PI).rotateZ(R).rotateX(-R).translate(-(W + .8) / 2 + (i + .5) * (W + .8) / 9, top + rise + .06, 0), clay(beam()));
     const gable = new THREE.Shape([new THREE.Vector2(-D / 2, 0), new THREE.Vector2(D / 2, 0), new THREE.Vector2(0, rise)]);
     for (const side of [-1, 1]) {
-      put('plaster', new THREE.ExtrudeGeometry(gable, { depth: .1, bevelEnabled: false }).rotateY(R).translate(side * W / 2 - .05, top, 0), wall);
-      box('wood', .13, rise - .1, .15, side * (W / 2 + .03), top + rise / 2 - .05, 0, 0, 0, beam()); box('wood', .12, .14, D * .52, side * (W / 2 + .03), top + rise * .45, 0, 0, 0, beam());
-      for (const e of [-1, 1]) box('wood', .07, .2, slope, side * (W / 2 + .4), top + rise * (1 - .5 * run / (D / 2)) + .04, e * run / 2, 0, e * tilt, beam());   // barge boards
+      put(face, new THREE.ExtrudeGeometry(gable, { depth: .1, bevelEnabled: false }).rotateY(R).translate(side * W / 2 - .05, top, 0), wall);
+      if (!stone) { box('wood', .13, rise - .1, .15, side * (W / 2 + .03), top + rise / 2 - .05, 0, 0, 0, beam()); box('wood', .12, .14, D * .52, side * (W / 2 + .03), top + rise * .45, 0, 0, 0, beam()); }
+      if (tiles !== 'thatch') for (const e of [-1, 1]) box('wood', .07, .2, slope, side * (W / 2 + .4), top + rise * (1 - .5 * run / (D / 2)) + .04, e * run / 2, 0, e * tilt, beam());   // barge boards
     }
     // Chimney with a lip and a clay pot.
     const cx = w * .28, cz = -d * .2, ct = top + rise + .55;
     box('stone', .62, rise + 1, .62, cx, ct - (rise + 1) / 2, cz); box('stone', .76, .12, .76, cx, ct, cz);
-    put('roof', new THREE.CylinderGeometry(.13, .17, .34, 9, 1, true).translate(cx, ct + .22, cz));
+    put(tiles === 'roof' ? 'roof' : 'plain', new THREE.CylinderGeometry(.13, .17, .34, 9, 1, true).translate(cx, ct + .22, cz), tiles === 'roof' ? hue : 0x8a4a36);
     chimneys.push(V(cx, ct + .4, cz).applyMatrix4(frame));
     if (ivy) for (let i = 0; i < 75; i++) {            // ivy climbing one front corner
       const y = Math.pow(rand(), .8) * (h * .85), s = between(.45, .75), spread = .25 + (1 - y / h) * .8, g = new THREE.PlaneGeometry(s, s).rotateZ(rand() * 6).rotateX(between(-.35, .1));
@@ -302,19 +343,25 @@ let houseTag = 0;
     box('wood', 1.05, 2, .12, 0, 1.05, 2.68); box('wood', 1.3, .16, .2, 0, 2.12, 2.7); for (const y of [3.4, 5.4]) { box('glass', .5, .6, .05, 0, y, 2.42 - y * .055); box('wood', .66, .09, .16, 0, y - .34, 2.46 - y * .055); }
     put('wood', new THREE.CylinderGeometry(.16, .2, 1.6, 8).rotateX(R).translate(0, 6.6, 2.4)); solids.push([MILL[0], MILL[1], 2.75]);
   });
-  for (const [id, { material, list }] of piles) {
+  const flush = () => { for (const [id, { material, list }] of piles) {
     const mesh = new THREE.Mesh(mergeGeometries(list), M[material]);
     mesh.castShadow = material !== 'glass' && material !== 'leaf';
     mesh.geometry.computeBoundingSphere(); mesh.receiveShadow = true;
-    mesh.boundingSphere = mesh.geometry.boundingSphere; mesh.userData.range = 130; if (id.startsWith('chapel')) mesh.userData.holy = true; far.push(mesh);     // beyond the haze there is nothing to see
+    mesh.boundingSphere = mesh.geometry.boundingSphere; mesh.userData.range = 130; if (/^(chapel|church|cathedral|minster|abbey)/.test(id)) mesh.userData.holy = true; far.push(mesh);     // beyond the haze there is nothing to see
     scene.add(mesh);
-  }
+  } piles.clear(); };
+  flush();
+  // How to use it: KIT.at(matrix, 'district'), then KIT.box / KIT.put / KIT.house, and KIT.flush() at the end of the file. One district and material is one draw: keep a district within about 40 m.
+  Object.assign(KIT, { M, box, put, house, thatch, looks, limb, flush, chimneys: [], at(m, name) { frame = m || new THREE.Matrix4(); if (name) district = name; } }); Object.defineProperty(KIT, 'frame', { get: () => frame });      // hook: mill (a getter does not survive Object.assign)
+  const oldChimneys = chimneys.slice(); KIT.chimneys = chimneys; KIT.tag = n => { houseTag = n; };      // hook: mill (tag: the next pieces dissolve like the house of that number)
 
   // Smoke curling from the chimneys: soft puffs that rise, widen and fade.
+  // KIT.smoke(places) does the same for the towns of the east: one draw for each call.
+  let smokeMat = null; const smokeOf = oldChimneys => {
   const PUFFS = 7, smokeGeo = new THREE.BufferGeometry(), at = [], ages = [];
-  for (const c of chimneys) for (let i = 0; i < PUFFS; i++) { at.push(c.x, c.y, c.z); ages.push(i / PUFFS + rand() * .05); }
+  for (const c of oldChimneys) for (let i = 0; i < PUFFS; i++) { at.push(c.x, c.y, c.z); ages.push(i / PUFFS + rand() * .05); }
   smokeGeo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); smokeGeo.setAttribute('age', new THREE.Float32BufferAttribute(ages, 1));
-  const smoke = new THREE.Points(smokeGeo, new THREE.ShaderMaterial({
+  const smoke = new THREE.Points(smokeGeo, smokeMat ||= new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { ...HILLS, uTime: wind, uLight: daylight },
     vertexShader: `#include <hills>
       attribute float age; uniform float uTime; varying float t; varying float far;
@@ -322,7 +369,8 @@ let houseTag = 0;
         p.y += hillAt(position).x; vec4 m = viewMatrix*vec4(p,1.0); far = -m.z; gl_Position = projectionMatrix*m; gl_PointSize = min((.35 + t*1.5) * 620.0 / far, 160.0); }`,
     fragmentShader: `uniform vec3 uLight; varying float t; varying float far; void main(){ float d = length(gl_PointCoord - .5)*2.0; float a = (1.0-smoothstep(.1,1.0,d)) * smoothstep(0.0,.08,t) * (1.0-t) * .3 * (1.0-smoothstep(45.0,80.0,far)); if(a<.004) discard; gl_FragColor = vec4(vec3(.62,.54,.47) * uLight, a);\n#include <colorspace_fragment>\n}`
   }));
-  smoke.geometry.computeBoundingSphere(); smoke.geometry.boundingSphere.radius += 5; scene.add(smoke);
+  smoke.geometry.computeBoundingSphere(); smoke.geometry.boundingSphere.radius += 5; scene.add(smoke); return smoke;
+  }; smokeOf(oldChimneys); KIT.smoke = smokeOf;      // hook: mill
 
   // Trodden earth around the houses, and a cobbled square.
   const earth = new THREE.Mesh(new THREE.PlaneGeometry(46, 36).rotateX(-R), M.dirt);
@@ -362,12 +410,3 @@ const sails = new THREE.Mesh(merge([0, 1, 2, 3].flatMap(i => [new THREE.BoxGeome
   .concat(paint(new THREE.PlaneGeometry(1, 3.9).translate(.54, 2.8, .04).rotateZ(i * Math.PI / 2), 0xd9ceb2)))), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
 sails.position.set(MILL[0] - 3.25, 6.6, MILL[1]); sails.rotation.order = 'YXZ'; sails.rotation.y = -Math.PI / 2; sails.castShadow = true; scene.add(sails);
 
-// Doors: planks, straps and a ring, hung on the left. All of them are one draw. Behind each closed-up
-// house is a dark panel, so a door opened by someone far away does not show an empty shell.
-const doorGeo = merge([0, 1, 2, 3, 4].map(i => paint(new THREE.BoxGeometry(.19, 1.94, .07).translate(.097 + i * .195, .97, 0), new THREE.Color().setScalar([.95, .82, 1.05, .88, 1][i])))
-  .concat([.42, 1.5].flatMap(y => [-1, 1].map(e => paint(new THREE.BoxGeometry(.86, .06, .02).translate(.45, y, e * .042), 0x120f0d))))
-  .concat([-1, 1].map(e => paint(new THREE.TorusGeometry(.055, .012, 4, 10).translate(.86, .95, e * .055), 0x120f0d))));
-const doors = new THREE.InstancedMesh(doorGeo, new THREE.MeshLambertMaterial({ map: townMaterials.wood.map, vertexColors: true }), HOUSES.length);
-const darkDoors = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.04, 2.1).translate(0, 1.1, 0), new THREE.MeshBasicMaterial({ color: 0x0c0806 }), HOUSES.length);
-doors.castShadow = doors.receiveShadow = true; doors.frustumCulled = darkDoors.frustumCulled = false; scene.add(doors, darkDoors);
-HOUSES.forEach((h, i) => doors.setColorAt(i, tint(h.style.paintwork ?? 0x5a7a6a, 3.9)));

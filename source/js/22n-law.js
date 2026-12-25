@@ -55,7 +55,7 @@ Object.assign(TASKS, {
 ACTS.hurl = (u, w, t) => { const back = smooth(t, .05, .35) * (1 - smooth(t, .4, .55)), out = smooth(t, .4, .55); u.torso.rotation.y += (-.5 * back + .35 * out) * w; u.torso.rotation.x += (-.12 * back + .25 * out) * w; arm0(u, -.3 + out * .12, .55 + back * .15 - out * .1, -.12 * back + .55 * out, w, .8 - out); arm1(u, .22, .25, .3, w); };
 const holdRope = (u, w) => { arm1(u, .24, .02, -.1, w, .9); };
 for (const b of GANG) { b.tools.cord = prop([dress(new THREE.TorusGeometry(.052, .014, 5, 10).rotateX(1.2).translate(-.004, .075, .2), 0xb89a62), dress(new THREE.TorusGeometry(.055, .013, 5, 10).rotateX(1.35).translate(.004, .1, .19), 0xa4854e)]); b.model.userData.torso.add(b.tools.cord); b.voice = GANG.indexOf(b) * 2; }
-for (const n of npcs) if (n.armed && !n.bandit && !n.boss && n.look?.style === 'guard') {      // a black hood over the helmet, only for that hour
+for (const n of npcs) if (n.armed && !n.bandit && !n.boss && !n.folk && n.look?.style === 'guard') {      // a black hood over the helmet, only for that hour
   n.tools.hood = prop([dress(loft([[1.4, .2, .15, -.01], [1.5, .165, .165, 0], [1.6, .165, .18, 0], [1.74, .168, .188, 0], [1.82, .15, .168, 0], [1.88, .11, .125, -.005], [1.92, .055, .065, -.01], [1.935, .008, .01, -.01]], { seg: 14, sub: 1 }), 0x1b181c, ['wool', 5, 10]), ...[-1, 1].map(s => dress(box(.05, .026, .02).rotateY(s * .3).translate(s * .045, 1.7, .172), 0xc99070)), ...[-1, 1].map(s => dress(box(.018, .02, .02).rotateY(s * .3).translate(s * .047, 1.7, .18), 0x140d0a))]);
   n.tools.hood.position.y = -1.56; n.model.userData.head.add(n.tools.hood);
 }
@@ -174,8 +174,9 @@ function onRope(n, L, i, dt) {
 }
 // A guard with a thief goes along the roads to the steps of the scaffold. If nobody is looking, they get there sooner.
 function escort(n, L, dt) {
-  const mineNow = GANG.filter(b => b.law?.by === n); if (!mineNow.length) return unlaw(n); if (!stageStands()) return mineNow.forEach(b => setFree(b)), unlaw(n);
+  const mineNow = GANG.filter(b => b.law?.by === n); if (!mineNow.length) return unlaw(n); if (!n.folk && !stageStands()) return mineNow.forEach(b => setFree(b)), unlaw(n);
   if ((L.stop -= dt) > 0) return stand(n, dt, L.facing && Math.atan2(L.facing.x - n.x, L.facing.z - n.z)); if (!n.task) lawTask(n, 'leads');
+  if (n.folk) return lockUp(n, L, mineNow, dt);        // hook: folk
   const gap = Math.hypot(FOOT[0] - n.x, FOOT[1] - n.z); if (gap < 1.7 || Math.abs(n.x - 4.6) < 1.4 && Math.abs(n.z - FOOT[1]) < 1.6) { for (const b of mineNow) toPillory(b); lawTask(n, null); n.law = { s: 'keeper', t: 0 }; return; }
   if (gap > 14 && (L.t > 8 && !company().some(a => Math.hypot(a.x - n.x, a.z - n.z) < 44) || L.t > 240)) {
     const [x, z] = nearStage(42) ? [1.4, FOOT[1] + 46] : [4.4, FOOT[1] + 1]; if (Math.hypot(x - n.x, z - n.z) > 8) { n.x = x; n.z = z; mineNow.forEach((b, i) => { b.x = x; b.z = z + 1.4 + i * .8; b.law.trail = []; }); L.t = -1e3; return; }

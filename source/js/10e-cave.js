@@ -11,13 +11,16 @@ const creviceAt = (x, z) => {                          // how far from the crack
   let gap = 1e9, y = 0, along = 0; for (let i = 0; i < CREVICE.length - 1; i++) { const a = CREVICE[i], b = CREVICE[i + 1], X = b[0] - a[0], Z = b[1] - a[1], t = clamp(((x - a[0]) * X + (z - a[1]) * Z) / (X * X + Z * Z), 0, 1), d = Math.hypot(x - a[0] - X * t, z - a[1] - Z * t); if (d < gap) { gap = d; y = a[2] + (b[2] - a[2]) * t; along = i + t; } }
   return { gap: gap - CREVICE_W, y, along };
 };
-const caveOpen = (x, z) => x < -184 ? caveGap(x, z) : Math.min(caveGap(x, z), creviceAt(x, z).gap);
-const inPool = (x, z) => Math.hypot(x - PLUNGE.x, z - PLUNGE.z) < PLUNGE.r || CAVE.ponds.some(([a, b, r]) => Math.hypot(x - a, z - b) < r);
+const caveOpen = (x, z, bottom = false) => z < -400 ? gemOpen(x, z) : z > NETHER.z ? netherOpen(x, z, bottom) : x < -184 ? caveGap(x, z) : Math.min(caveGap(x, z), creviceAt(x, z).gap);
+const inPool = (x, z) => Math.hypot(x - PLUNGE.x, z - PLUNGE.z) < PLUNGE.r || CAVE.ponds.some(([a, b, r]) => Math.hypot(x - a, z - b) < r) || z > 72 && streamGap(x, z) < 0;
 // The floor: low swells of stone, sinking into the ponds and climbing the crack.
 const caveFloor = (x = CAVE.rooms[3].x, z = CAVE.rooms[3].z) => {
+  if (z < -400) return gemFloor(x, z);                 // hook: emerald
+  if (z > NETHER.z) return netherFloor(x, z);          // hook: nether
   let y = .12 + .1 * Math.sin(x * .41 + 1) * Math.sin(z * .37) + .05 * Math.sin(x * 1.1 - z * .8);
   const bowl = (cx, cz, r, deep) => { const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz); if (d > r * 1.35) return; const k = 1 - melt(d * (1 + .09 * Math.sin(Math.atan2(dz, dx) * 3 + cx)), r * .3, r * 1.12); y += (-deep - y) * k; };
   bowl(PLUNGE.x, PLUNGE.z, PLUNGE.r, PLUNGE.deep); for (const [a, b, r] of CAVE.ponds) bowl(a, b, r, .62);
+  if (z > 70 && x < -240) y = streamBed(x, z, y);      // hook: nether
   if (x > -186) { const c = creviceAt(x, z); y += Math.max(0, c.y) * melt(c.gap, 2.2, .2); }
   return CAVE.y + y;
 };
@@ -29,18 +32,22 @@ const lump3 = (() => {                                 // smooth noise in space,
 const blend2 = (a, b, k) => { const h = clamp(.5 + (b - a) / k / 2, 0, 1); return b + (a - b) * h - k * h * (1 - h); };
 const dome = (d2, h, r, high) => { const a = Math.sqrt(d2) / r, b = Math.max(h, 0) / high, k0 = Math.hypot(a, b), k1 = Math.hypot(a / r, b / high); return k1 < 1e-4 ? -Math.min(r, high) : k0 * (k0 - 1) / k1; };
 function caveShape(x, y, z) {                          // the rooms and passages before the rock is roughened
+  if (z < -400) return gemShape(x, y, z);              // hook: emerald
+  if (z > NETHER.z) return netherShape(x, y, z);       // hook: nether
   const h = y - CAVE.y; let d = 1e9;
-  for (const q of CAVE.rooms) { const X = x - q.x, Z = z - q.z; if (Math.abs(X) < q.r + 12 && Math.abs(Z) < q.r + 12) d = blend2(d, dome(X * X + Z * Z, h, q.r + .35, q.high), 2.4); }
-  for (const [i, j, w] of CAVE.ways) { const a = CAVE.rooms[i], b = CAVE.rooms[j], X = b.x - a.x, Z = b.z - a.z, t = clamp(((x - a.x) * X + (z - a.z) * Z) / (X * X + Z * Z), 0, 1), dx = x - a.x - X * t, dz = z - a.z - Z * t; d = blend2(d, dome(dx * dx + dz * dz, h, w + .4, w * 1.35 + 2 + Math.sin(t * 9 + i) * .5), 1.6); }
+  for (const q of HIGH_ROOMS) { const X = x - q.x, Z = z - q.z; if (Math.abs(X) < q.r + 12 && Math.abs(Z) < q.r + 12) d = blend2(d, dome(X * X + Z * Z, h, q.r + .35, q.high), 2.4); }
+  for (const [i, j, w] of HIGH_WAYS) { const a = CAVE.rooms[i], b = CAVE.rooms[j], X = b.x - a.x, Z = b.z - a.z, t = clamp(((x - a.x) * X + (z - a.z) * Z) / (X * X + Z * Z), 0, 1), dx = x - a.x - X * t, dz = z - a.z - Z * t; d = blend2(d, dome(dx * dx + dz * dz, h, w + .4, w * 1.35 + 2 + Math.sin(t * 9 + i) * .5), 1.6); }
   if (x > -188) { const c = creviceAt(x, z); d = blend2(d, dome((c.gap + CREVICE_W) ** 2, Math.max(0, h - c.y + .4), CREVICE_W + .4, 3.2), .8); }
   if (h > 16) d = blend2(d, Math.hypot(x - PLUNGE.x, z - PLUNGE.z) - 2.5 - .4 * Math.sin(y * .7), 3);      // the shaft up to the mere
   return d;
 }
 function withColumns(d, x, y, z, rough) { const h = y - CAVE.y; for (const [cx, cz, r] of COLUMNS) { const X = x - cx, Z = z - cz; if (Math.abs(X) < 7 && Math.abs(Z) < 7) d = -blend2(-d, Math.hypot(X, Z) - r - .014 * (h - 4.2) ** 2 - .10 * Math.sin(h * 2.3) - rough, .7); } return d; }
 function caveField(x, y, z, bare) {                     // bare: without the columns, for the camera, which sees through them
+  if (z < -400) return gemField(x, y, z);              // hook: emerald
+  if (z > NETHER.z) return netherField(x, y, z, bare); // hook: nether
   const d = caveShape(x, y, z); if (d > 3.4) return d; if (d < -4.5) return bare ? d : withColumns(d, x, y, z, 0);
   const h = y - CAVE.y, high = melt(h, 1.6, 6), shelf = y * .62 + lump3(x * .13, y * .1, z * .13) * 1.6, s = shelf - Math.floor(shelf);
-  const rough = (x > -183 ? 1 - .8 * melt(x, -183, -180) : 1) * (lump3(x * .2, y * .24, z * .2) * 1.5 + lump3(x * .5 + 9, y * .46, z * .5) * 1.0 + (s < .7 ? s / .7 : (1 - s) / .3) * .75 - .35);      // big swellings, knuckles, and beds of stone jutting out
+  const rough = (x > -186 && z > 64 ? 1 - .7 * melt(z, 64, 68) : x > -183 ? 1 - .8 * melt(x, -183, -180) : 1) * (lump3(x * .2, y * .24, z * .2) * 1.5 + lump3(x * .5 + 9, y * .46, z * .5) * 1.0 + (s < .7 ? s / .7 : (1 - s) / .3) * .75 - .35);      // big swellings, knuckles, and beds of stone jutting out
   const wall = d + (rough > 0 ? rough * high : rough * (.45 + .55 * high)); return bare ? wall : withColumns(wall, x, y, z, rough * .14);
 }
 // Turn such a sum into a surface of small facets ("surface nets"): one point in each cell the wall passes through.
@@ -75,7 +82,7 @@ const caveRockTex = canvasTexture(128, g => {
 }, true);
 caveRockTex.minFilter = THREE.NearestMipmapLinearFilter; caveRockTex.generateMipmaps = true;
 const caveClock = { value: 0 };
-function caveRock(floor) {
+function caveRock(floor, below = false) {            // below: with the pale lichen of the lower cave in place of moss
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !floor });
   m.onBeforeCompile = s => {
     s.uniforms.uRock = { value: caveRockTex }; s.uniforms.uTime = wind;
@@ -85,13 +92,13 @@ function caveRock(floor) {
         float grain = texture2D(uRock, side / 3.6).r * .75 + texture2D(uRock, side.yx / 9.7 + .37).r * .35; diffuseColor.rgb *= grain * 1.3;
         vec3 cell = floor(vAt * 13.0); float spot = fleck(cell), patch2 = smoothstep(.25, .9, vMoss);
         float grown = step(1.0 - patch2 * .8, fleck(floor(vAt * 7.0) + 3.0) * .5 + spot * .5);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.045, .13, .085) * (.6 + spot * .8), grown);`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, ${below ? 'vec3(.15, .19, .18)' : 'vec3(.045, .13, .085)'} * (.6 + spot * .8), grown);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float lean = length(vWay), hits = max(0.0, dot(facet, vWay / max(lean, .001)));      // each facet turns its own way to the light
-        totalEmissiveRadiance += vLit * diffuseColor.rgb * mix(.62, .12 + 1.5 * hits * hits, min(lean, 1.0)) + grown * step(.955, spot) * vec3(.06, .50, .36) * (.55 + .45 * sin(uTime * .9 + spot * 900.0)) * (.2 + patch2);`);
+        totalEmissiveRadiance += vLit * diffuseColor.rgb * mix(.62, .12 + 1.5 * hits * hits, min(lean, 1.0)) + grown * step(${below ? '.93' : '.955'}, spot) * ${below ? 'vec3(.09, .23, .25)' : 'vec3(.06, .50, .36)'} * (.55 + .45 * sin(uTime * .9 + spot * 900.0)) * (.2 + patch2);`);
     if (!floor) { seeThrough(s); s.fragmentShader = s.fragmentShader.replace('if (away < uSight + 2.0) {', 'if (vThin > .02 && away < uSight + 2.0) {').replace('>= keep) discard', '>= mix(1.0, keep, vThin)) discard'); }
   };
-  m.customProgramCacheKey = () => 'caveRock' + floor; return m;
+  m.customProgramCacheKey = () => 'caveRock' + floor + below; return m;
 }
 // Crystals: six-sided, sharp-tipped, brightest at the heart.
 const crystalGeo = (() => {
@@ -165,7 +172,7 @@ function* buildCave() {
   for (let i = 0; i < 5; i++) { const a = R() * 6.3, r = between(1, 6); onRoof(rooms[2].x + Math.cos(a) * r, rooms[2].z + Math.sin(a) * r, between(1, 2.4), 6, R() < .6 ? pale : sky2, 2.4); yield; }
   onFloor(-207.6, 69.0, 3.6, 9, pale, 3, .9); onFloor(-197.4, 60.2, 2.4, 8, sky2, 2.6, .8); onFloor(-214.6, 56.8, 2.2, 7, pale, 2.4, .7); onFloor(-205.6, 50.6, 1.6, 7, sky2, 2, .6);
   onWall(rooms[3], 1.4, 2.2, 1, 5, deep, 1.6); onWall(rooms[3], 4.6, 5, 1.2, 5, violet, 1.8); onWall(rooms[3], 2.7, 6, 1.3, 5, deep, 1.8); onWall(rooms[3], 5.6, 1.2, .6, 5, deep, 1); onWall(rooms[4], 2.6, .5, .7, 6, sky2, 1.4); onWall(rooms[4], 5.2, 2.2, .6, 6, sky2, 1.2);
-  for (const [i, j, w] of CAVE.ways) for (const t of [.42, .62]) { const a = rooms[i], b = rooms[j], X = b.x - a.x, Z = b.z - a.z, l = Math.hypot(X, Z), s = R() < .5 ? 1 : -1; onFloor(a.x + X * t - Z / l * (w - .1) * s, a.z + Z * t + X / l * (w - .1) * s, between(.35, .75), 5, sky2, .75); }
+  for (const [i, j, w] of CAVE.ways.slice(0, 5)) for (const t of [.42, .62]) { const a = rooms[i], b = rooms[j], X = b.x - a.x, Z = b.z - a.z, l = Math.hypot(X, Z), s = R() < .5 ? 1 : -1; onFloor(a.x + X * t - Z / l * (w - .1) * s, a.z + Z * t + X / l * (w - .1) * s, between(.35, .75), 5, sky2, .75); }
   { const c = CREVICE[1]; onFloor(-175.2, 66.4, .35, 4, sky2, .8); onFloor(c[0] - .2, c[1] + .95, .4, 4, sky2, .8); }
   // Standing and hanging stone: kept off the floor people walk on, apart from a few they walk round.
   const spikes = [], spike = (x, y, z, long, wide, down) => {
@@ -314,7 +321,7 @@ function* caveWater(add) {
 }
 const mirrorPlane = new THREE.Plane(), clipAt = new THREE.Vector4(), clipQ = new THREE.Vector4();
 function caveMirror() {                               // called from draw() just before the world is drawn
-  if (!cave.wet || !cave.root.visible) return; const level = CAVE.y + POOL_TOP, c = camera, m = caveMirrorCam;
+  const low = netherSide(), wet = low ? nether.wet : cave.wet; if (!wet || !mine.cave) return; const level = caveLevel(), c = camera, m = caveMirrorCam;
   camera.updateMatrixWorld(); if (c.position.y < level + .02) return;
   // The camera, turned upside down below the water; its near plane is laid along the surface so nothing under it gets in the way.
   m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; m.matrixWorld.makeScale(1, -1, 1).setPosition(0, 2 * level, 0).multiply(c.matrixWorld).multiply(floatFlip); m.matrixWorldInverse.copy(m.matrixWorld).invert(); m.projectionMatrix.copy(c.projectionMatrix);
@@ -322,8 +329,8 @@ function caveMirror() {                               // called from draw() just
   clipQ.set((Math.sign(clipAt.x) + e[8]) / e[0], (Math.sign(clipAt.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); clipAt.multiplyScalar(2 / clipAt.dot(clipQ)); e[2] = clipAt.x; e[6] = clipAt.y; e[10] = clipAt.z + 1 - .002; e[14] = clipAt.w; m.projectionMatrixInverse.copy(m.projectionMatrix).invert();
   MIRROR.matrix.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
   const w = Math.max(160, worldTarget.width >> 1), h = Math.max(90, worldTarget.height >> 1); if (MIRROR.target.width !== w || MIRROR.target.height !== h) MIRROR.target.setSize(w, h);
-  const due = renderer.shadowMap.needsUpdate; renderer.shadowMap.needsUpdate = false; m.layers.set(2); m.layers.enable(1); cave.wet.visible = false; const was = sight.value; sight.value = -9;      // nothing dissolves in the reflection
-  renderer.setRenderTarget(MIRROR.target); renderer.render(scene, m); sight.value = was; cave.wet.visible = true; renderer.shadowMap.needsUpdate = due;
+  const due = renderer.shadowMap.needsUpdate; renderer.shadowMap.needsUpdate = false; m.layers.set(2); m.layers.enable(1); wet.visible = false; const was = sight.value, other = low ? cave.root : nether.root, shown = other.visible; other.visible = false; const spared = nether.loose && low ? [nether.floor, nether.loose, nether.small].filter(o => o.visible) : NONE2; for (const o of spared) o.visible = false; sight.value = -9;      // nothing dissolves in the reflection
+  renderer.setRenderTarget(MIRROR.target); renderer.render(scene, m); sight.value = was; wet.visible = true; other.visible = shown; for (const o of spared) o.visible = true; renderer.shadowMap.needsUpdate = due;
 }
 const floatFlip = new THREE.Matrix4().makeScale(1, -1, 1);       // turned over twice, so faces keep their right side
 // Grendel's lair: what he has dragged down here.
@@ -364,7 +371,9 @@ function warmCave() {
 // ----- Walking down here -----
 const DEN_MARGIN = .55;
 function walkCave(a) {
+  if (a.z < -400) return walkGem(a);                   // hook: emerald
   if (a.fall) return;
+  if (a.z > NETHER.z) return walkNether(a);            // hook: nether
   for (let i = 0; i < 3; i++) { const g = caveOpen(a.x, a.z) + DEN_MARGIN; if (g <= 0) break; const e = .15, gx = caveOpen(a.x + e, a.z) - caveOpen(a.x - e, a.z), gz = caveOpen(a.x, a.z + e) - caveOpen(a.x, a.z - e), l = Math.hypot(gx, gz) || 1; a.x -= gx / l * g; a.z -= gz / l * g; }
   for (const [x, z, r] of caveSolids) { const dx = a.x - x, dz = a.z - z, m = r + .22 * (a.girth || .55) / .55; if (Math.abs(dx) > m || Math.abs(dz) > m) continue; const d = Math.hypot(dx, dz); if (d < m && d > .001) { a.x = x + dx / d * m; a.z = z + dz / d * m; } }
   const bed = caveFloor(a.x, a.z), top = CAVE.y + POOL_TOP; a.base ??= bed;
@@ -402,17 +411,18 @@ function useHole(dt) {                                  // called every frame: t
     return;
   }
   crawl.k = Math.max(0, crawl.k - dt * 1.6); if (crawl.wait > 0 || a.y > .3 || a.down > 0 || a.fall || menu) return;
-  if (a.cave) { if (a.x > -178 && creviceAt(a.x, a.z).along > 2.86) crawl.way = 1; }
+  if (a.cave) { if (a.x > -178 && a.z < 70 && creviceAt(a.x, a.z).along > 2.86) crawl.way = 1; }
   else { const [x, z] = HOLE.to(a.x, a.z); if (Math.abs(x) < .6 && z > -1 && z < .42) crawl.way = -1; }
 }
 const caveHaze = new THREE.Color(0x081526), caveUp = new THREE.Color(0x3f62a0), caveDown = new THREE.Color(0x101c30), caveSun = new THREE.Color(0x8fb6e8);
 // Every frame down here, in place of everything outdoors.
 function updateCave(dt, time) {
+  if (updateGem(dt, time)) { cave.root.visible = nether.root.visible = false; return; }      // hook: emerald
   const a = mine; if (!cave.warm && !menu && !a.cave && (cave.idle = (cave.idle || 0) + dt) > 4) { const near = Math.hypot(a.x - LAKE.x, a.z - LAKE.z) < 115 || Math.hypot(a.x - HOLE.x, a.z - HOLE.z) < 100; if (cave.built) { if (near) warmCave(); } else if (near || cave.idle > 40) growCave(near ? 2.5 : 1); }
-  useHole(dt); cave.root.visible = !!a.cave; for (const d of caveDrops.value) d.z += dt; if (!a.cave) { if (cave.was) { cave.was = false; for (const l of candleLights) l.color.set(0xff9a3c); camera.fov = 55; camera.updateProjectionMatrix(); } return; }
-  if (!cave.built) growCave(1e9);
+  useHole(dt); cave.root.visible = !!a.cave && !(nether.built && a.z > 108); nether.root.visible = false; for (const d of caveDrops.value) d.z += dt; if (!a.cave) { if (cave.was) { cave.was = false; for (const l of candleLights) l.color.set(0xff9a3c); camera.fov = 55; camera.updateProjectionMatrix(); } return; }
+  if (!cave.built) growCave(1e9); updateNether(dt, time);      // hook: nether
   if (!cave.was) { cave.was = true; bits.layers.enable(2); spots.layers.enable(2); puddleMesh.layers.enable(2); for (const l of [far, chunks]) for (const m of l) m.visible = false; }
-  scene.fog.color.copy(caveHaze); scene.fog.near = 12; scene.fog.far = 64; hemi.color.copy(caveUp); hemi.groundColor.copy(caveDown); hemi.intensity = 1.15; sun.color.copy(caveSun); sun.intensity = .75; sunAt.set(1.6, 14, 1.2);
+  scene.fog.color.copy(caveHaze); scene.fog.near = 12; scene.fog.far = 64; hemi.color.copy(caveUp); hemi.groundColor.copy(caveDown); hemi.intensity = 1.15; sun.color.copy(caveSun); sun.intensity = .75; netherLight(); sunAt.set(1.6, 14, 1.2);
   SHAFT_LIGHT.value.setRGB(.86, .90, .84).lerp(tmpColor.setRGB(.16, .24, .42), day.dark).multiplyScalar(1 - .1 * Math.sin(time * .6) * Math.sin(time * .23)); cave.air.material.uniforms.uHigh.value = worldTarget.height;
   // The three lamps: torches first, then the nearest crystals.
   const torches = [mine, ...bodies()].filter(b => b.cave && b.torchUp > .05 && !b.dead).slice(0, 2); for (const l of cave.lamps) l.gap = (l.at.x - a.x) ** 2 + (l.at.z - a.z) ** 2; cave.lamps.sort((p, q) => p.gap - q.gap);

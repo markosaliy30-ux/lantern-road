@@ -100,8 +100,8 @@ function restoreAll() {
   for (const [col, j, o] of razed.soot.reverse()) { col.setXYZ(j, ...o); col.needsUpdate = true; }
   razed.inst = []; razed.solids = []; razed.trunks = []; razed.lamps = []; razed.soot = []; razed.wild = []; razed.corners.clear(); armoury?.clean();
 }
-const skinOf = n => n.model.userData.body?.material;
-const char = n => { const m = skinOf(n); if (m?.color && !n.charred) { n.charred = true; m.color.setRGB(.1, .085, .08); } }, unchar = n => { if (n.charred) { n.charred = false; skinOf(n)?.color.setRGB(1, 1, 1); } };
+const skinOf = n => n.folk && !n.body ? null : n.model.userData.body?.material;      // hook: folk (no body yet: dressPerson() blackens it)
+const char = n => { const m = skinOf(n); if (!m && n.folk) n.charred = true; if (m?.color && !n.charred) { n.charred = true; m.color.setRGB(.1, .085, .08); } }, unchar = n => { if (n.charred) { n.charred = false; skinOf(n)?.color.setRGB(1, 1, 1); } };
 // Everyone within r of a spot. Only the host's game (or a player alone) comes past the first line.
 function blast(a, x, z, r, damage, { force = 7, lift = 0, burn = true, once = null } = {}) {
   if (net.guest) return; smiting = true;

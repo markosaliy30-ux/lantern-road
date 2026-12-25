@@ -176,6 +176,7 @@ function start(a, name, rate = 1) {
 const REST = { ...STAND, arm: 0, body: 0, leg: 0, two: 0 };
 
 function animate(a, dt, time) {
+  if (a.mount && !a.riding) return animateRider(a, dt, time);      // hook: horses
   if (a.fiend) return fiendPose(a, dt, time);
   if (a.pose) return a.pose(a, dt, time);              // hook: beasts (a body with its own way of moving)
   if (a.freeze > 0) { a.freeze -= dt; dt = 0; }        // both fighters stop for an instant on impact
@@ -408,31 +409,42 @@ function solidsNear(x, z) {
   return grid.get(Math.floor(x / 4) * 1000 + Math.floor(z / 4)) || NONE;
 }
 
+// Houses and walls (blocks), sorted into 16 m squares in the same way.
+const blockGrid = { of: null, n: 0, cells: null };
+function blocksAt(x, z) {
+  const G = blockGrid;
+  if (!G.cells || G.n !== blocks.length || G.of !== blocks[blocks.length - 1]) { G.cells = new Map(); G.n = blocks.length; G.of = blocks[blocks.length - 1]; for (const b of blocks) for (let i = Math.floor((b.x0 - 2) / 16); i <= Math.floor((b.x1 + 2) / 16); i++) for (let k = Math.floor((b.z0 - 2) / 16); k <= Math.floor((b.z1 + 2) / 16); k++) { const id = i * 1000 + k; (G.cells.get(id) || G.cells.set(id, []).get(id)).push(b); } }
+  return G.cells.get(Math.floor(x / 16) * 1000 + Math.floor(z / 16)) || NONE;
+}
 function collide(a) {
   if (a.house) return collideIndoors(a);
   if (a.cave) return walkCave(a);
   if (deepCollide(a)) return;                          // hook: vale-water
   if (a.x < VALE.edge) return valeCollide(a);               // hook: vale-land
-  a.onStep = false;
+  a.onStep = false; if (a.x > 400 && oakWall(a)) return;      // hook: oakhaven (up on the city wall)
+  if (walkHigh(a)) return;                             // hook: wonders (crags, decks and other high ground)
   if (portcullis.y < 1.7 && Math.abs(a.x) < 3 && Math.abs(a.z - ARENA.gate) < .55) a.z = ARENA.gate + (a.z < ARENA.gate ? -.55 : .55);
   if (a.x < -80) { if (walkTower(a)) return; }
+  if (a.x > 700 && walkGold(a)) return;                // hook: hall
   [a.x, a.z] = keepOnLand(a.x, a.z, .6);
   for (const [x, z, r] of solidsNear(a.x, a.z)) {                    // slide around trunks and posts
     const d = Math.hypot(a.x - x, a.z - z), min = r + .22;
     if (d < min && d > .001) { a.x = x + (a.x - x) / d * min; a.z = z + (a.z - z) / d * min; }
   }
-  for (const b of blocks) {                            // and stay out of houses
+  for (const b of blocksAt(a.x, a.z)) {                // and stay out of houses
     const l = a.x - (b.x0 - .25), r = b.x1 + .25 - a.x, n = a.z - (b.z0 - .25), f = b.z1 + .25 - a.z, m = Math.min(l, r, n, f);
     if (m <= -.4 || (b.house && !a.walk4 && threshold(a, b.house)) || m <= 0) continue;
     if (m === l) a.x -= l; else if (m === r) a.x += r; else if (m === n) a.z -= n; else a.z += f;
   }
   if (a.x < -80 && walkPeak(a)) return;
+  if (a.x > 360 && a.x < 560 && wade(a)) return;      // hook: land (the river of the east and its bridges)
   if (a.x < MERE.x1 && a.z > MERE.z0 && enterLake(a)) return;
   const pond = pondAt(a.x, a.z, .25);                  // stay on the bank
   if (pond) {
     const q = Math.atan2(a.z - pond.z, a.x - pond.x), r = rim(pond, q) + .25;
     a.x = pond.x + Math.cos(q) * r; a.z = pond.z + Math.sin(q) * r;
   }
+  if (footing(a)) return;                              // hook: timber (terraces, steps, tree decks)
   a.base = a.house ? SILL : (a.base || 0) + ((a.onStep ? SILL : 0) - (a.base || 0)) * .3;
 }
 function fall(a, dt) {
