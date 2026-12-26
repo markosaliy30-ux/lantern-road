@@ -1,0 +1,31 @@
+// The whole way: play, tunnel, book, gate, king, five lost hearts, the end; then the save. node tests/story.js walk|lose|last|win [folder for pictures]
+const PART = process.argv[2] || 'lose', D = process.argv[3]; let bad = 0; const ok = (n, v) => { console.log((v ? 'ok   ' : 'WRONG'), n); if (!v) bad++; };
+require('./harness.js')(async p => {
+  const go = (f, a) => p.evaluate(f, a), shot = n => D ? go(() => { G.draw(); }).then(() => p.shot(D + '/' + n + '.png')) : 0, seen = t => go(t => !document.querySelector('#menu').hidden && document.querySelector('#menu').textContent.includes(t), t), tap = t => go(t => { const b = [...document.querySelectorAll('#menu button')].find(b => b.textContent.includes(t)); if (!b) throw Error('no button ' + t); b.click(); }, t), st = () => go(() => G.game.stage), press = c => go(c => { dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { code: c, bubbles: true })); }, c);
+  const quick = PART !== 'walk' && PART !== 'begin'; if (quick) await go(last => { G.ev('STORE').slots[0] = { met: true, hearts: last ? 2 : 5, tries: last ? 3 : 0, learnt: last ? { parry: 1 } : {}, at: Date.now() }; G.ev("openMenu('title')"); }, PART === 'last');
+  await tap('Play'); await tap(quick ? 'Save 1' : 'New game'); await tap('Alone'); ok(quick ? 'begins at the gate' : 'begins in the tunnel', await st() === (quick ? 'hall' : 'wake')); if (PART === 'last') ok('hearts and what he learnt come back', await go(() => G.game.hearts === 2 && G.ev('learnt.parry') === 1));
+  if (PART === 'walk') {
+    const lit = await go(() => { G.step(200, 1 / 30); const q = G.players[0], out = []; let i = 0; while (q.z > 9 && i++ < 1500) { const w = G.ev(`wayAt(${q.z - 3})`); G.ev(`view.yaw = ${Math.atan2(w.x - q.x, w.z - q.z)}; keys.add('KeyW')`); const was = G.ev('torches').filter(t => t.lit).length; G.step(1, 1 / 30); const now = G.ev('torches').filter(t => t.lit); if (now.length > was) out.push(+(q.z - now.at(-1).z).toFixed(1)); } G.ev('keys.clear()'); return [i / 30, q.x, q.z, G.ev('torches').length, out]; });
+    console.log('walked in', lit[0].toFixed(0), 's; torch lit when the player was so far before it:', lit[4].join(' ')); ok('reached the gate', lit[2] < 10); ok('all torches lit in line', lit[4].length && lit[4].every(d => Math.abs(d) < 1.8)); await shot('arrived'); return;
+  }
+  if (!quick) {
+  await go(() => { const b = G.ev('PLACE.book'); G.ev(`putPlayer(me(), ${b.x}, ${b.z + 1.8}, me().heading)`); G.step(20); }); ok('asks to read', await go(() => !document.querySelector('#prompt').hidden)); await shot('pedestal');
+  await press('KeyE'); ok('the book opens', await st() === 'book'); await go(() => G.step(300, 1 / 30)); await p.waitForTimeout(700); if (D) await p.shot(D + '/book1.png');
+  for (let i = 0; i < 6; i++) { await press('KeyE'); await go(() => G.step(5)); } await go(() => G.step(60, 1 / 30)); await p.waitForTimeout(3000); if (D) await p.shot(D + '/book4.png');
+  await go(() => G.step(190, 1 / 30)); ok('it shuts and the gate moves', ['gate', 'hall'].includes(await st())); await go(() => G.step(330, 1 / 30)); ok('the gate is open', await go(() => G.ev('gateOpen.k') > .97)); ok('hall', await st() === 'hall'); await shot('gateopen');
+  }
+  await go(() => { G.ev('putPlayer(me(), 0, -9, me().heading)'); G.step(60, 1 / 30); }); ok('he notices', await st() === 'king'); if (PART === 'begin') return; let n = 0; while (await st() === 'king' && n++ < 60) await go(() => G.step(30, 1 / 30)); ok('the fight begins after ' + n + ' s', await st() === 'fight'); await shot('fight');
+  if (PART === 'begin') return;
+  if (PART !== 'win') {
+  for (let t = PART === 'last' ? 4 : 1; t <= (PART === 'lose' ? 2 : 5); t++) {
+    let i = 0; while (await st() === 'fight' && i++ < 90) await go(() => { G.players[0].hp = Math.min(G.players[0].hp, 25); G.step(30, 1 / 30); }); ok(`try ${t}: he kills somebody who stands still, ${i} s`, await st() === 'down'); if (t === 1) { await go(() => G.step(75, 1 / 30)); await shot('down'); }
+    ok('hearts left ' + (5 - t), await go(() => G.game.hearts) === 5 - t); if (t === 5) break;
+    i = 0; while (await st() !== 'hall' && i++ < 20) await go(() => G.step(30, 1 / 30)); ok('back at the gate', await go(() => G.game.stage === 'hall' && !G.players[0].dead && G.players[0].hp === 100 && G.ev('gateOpen.k') > .9)); if (t === 1) await shot('retry');
+    await go(() => { G.ev('putPlayer(me(), 0, -12, me().heading)'); }); i = 0; while (await st() !== 'fight' && i++ < 25) await go(() => G.step(30, 1 / 30)); ok('fights again after ' + i + ' s', await st() === 'fight');
+  }
+  if (PART === 'lose') return;
+  await go(() => G.step(400, 1 / 30)); ok('lost', await st() === 'lost'); await p.waitForTimeout(1700); if (D) await p.shot(D + '/lost.png'); await go(() => G.step(300, 1 / 30)); ok('the end page', await seen('Face him again')); ok('saved', await go(() => JSON.parse(localStorage['lantern-road-reboot']).slots[0].done === 'lost'));
+  await tap('Face him again'); await go(() => G.step(10)); ok('five new hearts, at the gate', await go(() => G.game.hearts === 5 && G.game.stage === 'hall')); return; }
+  await go(() => { G.ev('king.hp = king.max * .52'); }); let r = 0, two = false; while (await st() === 'fight' && r++ < 60) { const ph = await go(() => { G.players[0].hp = 100; G.ev('hearStrike(me(), { dmg: 60, heavy: false, x: king.x, z: king.z })'); G.step(20, 1 / 30); return G.ev('king.phase'); }); if (ph === 2 && !two) { two = true; await shot('two'); } } ok('two blades at half health', two); console.log('blows', r, await go(() => [G.game.stage, G.ev('king.hp'), G.ev('king.state')])); await shot('kneel'); let j = 0; while (await st() !== 'won' && j++ < 60) await go(() => G.step(30, 1 / 30)); ok('won after ' + j + ' s', await st() === 'won'); await shot('won');
+  await go(() => G.step(480, 1 / 30)); ok('the good end', await seen('You remembered yourself')); await tap('Title'); await go(() => G.step(5)); ok('title', await st() === 'title'); await tap('Play'); ok('the save remembers', await seen('Alexander knows the truth'));
+}, { width: 960, height: 540 }).then(e => { console.log(bad, 'wrong,', e.length, 'errors'); process.exit(bad + e.length ? 1 : 0); });

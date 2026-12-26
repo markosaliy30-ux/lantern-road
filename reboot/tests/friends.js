@@ -1,0 +1,12 @@
+// Two machines, one fight: a host and a guest, told of each other twelve times a second. node tests/friends.js <seconds> [picture]
+const BOT = require('./bot.js'), open = require('./harness.js'), secs = +process.argv[2] || 40, pic = process.argv[3];
+const start = guest => `game.menu = false; net.on = true; net.guest = ${guest}; net.sent = []; net.send = m => net.sent.push(m); me().id = ${guest ? 1 : 0}; window.O = addPlayer(${guest ? 0 : 1}, 'Friend'); resetFight(); king.u.helm.visible = false; standKing(0, -44, 0); putPlayer(me(), ${guest ? 1 : -1}, -38, Math.PI); putPlayer(O, ${guest ? -1 : 1}, -38, Math.PI); game.stage = 'hall'; startFight(); window.B = bots(.9, 1); window.said = {}; for (const n of ['taken','phase','allDown','ending','hooked','stagger','adapt']) on(n, () => said[n] = (said[n] || 0) + 1); 0`;
+open(h => open(async g => {
+  const ev = (p, s) => p.evaluate(s => G.ev(s), s); for (const p of [h, g]) await ev(p, BOT); await ev(h, start(false)); await ev(g, start(true)); let worst = 0, end = '', last = 0;
+  for (let i = 0; i < secs * 12; i++) {
+    const go = `for (let n = 0; n < 5; n++) { for (const b of B) b.go(1/60); G.step(1); } const m = net.sent.splice(0);`; const a = JSON.parse(await ev(h, `(() => { ${go} return JSON.stringify([packKing(), packPlayer(me()), m, king.move, king.hp, me().hp, O.hp, king.hp <= 0 ? 'WON' : game.stage]); })()`));
+    const b = JSON.parse(await ev(g, `(() => { ${go} readKing(${JSON.stringify(a[0])}); readPlayer(O, ${JSON.stringify(a[1])}); return JSON.stringify([packPlayer(me()), m, king.move, king.x, king.z, king.phase]); })()`));
+    await ev(h, `readPlayer(O, ${JSON.stringify(b[0])}); for (const m of ${JSON.stringify(b[1])}) if (m[0] === 'strike') hearStrike(O, m[1]); 0`); worst = Math.max(worst, Math.hypot(a[0][0] - b[3], a[0][2] - b[4])); if (pic && a[0][6] === 2 && !last) last = i; if (pic && last && i === last + 90) { for (const [p, n] of [[h, 'host'], [g, 'guest']]) { await p.evaluate(() => G.draw()); await p.screenshot({ path: pic + n + '.png' }); } } end = a[7]; if (end !== 'fight') break;
+  }
+  console.log(end, 'king', await ev(h, 'Math.round(king.hp / king.max * 100) + "% phase " + king.phase + " max " + king.max'), 'furthest apart', worst.toFixed(2), 'host', await ev(h, 'JSON.stringify(said)'), 'guest', await ev(g, 'JSON.stringify([said, king.phase, king.move, king.u.sword2.visible, me().hp])'));
+}, { width: 400, height: 240 }), { width: 400, height: 240 }).catch(e => { console.log(String(e).slice(0, 900)); process.exit(1); });
