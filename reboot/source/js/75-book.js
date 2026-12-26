@@ -12,10 +12,10 @@ const LEAF = aside(2024, () => {
 });
 style(`
 #book{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(20,12,4,.55),rgba(0,0,0,.93));opacity:0;transition:opacity .9s;cursor:pointer;perspective:1900px}
-#book.on{opacity:1} #book .leaves{position:relative;width:min(94vw,125vh);height:min(58vw,78vh);display:flex;filter:drop-shadow(0 22px 30px #000)}
+#book.on{opacity:1} #book .leaves{position:relative;width:min(94vw,125vh);height:min(58vw,78vh);display:flex}
 #book .leaf{position:relative;flex:1;padding:min(4.2vw,7.4vh) min(3.7vw,6.6vh);box-sizing:border-box;color:#2c1a0c;font-size:min(2.2vw,3.75vh);line-height:1.5;overflow:hidden;
  background:url(${LEAF}) 0 0/200% 100%}
-#book .leaves::before{content:'';position:absolute;inset:-13px -17px -15px;border-radius:12px;background:linear-gradient(90deg,#2a1609,#4a2a14 4%,#3a1f0e 47%,#170b04 50%,#3a1f0e 53%,#4a2a14 96%,#241207);box-shadow:inset 0 0 0 2px #1a0d05,inset 0 0 0 5px #6d522866} #book .leaves::after{content:'';position:absolute;inset:-4px -8px -8px;border-radius:7px;z-index:-1;background:repeating-linear-gradient(90deg,#8d7040 0 2px,#c4a870 2px 4px)}
+#book .leaves::before{content:'';position:absolute;inset:-13px -17px -15px;border-radius:12px;background:linear-gradient(90deg,#2a1609,#4a2a14 4%,#3a1f0e 47%,#170b04 50%,#3a1f0e 53%,#4a2a14 96%,#241207);box-shadow:inset 0 0 0 2px #1a0d05,inset 0 0 0 5px #6d522866,0 22px 44px #000} #book .leaves::after{content:'';position:absolute;inset:-4px -8px -8px;border-radius:7px;z-index:-1;background:repeating-linear-gradient(90deg,#8d7040 0 2px,#c4a870 2px 4px)}
 #book .leaves{isolation:isolate} #book .leaf:first-child{border-radius:7px 2px 2px 9px} #book .leaf:last-child{background-position:100% 0} #book .leaf:nth-child(2){background-position:100% 0;border-radius:2px 7px 9px 2px}
 #book .leaf p{margin:0 0 1em} #book .leaf span{opacity:0;transition:opacity .5s} #book .leaf span.ink{opacity:1}
 #book h2{font-weight:400;font-size:1.9em;text-align:center;margin:22% 0 .4em;letter-spacing:.06em} #book h2+p{text-align:center;font-size:.92em}
