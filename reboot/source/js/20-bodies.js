@@ -26,17 +26,25 @@ const patternStack = (() => {
 })();
 const ramp = new THREE.DataTexture(new Uint8Array([84, 146, 210, 255]), 4, 1, THREE.RedFormat); ramp.needsUpdate = true;
 // Two layers are not pictures: 'glow' shines by itself (holy light), 'rag' is cloth with holes and a torn hem.
-Object.assign(PATTERN, { glow: 10, rag: 11 });
+// 'royal' is that cloth with a worn gold border and a great faded cross, for a king's back.
+Object.assign(PATTERN, { glow: 10, rag: 11, royal: 12 });
 const bodyMaterial = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp, side: THREE.DoubleSide });
 const bodyShader = function (s) {
-  Object.assign(s.uniforms, { uPatterns: { value: patternStack }, uGlow: this.userData.uGlow, uFlash: this.userData.uFlash });
+  Object.assign(s.uniforms, { uPatterns: { value: patternStack }, uGlow: this.userData.uGlow, uFlash: this.userData.uFlash, uAura: this.userData.uAura });
   s.vertexShader = 'attribute vec3 pattern; varying vec3 vPattern;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPattern = pattern;');
-  s.fragmentShader = `uniform mediump sampler2DArray uPatterns; varying vec3 vPattern; uniform vec3 uGlow; uniform float uFlash;
+  s.fragmentShader = `uniform mediump sampler2DArray uPatterns; varying vec3 vPattern; uniform vec3 uGlow, uAura; uniform float uFlash;
     float ragHash(vec2 p){ return fract(sin(dot(p, vec2(12.9, 78.2))) * 4375.5); }
     float ragNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ragHash(i), ragHash(i + vec2(1, 0)), f.x), mix(ragHash(i + vec2(0, 1)), ragHash(i + vec2(1, 1)), f.x), f.y); }
   ` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
     float layer = floor(vPattern.z + .5);
     if (layer > 10.5) {                                // x across, y 0 at the top to 1 at the hem
+      if (layer > 11.5) {
+        vec2 t = (floor(vPattern.xy * vec2(74.0, 92.0)) + .5) / vec2(74.0, 92.0); float use = ragNoise(t * vec2(15.0, 19.0)) * .6 + ragHash(floor(t * 90.0)) * .4;
+        vec2 e = vec2(abs(t.x - .5) * (1.0 + t.y), t.y - .47) * vec2(1.0, 1.9); float arm = .045 + .16 * max(abs(e.x), abs(e.y)) * max(abs(e.x), abs(e.y)) * 4.0;      // arms that widen outward
+        float cross = step(max(abs(e.x), abs(e.y)), .33) * max(step(abs(e.x), arm), step(abs(e.y), arm)); float ring = step(abs(length(e) - .4), .012);
+        float gold = max(step(.462, abs(t.x - .5)), step(abs(t.y + .05 * ragNoise(vec2(t.x * 9.0, 1.0)) - .86), .014)); float thin = step(abs(abs(t.x - .5) - .44), .006);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .45, .2), max(cross * mix(.3, .78, smoothstep(.74, .5, use)), ring * smoothstep(.7, .4, use) * .45)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.66, .43, .13), max(gold * smoothstep(.85, .5, use) * .9, thin * smoothstep(.7, .4, use) * .6));
+      }
       float torn = ragNoise(vec2(vPattern.x * 9.0, vPattern.y * 2.6)) * .55 + ragNoise(vec2(vPattern.x * 27.0, vPattern.y * 5.0)) * .3;
       if (vPattern.y + torn * .5 > 1.12) discard;
       if (vPattern.y > .3 && ragNoise(vPattern.xy * vec2(8.0, 9.0) + 3.7) > .87) discard;
@@ -44,11 +52,17 @@ const bodyShader = function (s) {
       diffuseColor.rgb *= 1.0 - .45 * smoothstep(.98, 1.12, vPattern.y + torn * .5);
     } else if (layer > 9.5) { totalEmissiveRadiance += diffuseColor.rgb * uGlow * (.75 + .25 * uGlow); }
     else diffuseColor.rgb *= texture(uPatterns, vec3(vPattern.xy, layer)).r * 1.275;
-    `).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    `).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    if (layer > 5.5 && layer < 6.5) {                  // steel shows what is around it: dark ground, a bright skyline, a cold sky
+      float up = reflect(-normalize(vViewPosition), normal).y + .05 * diffuseColor.g, grey = dot(diffuseColor.rgb, vec3(.33)); float cold = 1.0 - smoothstep(.0, .22, diffuseColor.r - diffuseColor.b);
+      vec3 tone = mix(diffuseColor.rgb, grey * vec3(.66, 1.02, 1.42), cold * .88);
+      tone *= up < -.5 ? .6 : up < -.1 ? .84 : up < .03 ? .52 : up < .27 ? 1.0 : up < .4 ? 1.45 : up < .85 ? .95 : 1.15; diffuseColor.rgb = tone;
+      totalEmissiveRadiance += tone * (up > .27 && up < .4 ? .5 : .1);
+    }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
     float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0);      // a thin cold edge, so nobody drowns in the dark
-    totalEmissiveRadiance += diffuseColor.rgb * vec3(.55, .62, .8) * rim * .5 + uFlash * vec3(.9, .82, .7);`);
+    totalEmissiveRadiance += diffuseColor.rgb * vec3(.55, .62, .8) * rim * .5 + uFlash * vec3(.9, .82, .7) + uAura * rim;`).replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (uAura.r > 0.0) gl_FragColor = vec4(gl_FragColor.rgb * .93, .93);');      // .93 tells 05-pixel.js: light goes round this one
 };
-const freshMaterial = () => { const m = bodyMaterial.clone(); m.userData = { uGlow: { value: new THREE.Vector3(1, 1, 1) }, uFlash: { value: 0 } }; m.onBeforeCompile = bodyShader; return m; };
+const freshMaterial = () => { const m = bodyMaterial.clone(); m.userData = { uGlow: { value: new THREE.Vector3(1, 1, 1) }, uFlash: { value: 0 }, uAura: { value: new THREE.Vector3(0, 0, 0) } }; m.onBeforeCompile = bodyShader; return m; };
 
 // Smooth surface through elliptical slices [y, halfWidth, halfDepth, centreZ, centreX].
 //   gap(y)      leaves an opening at the front, as a half angle
@@ -235,7 +249,7 @@ class Cloth {
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
       const v = j / (rows - 1), u = i / (cols - 1), wide = width * scale * (1 + (flare - 1) * v) / (cols - 1), tall = length * scale / (rows - 1), k = j * cols + i;
       if (i) this.links.push([k - 1, k, wide, 1]); if (j) this.links.push([k - cols, k, tall, 1]); if (j > 1) this.links.push([k - cols * 2, k, tall * 2, .25]); if (i > 1) this.links.push([k - 2, k, wide * 2, .12]);
-      c.set(color(u, v)); col.push(c.r, c.g, c.b); pat.push(rag ? u : u * 5, rag ? v : v * 9, rag ? PATTERN.rag : PATTERN.wool);
+      c.set(color(u, v)); col.push(c.r, c.g, c.b); pat.push(rag ? u : u * 5, rag ? v : v * 9, rag ? PATTERN[rag === true ? 'rag' : rag] : PATTERN.wool);
       if (i && j) idx.push(k - cols - 1, k - 1, k - cols, k - cols, k - 1, k);
     }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3));

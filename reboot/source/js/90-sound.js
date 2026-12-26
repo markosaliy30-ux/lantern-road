@@ -10,7 +10,7 @@ function wakeUp() {                                     // the first press: brow
   // The room: stone answers for three seconds in the hall, shorter in the tunnel.
   const n = c.sampleRate * 3.2 | 0, ir = c.createBuffer(2, n, c.sampleRate); for (let s = 0; s < 2; s++) { const d = ir.getChannelData(s); let low = 0; for (let i = 0; i < n; i++) { low += (Math.random() * 2 - 1 - low) * (.55 - .45 * i / n); d[i] = low * Math.exp(-i / c.sampleRate * 2.1); } }
   const room = c.createConvolver(); room.buffer = ir; audio.room = g(.3); audio.room.connect(room); room.connect(audio.out);
-  audio.music = g(settings.music); audio.duck = g(1); audio.music.connect(audio.duck); audio.duck.connect(audio.out); audio.voice = g(1.5); audio.voice.connect(audio.out); audio.voice.connect(audio.room);
+  audio.music = g(settings.music); audio.duck = g(1); audio.music.connect(audio.duck); audio.duck.connect(audio.out); audio.voice = g(1.5); audio.voice.connect(audio.out); { const w = g(.4); audio.voice.connect(w); w.connect(audio.room); }
   return ready = unpack(CLIPS, '').then(() => { audio.up = true; }).then(() => unpack(SPOKEN, 'v:'));
 }
 on('settings', () => { if (audio.ctx) { audio.out.gain.value = settings.volume; audio.music.gain.value = settings.music; } });
@@ -53,14 +53,21 @@ const SAYS = {
   'one-left': ['Your friend is quiet now. Loneliness is an honest teacher.']
 };
 const crowd = () => players.length > 2 ? 3 : players.length;
+// He never talks over himself: a line waits until the one before it has been said to the end.
+const speech = { left: 0, line: null, queue: [] };
+const inFight = key => key.startsWith('adapt-') || key === 'one-left';
 function sayLine(key, given) {
   const say = SAYS[key], many = say && !Array.isArray(say), text = many ? say[crowd()] : say ? say[0] : given || LEARN.find(l => 'adapt-' + l.key === key)?.line; if (!text) return 0;
-  const id = many ? `${key}.${crowd()}` : key, b = audio.bufs['v:' + id], c = audio.ctx;
-  if (settings.words) subtitle(text, b ? b.duration + 1.1 : undefined);
-  if (!c || !b) return 2 + text.length * .05;
-  try { audio.speaking?.stop(); } catch { /* it had ended */ }
-  const s = c.createBufferSource(); s.buffer = b; s.connect(audio.voice); s.start(); audio.speaking = s; audio.duck.gain.cancelScheduledValues(c.currentTime); audio.duck.gain.setTargetAtTime(.45, c.currentTime, .15); audio.duck.gain.setTargetAtTime(1, c.currentTime + b.duration, .6); return b.duration;
+  const id = many ? `${key}.${crowd()}` : key, long = audio.bufs['v:' + id]?.duration || 2 + text.length * .05; if (!inFight(key)) speech.queue = speech.queue.filter(l => !inFight(l.key));      // what he had to say about the fight is old news now
+  if (speech.line?.key === key || speech.queue.some(l => l.key === key)) return long;
+  speech.queue.push({ key, id, text, long }); if (speech.left <= 0) nextLine(); return long;
 }
+function nextLine() {
+  const l = speech.line = speech.queue.shift() || null; if (!l) return; const b = audio.bufs['v:' + l.id], c = audio.ctx; speech.left = l.long + .4; if (settings.words) subtitle(l.text, l.long + .35); emit('speaks', l.key, l.long);
+  if (!c || !b) return; const s = c.createBufferSource(); s.buffer = b; s.connect(audio.voice); s.start(); audio.speaking = s; const d = audio.duck.gain; d.cancelScheduledValues(c.currentTime); d.setTargetAtTime(.3, c.currentTime, .12); d.setTargetAtTime(1, c.currentTime + b.duration, .6);
+}
+function hush() { speech.queue.length = 0; speech.left = 0; speech.line = null; try { audio.speaking?.stop(); } catch { /* it had ended */ } }      // only when somebody skips or leaves
+everyFrame(63, dt => { if (speech.left > 0 && (speech.left -= dt) <= 0) { speech.line = null; nextLine(); } });
 on('say', sayLine);
 
 // ----- What is heard when -----

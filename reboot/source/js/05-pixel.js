@@ -5,12 +5,22 @@ let pixel = 0, worldTarget, charTarget;
 let sharp = 1;                                       // share of full resolution the world is drawn at
 const composite = new THREE.ShaderMaterial({
   uniforms: { tWorld: { value: null }, dWorld: { value: null }, tChar: { value: null }, dChar: { value: null }, texel: { value: new THREE.Vector2() },
-    uPhase: { value: 0 }, uHit: { value: new THREE.Vector3() }, uInk: { value: new THREE.Color() }, uSorrow: { value: 0 }, aspect: { value: 1 } },
+    uPhase: { value: 0 }, uHit: { value: new THREE.Vector3() }, uInk: { value: new THREE.Color() }, uSorrow: { value: 0 }, uHalo: { value: new THREE.Vector4() }, uHaloBox: { value: new THREE.Vector4() }, uHaloTime: { value: 0 }, aspect: { value: 1 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
     uniform sampler2D tWorld, dWorld, tChar, dChar; uniform vec2 texel; varying vec2 vUv;
-    uniform float uPhase, aspect, uSorrow; uniform vec3 uHit, uInk;
+    uniform float uPhase, aspect, uSorrow; uniform vec3 uHit, uInk; uniform vec4 uHalo, uHaloBox; uniform float uHaloTime;
     float hash(float n){ return fract(sin(n * 78.23) * 4358.5); }
+    float haloHash(vec2 p){ return fract(sin(dot(p, vec2(12.9, 78.2))) * 4375.5); }
+    float haloNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(haloHash(i), haloHash(i + vec2(1, 0)), f.x), mix(haloHash(i + vec2(0, 1)), haloHash(i + vec2(1, 1)), f.x), f.y); }
+    // A thin light that hugs one figure and licks upward. uHalo: colour and strength; uHaloBox: his middle and half his size on the screen.
+    vec3 halo(vec2 at, float wd){
+      vec2 q = (at - uHaloBox.xy) / uHaloBox.zw; if (abs(q.x) > 1.0 || abs(q.y) > 1.0) return vec3(0.0);
+      vec2 cell = (floor(at / texel) + .5) * texel, m = (cell - uHaloBox.xy) / uHaloBox.w * vec2(aspect, 1.0);
+      float lick = haloNoise(vec2(m.x * 9.0, m.y * 4.5 - uHaloTime * 1.7)) * .6 + haloNoise(vec2(m.x * 21.0, m.y * 9.0 - uHaloTime * 3.1)) * .4, reach = uHaloBox.w * (.035 + .2 * lick * lick * lick), sum = 0.0, turn = haloHash(floor(at / texel)) * 6.283;
+      for (int i = 0; i < 14; i++) { float a = float(i) * 2.39996 + turn, r = sqrt((float(i) + .5) / 14.0); vec2 o = vec2(cos(a) / aspect, sin(a) - .55) * r * reach; vec4 c = texture2D(tChar, cell + o); if (c.a > .9 && c.a < .96 && texture2D(dChar, cell + o).r <= wd) sum += 1.0; }
+      return uHalo.rgb * uHalo.a * pow(sum / 14.0, 2.1) * (.5 + 1.3 * lick);
+    }
     void main(){
       vec3 world = texture2D(tWorld, vUv).rgb;
       float wd = texture2D(dWorld, vUv).r;
@@ -32,6 +42,7 @@ const composite = new THREE.ShaderMaterial({
         }
         if (near < 1.0 && near <= wd && near < own) col = vec3(.012, .007, .006);
       }
+      if (uHalo.a > .01 && figure < .5) col += halo(vUv, wd);
       if (uSorrow > .001) {                            // the colour drains away for a while
         float grey = dot(col, vec3(.3, .59, .11)), edge = smoothstep(.25, .85, length(vUv - .5));
         bool blood = col.r > .05 && col.r > col.g * 3.2;
@@ -85,8 +96,9 @@ renderer.setClearColor(0x000000, 0);
 // shadow map starts lets them cast shadows without being drawn twice.
 const updateShadow = sun.shadow.updateMatrices;
 sun.shadow.updateMatrices = function (light) { camera.layers.enable(1); updateShadow.call(this, light); };
-let frame = 0;
+let frame = 0, placeHalo = null;
 function draw() {
+  placeHalo?.();
   camera.layers.set(0); renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = (frame++ & 1) === 0;
   renderer.setRenderTarget(worldTarget); renderer.render(scene, camera);
   camera.layers.set(1); renderer.setRenderTarget(charTarget); renderer.render(scene, camera);

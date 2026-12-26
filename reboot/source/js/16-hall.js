@@ -144,7 +144,7 @@ function buildBanners(kit) {
 // ----- The two ends -----
 function buildEnds(kit) {
   // South: the inner side of the gateway
-  archWall(kit, HALL.south, -1, 15.4, 11, { half: 4.1, spring: 5.2, rise: 5 }, 0x968e80);
+  archWall(kit, HALL.south, -1, 15.4, 11, { half: 4.1, spring: 5.2, rise: 4.1 }, 0x968e80);
   const over = new THREE.Shape(); over.moveTo(-15.6, 10.8); over.lineTo(-15.6, 12); for (let i = 0; i <= 24; i++) { const t = i / 12 - 1; over.lineTo(t * 13, SP + RI * pointed(t) + .5); } over.lineTo(15.6, 12); over.lineTo(15.6, 10.8); kit.mason.add(new THREE.ShapeGeometry(over), M4(0, 0, HALL.south - .05, Math.PI), 0x8f887b);
   // North: behind the throne, a round window with broken tracery
   const cy = 14.6, Rr = 3.5, zW = HALL.north, sh = new THREE.Shape(); sh.moveTo(-15.6, -.2); sh.lineTo(-15.6, 11); for (let i = 0; i <= 24; i++) { const t = i / 12 - 1; sh.lineTo(t * 13, SP + RI * pointed(t) + .5); } sh.lineTo(15.6, 11); sh.lineTo(15.6, -.2); sh.closePath(); const hole = new THREE.Path(); hole.absarc(0, cy, Rr, 0, TURN, true); sh.holes.push(hole); kit.mason.add(new THREE.ShapeGeometry(sh, 28), M4(0, 0, zW), 0x9a9284);

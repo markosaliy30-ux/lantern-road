@@ -11,7 +11,7 @@ require('./harness.js')(async p => {
   if (!quick) {
   await go(() => { const b = G.ev('PLACE.book'); G.ev(`putPlayer(me(), ${b.x}, ${b.z + 1.8}, me().heading)`); G.step(20); }); ok('asks to read', await go(() => !document.querySelector('#prompt').hidden)); await shot('pedestal');
   await press('KeyE'); ok('the book opens', await st() === 'book'); await go(() => G.step(300, 1 / 30)); await p.waitForTimeout(700); if (D) await p.shot(D + '/book1.png');
-  for (let i = 0; i < 6; i++) { await press('KeyE'); await go(() => G.step(5)); } await go(() => G.step(60, 1 / 30)); await p.waitForTimeout(3000); if (D) await p.shot(D + '/book4.png');
+  for (let i = 0; i < 9; i++) { await press('KeyE'); await go(() => G.step(5)); } await go(() => G.step(60, 1 / 30)); await p.waitForTimeout(3000); if (D) await p.shot(D + '/book4.png');
   await go(() => G.step(190, 1 / 30)); ok('it shuts and the gate moves', ['gate', 'hall'].includes(await st())); await go(() => G.step(330, 1 / 30)); ok('the gate is open', await go(() => G.ev('gateOpen.k') > .97)); ok('hall', await st() === 'hall'); await shot('gateopen');
   }
   await go(() => { G.ev('putPlayer(me(), 0, -9, me().heading)'); G.step(60, 1 / 30); }); ok('he notices', await st() === 'king'); if (PART === 'begin') return; let n = 0; while (await st() === 'king' && n++ < 60) await go(() => G.step(30, 1 / 30)); ok('the fight begins after ' + n + ' s', await st() === 'fight'); await shot('fight');

@@ -22,7 +22,8 @@ everyFrame(62, () => { const want = film.on && (!reel.on || reel.bars); if (want
 // Says a line and tells how long it lasts. Guests hear it from the host.
 const LASTS = { notice: 3.3, enter: 5, traitor: 4.1, helm: 3.6, fight: 4 };      // until his voice is loaded
 function lineTime(key) { const say = typeof SAYS !== 'undefined' && SAYS[key]; if (!say) return 3; const many = !Array.isArray(say), b = audio.bufs['v:' + (many ? `${key}.${crowd()}` : key)]; return b ? b.duration : LASTS[key] || 2 + (many ? say[crowd()] : say[0]).length * .05; }
-function kingSays(key) { if (!net.guest) emit('say', key); const s = lineTime(key); king.talk = Math.max(.3, s - .25); return reel.t + s; }
+function kingSays(key) { const wait = Math.max(0, speech.left), s = lineTime(key); if (!net.guest) emit('say', key); return reel.t + wait + s; }
+on('speaks', (key, long) => { king.talk = Math.max(.3, long - .25); });      // his mouth follows the voice
 const until = t => () => reel.t >= t;
 
 // ----- The camera of a film: cuts, or glides (ease: seconds) from the picture before -----

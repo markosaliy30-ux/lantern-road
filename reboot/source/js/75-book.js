@@ -19,8 +19,9 @@ style(`
 #book .leaves{isolation:isolate} #book .leaf:first-child{border-radius:7px 2px 2px 9px} #book .leaf:last-child{background-position:100% 0} #book .leaf:nth-child(2){background-position:100% 0;border-radius:2px 7px 9px 2px}
 #book .leaf p{margin:0 0 1em} #book .leaf span{opacity:0;transition:opacity .5s} #book .leaf span.ink{opacity:1}
 #book h2{font-weight:400;font-size:1.9em;text-align:center;margin:22% 0 .4em;letter-spacing:.06em} #book h2+p{text-align:center;font-size:.92em}
-#book .turn{position:absolute;right:50%;left:50%;top:0;bottom:0;width:50%;transform-origin:0 50%;background:url(${LEAF}) 100% 0/200% 100%;transform:rotateY(0);z-index:3;backface-visibility:visible;pointer-events:none;opacity:0}
-#book .turn.go{animation:leafturn .85s ease-in-out} @keyframes leafturn{0%{opacity:1;transform:rotateY(0)}99%{opacity:1;transform:rotateY(-178deg)}100%{opacity:0;transform:rotateY(-180deg)}}
+#book .leaves{perspective:1900px} #book .turn{position:absolute;left:50%;top:0;bottom:0;width:50%;transform-origin:0 50%;transform-style:preserve-3d;z-index:3;pointer-events:none;visibility:hidden}
+#book .turn .leaf{position:absolute;inset:0;backface-visibility:hidden} #book .turn .leaf:first-child{transform:rotateY(180deg)} #book .turn .leaf::after{content:'';position:absolute;inset:0;background:#1a0d04;opacity:0}
+#book .turn.go{visibility:visible;animation:leafturn .85s cubic-bezier(.45,.05,.4,1) both} #book .turn.go .leaf::after{animation:leafdark .85s ease-in-out both} @keyframes leafturn{to{transform:rotateY(-180deg)}} @keyframes leafdark{50%{opacity:.5}}
 #book.shut .leaves{animation:bookshut .22s cubic-bezier(.7,0,1,.6) both} @keyframes bookshut{to{transform:scaleX(.03) scaleY(1.04)}}
 #book .more{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#cdbb92;font-size:max(15px,2.3vh)} #book .leaf .face{position:absolute;inset:3% 5% 4%;display:flex;flex-direction:column;align-items:center;justify-content:center;transition-duration:2.6s} #book canvas{flex:1;min-height:0;max-width:100%;object-fit:contain;mix-blend-mode:multiply}
 #book em{position:relative;font-style:normal;font-size:1.05em;line-height:1.3;transform:rotate(-2deg)} #book em::after{content:'';position:absolute;left:-14%;right:-10%;top:52%;height:.2em;background:#84120cd0;border-radius:60% 20% 70% 30%;transform:rotate(-3deg)}
@@ -80,9 +81,9 @@ const HOODED = (() => aside(1187, () => {
   for (let i = 0; i < 46; i++) { g.fillStyle = 'rgba(132,14,10,.66)'; const a = rand() * TURN, d = 60 + rand() * 330; g.beginPath(); g.arc(385 + Math.cos(a) * d, 390 + Math.sin(a) * d, .8 + rand() ** 3 * 5.5, 0, 7); g.fill(); }
   g.globalCompositeOperation = 'source-over'; return c;
 }))();
-let page = -1, bookBox = null, inkAt = 0, inkSpans = [], closing = 0;
+let turning = 0, page = -1, bookBox = null, inkAt = 0, inkSpans = [], closing = 0;
 function fillPage(i) {
-  const leaves = bookBox.querySelectorAll('.leaf'); inkSpans = []; inkAt = -.35;
+  const leaves = bookBox.querySelectorAll('.leaves > .leaf'); inkSpans = []; inkAt = -.35;
   STORY[i].forEach((part, side) => {
     const leaf = leaves[side]; leaf.replaceChildren();
     if (part[0] === 'title') { const h = el('h2', '', '', leaf); inkSpans.push(el('span', '', part[1], h)); const p = el('p', '', '', leaf); inkSpans.push(el('span', '', part[2], p)); }
@@ -92,23 +93,28 @@ function fillPage(i) {
 }
 function openBook() {
   if (game.stage !== 'wake' || bookBox) return; setStage('book'); emit('pageTurn');
-  bookBox = el('div', '', '', document.body); bookBox.id = 'book'; const l = el('div', 'leaves', '', bookBox); el('div', 'leaf', '', l); el('div', 'leaf', '', l); el('div', 'turn', '', l); el('div', 'more', '', bookBox);
-  page = 0; closing = 0; fillPage(0); void bookBox.offsetWidth; bookBox.classList.add('on'); bookBox.onclick = turnPage;
+  bookBox = el('div', '', '', document.body); bookBox.id = 'book'; const l = el('div', 'leaves', '', bookBox); el('div', 'leaf', '', l); el('div', 'leaf', '', l); { const t = el('div', 'turn', '', l); el('div', 'leaf', '', t); el('div', 'leaf', '', t); } el('div', 'more', '', bookBox);
+  page = 0; closing = turning = 0; fillPage(0); void bookBox.offsetWidth; bookBox.classList.add('on'); bookBox.onclick = turnPage;
   if (net.guest) bookBox.querySelector('.more').textContent = 'Your friend is reading aloud.';
 }
 function turnPage(e, forced) {
   if (!bookBox || closing || net.guest && !forced) return;
+  if (turning) { landLeaf(); if (!forced) return; }      // pressed while it turns: the leaf falls at once
   if (!forced && inkAt < inkSpans.length) { inkSpans.forEach(q => q.classList.add('ink')); inkAt = 1e4; return; }      // the first press shows the whole page
   if (page === STORY.length - 1) return;               // the last page: it shuts by itself
-  page++; emit('pageTurn', page); const t = bookBox.querySelector('.turn'); t.classList.remove('go'); void t.offsetWidth; t.classList.add('go'); fillPage(page);
+  page++; emit('pageTurn', page); turning = .88;
+  // The old words go over with the leaf; under it lies empty paper, and nothing is written there before it has landed.
+  const t = bookBox.querySelector('.turn'), right = bookBox.querySelectorAll('.leaves > .leaf')[1], front = t.lastElementChild; front.replaceChildren(...right.childNodes); front.querySelectorAll('span').forEach(q => q.classList.add('ink')); right.replaceChildren(); t.classList.add('go');
 }
+function landLeaf() { turning = 0; fillPage(page); const t = bookBox.querySelector('.turn'); t.classList.remove('go'); t.lastElementChild.replaceChildren(); }
 function shutBook() {
   if (!bookBox) return; const b = bookBox; bookBox = null; b.classList.add('shut'); emit('bookShut'); autosave({ met: true });
   if (typeof shake === 'function') shake(.5); setTimeout(() => b.remove(), 260);
   after(1.1, () => { setStage('gate'); emit('openGate'); });
 }
 everyFrame(61, dt => {
-  if (bookBox) {
+  if (bookBox && turning) { if ((turning -= dt) <= 0) landLeaf(); }
+  else if (bookBox) {
     const was = Math.floor(inkAt); inkAt += dt * (page === 0 ? 7 : 11); for (let i = Math.max(0, was); i < Math.min(inkSpans.length, inkAt); i++) inkSpans[i].classList.add('ink');
     const all = inkAt >= inkSpans.length, last = page === STORY.length - 1;
     if (!net.guest) bookBox.querySelector('.more').textContent = last ? '' : all ? 'E: turn the page' : '';

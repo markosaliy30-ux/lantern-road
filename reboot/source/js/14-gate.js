@@ -19,6 +19,12 @@ function archWall(kit, z, dir, w, h, ring, tone) {
   const n = 11, fr = archLine(ring.half, ring.spring, ring.rise, z, n); for (let i = 0; i < n * 2; i++) { const a = fr[i], b = fr[i + 1], p = a.p.clone().add(b.p).multiplyScalar(.5), up = a.up.clone().add(b.up).normalize(), l = a.p.distanceTo(b.p), slip = i === 8 ? -.13 : i === 15 ? .05 : 0, m = new THREE.Matrix4().makeBasis(V(up.y, -up.x, 0), up, V(0, 0, 1)); m.setPosition(p.addScaledVector(up, .33 + slip + rand() * .03).add(V(0, 0, dir * (.02 + rand() * .03 + (slip ? .05 : 0) - .3)))); kit.stone.block(m, l * 1.16 - .025, .68, .8, mix3(0xa89f8e, 0x6c6558, rand() * .7), .04, .03); }
   for (const s of [-1, 1]) for (let y = 0; y < ring.spring - .05;) { const l = Math.min(.55 + rand() * .3, ring.spring - y), wide = .56 + (Math.round(y * 3) % 2) * .22; kit.stone.block(M4(s * (ring.half + wide / 2), y + l / 2, z - dir * .3), wide, l - .02, .84, mix3(0xa89f8e, 0x625b50, rand() * .7), .04, .03); y += l; }
 }
+// The side of an arch that looks into the gatehouse: without it the arch stones hang in the air.
+function innerWall(kit, z, dir, ring) {
+  const outer = { half: ring.half + .5, rise: ring.rise + .6 }, sh = new THREE.Shape(); sh.moveTo(-4.3, 0); sh.lineTo(-4.3, 10.7); sh.lineTo(4.3, 10.7); sh.lineTo(4.3, 0); if (ring.half < 4.2) { sh.lineTo(ring.half + .12, 0); for (const f of archLine(ring.half + .12, ring.spring, ring.rise + .12, 0, 10).reverse()) sh.lineTo(f.p.x, f.p.y); sh.lineTo(-ring.half - .12, 0); } sh.closePath();
+  kit.stone.add(new THREE.ShapeGeometry(sh), M4(0, 0, z, dir > 0 ? 0 : Math.PI), 0x3a352e);
+  for (let y = 0; y < 10.4; y += .64) { const gap = Math.max(0, archX(y + .5, outer.half, ring.spring, outer.rise) - .2); if (gap > 4.1) continue; for (const s of [-1, 1]) for (let x = gap; x < 4.25;) { const l = Math.min(.7 + rand() * .7, 4.35 - x); kit.stone.block(M4(s * (x + l / 2), y + .32, z + dir * (.03 + rand() * .03)), l - .025, .615, .14, mix3(0x857d6f, 0x554f46, rand() * .6), .03, .02, dir > 0 ? '-z' : '+z'); x += l; } }
+}
 function carvedCapital(bag, m, r, h, col) { bag.add(turned([[r * 1.0, 0], [r * 1.18, .02], [r * 1.18, .05], [r * 1.02, .07], [r * 1.05, h * .5], [r * 1.5, h * .85], [r * 1.6, h * .87], [r * 1.6, h], [0, h]], 10), m, col); for (let i = 0; i < 6; i++) { const a = i / 6 * TURN; bag.block(m.clone().multiply(M4(Math.sin(a) * r * 1.22, h * .55, Math.cos(a) * r * 1.22, a, .3)), r * .55, h * .55, r * .3, col, r * .12, r * .08); } }
 const gateLeaves = [];
 function buildGate() {
@@ -39,6 +45,7 @@ function buildGate() {
   for (let z = -.4; z > -4; z -= .62) for (let k = 0; k < 5; k++) { const x = (k - 2) * 1.75; kit.stone.block(M4(x, 10.25 - Math.abs(k - 2) * .14, z - .3, 0, 0, -(k - 2) * .1), 1.8, .5, .6, mix3(0x6c665b, 0x4a453d, rand()), .04, .02, '+y'); }
   kit.stone.quad([-4.1, 0, 0], [-4.1, 10, 0], [-4.1, 10, -4], [-4.1, 0, -4], new THREE.Color(0x1f1c18)); kit.stone.quad([4.1, 0, -4], [4.1, 10, -4], [4.1, 10, 0], [4.1, 0, 0], new THREE.Color(0x1f1c18));
   for (let z = .1; z > -4; z -= 1.03) for (let x = -4; x < 4;) { const l = 1 + rand() * .8; kit.wet.block(M4(x + l / 2, -.26 - rand() * .015, z - .515), l - .03, .5, 1.0, mix3(0x7e766a, 0x514b43, rand()), .03, .01, '-y'); x += l; }
+  aside(411, () => { innerWall(kit, -3.42, 1, { half: 4.1, spring: 5.2, rise: 4.1 }); innerWall(kit, -.52, -1, { half: GATE.half, ...ARCH }); });
   finishKit(kit, gateWorld);
   for (const s of [-1, 1]) gateLeaves.push(gateLeaf(s));
 }

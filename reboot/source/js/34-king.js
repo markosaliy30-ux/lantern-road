@@ -151,8 +151,8 @@ function secondBladeScene(dt) {
   if (king.scene === 'take' && !king.move) { king.scene = null; king.safe = false; king.cool = .5; king.chain = Math.random() < .5 ? 'scissor' : 'whirl'; }
 }
 function takeShown(t0, t) {                            // what happens at which moment; also on a friend's machine
-  const passed = at => t0 < at && t >= at; if (passed(1.4) && !net.guest) { emit('say', 'phase'); king.talk = 4; king.mood = 'sorrow'; }
-  if (passed(TAKE.touch)) { bladeProp.visible = false; king.u.sword2.visible = king.twin = true; king.twinTake = 0; king.phase = 2; king.mood = 'fury'; emit('taken'); shake(.5); burst(boneAt(king.u.arms[1].wrist, 0, -.1, 0), 0xffe9a0, 40, 4, { stretch: 1 }); if (!net.guest) { emit('say', 'taken'); king.talk = 2.4; } }
+  const passed = at => t0 < at && t >= at; if (passed(.1) && !net.guest) { emit('say', 'phase'); king.mood = 'sorrow'; }
+  if (passed(TAKE.touch)) { bladeProp.visible = false; king.u.sword2.visible = king.twin = true; king.twinTake = 0; king.phase = 2; king.mood = 'fury'; emit('taken'); shake(.5); burst(boneAt(king.u.arms[1].wrist, 0, -.1, 0), 0xffe9a0, 40, 4, { stretch: 1 }); if (!net.guest) { emit('say', 'taken'); } }
   if (t > TAKE.touch && t < TAKE.up) { const k = smooth(t, TAKE.touch, TAKE.touch + 1.2); glowTo(1, k * (1.7 + 1.6 * Math.sin(k * Math.PI))); king.u.sword2.localToWorld(_v.set(0, SWORD.tip * k, 0)); if (Math.random() < .8) fling(_v, _w.set((Math.random() - .5) * 1.2, .8, (Math.random() - .5) * 1.2), 0xffd873, { life: .5, size: .03, fall: 1 }); }
   if (passed(TAKE.up + .15)) { shake(.7); emit('blow', V(king.x, 0, king.z), .8); dust(king.x, king.z, 30, .8); pushAway(7); }
 }
