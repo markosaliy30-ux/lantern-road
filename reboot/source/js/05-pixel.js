@@ -17,9 +17,9 @@ const composite = new THREE.ShaderMaterial({
     vec3 halo(vec2 at, float wd){
       vec2 q = (at - uHaloBox.xy) / uHaloBox.zw; if (abs(q.x) > 1.0 || abs(q.y) > 1.0) return vec3(0.0);
       vec2 cell = (floor(at / texel) + .5) * texel, m = (cell - uHaloBox.xy) / uHaloBox.w * vec2(aspect, 1.0);
-      float lick = haloNoise(vec2(m.x * 9.0, m.y * 4.5 - uHaloTime * 1.7)) * .6 + haloNoise(vec2(m.x * 21.0, m.y * 9.0 - uHaloTime * 3.1)) * .4, reach = uHaloBox.w * (.035 + .2 * lick * lick * lick), sum = 0.0, turn = haloHash(floor(at / texel)) * 6.283;
+      float lick = haloNoise(vec2(m.x * 9.0, m.y * 4.5 - uHaloTime * 1.7)) * .6 + haloNoise(vec2(m.x * 21.0, m.y * 9.0 - uHaloTime * 3.1)) * .4, reach = uHaloBox.w * (.045 + .36 * lick * lick * lick), sum = 0.0, turn = haloHash(floor(at / texel)) * 6.283;
       for (int i = 0; i < 14; i++) { float a = float(i) * 2.39996 + turn, r = sqrt((float(i) + .5) / 14.0); vec2 o = vec2(cos(a) / aspect, sin(a) - .55) * r * reach; vec4 c = texture2D(tChar, cell + o); if (c.a > .9 && c.a < .96 && texture2D(dChar, cell + o).r <= wd) sum += 1.0; }
-      return uHalo.rgb * uHalo.a * pow(sum / 14.0, 2.1) * (.5 + 1.3 * lick);
+      float edge = sum / 14.0; return uHalo.a * (uHalo.rgb * pow(edge, 1.75) * (.55 + 1.9 * lick * lick) + vec3(1., .8, .45) * pow(edge, 6.) * .9);
     }
     void main(){
       vec3 world = texture2D(tWorld, vUv).rgb;

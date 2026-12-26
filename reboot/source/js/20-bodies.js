@@ -60,7 +60,7 @@ const bodyShader = function (s) {
       totalEmissiveRadiance += tone * (up > .27 && up < .4 ? .5 : .1);
     }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
     float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0);      // a thin cold edge, so nobody drowns in the dark
-    totalEmissiveRadiance += diffuseColor.rgb * vec3(.55, .62, .8) * rim * .5 + uFlash * vec3(.9, .82, .7) + uAura * rim;`).replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (uAura.r > 0.0) gl_FragColor = vec4(gl_FragColor.rgb * .93, .93);');      // .93 tells 05-pixel.js: light goes round this one
+    totalEmissiveRadiance += diffuseColor.rgb * vec3(.55, .62, .8) * rim * .5 + uFlash * vec3(.9, .82, .7) + uAura * rim;`).replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (uAura.r > 0.0) { vec3 kc = gl_FragColor.rgb; float crease = clamp(length(fwidth(normal)) * .55, 0., .42), under = mix(.58, 1.08, smoothstep(-.75, .45, normal.y)); kc *= under * (1. - crease); float kl = dot(kc, vec3(.3, .59, .11)); kc = mix(vec3(kl) * vec3(1.04, 1., .92), kc, .86); kc = mix(kc, kc * smoothstep(-.12, .5, kl) * 1.28, .6); gl_FragColor = vec4(min(kc, 1.) * .93, .93); }');      // .93 tells 05-pixel.js: light goes round this one
 };
 const freshMaterial = () => { const m = bodyMaterial.clone(); m.userData = { uGlow: { value: new THREE.Vector3(1, 1, 1) }, uFlash: { value: 0 }, uAura: { value: new THREE.Vector3(0, 0, 0) } }; m.onBeforeCompile = bodyShader; return m; };
 
