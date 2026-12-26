@@ -32,6 +32,7 @@ function sing(which, fade = 2) { audio.song = which; audio.songFade = fade; }
 everyFrame(70, dt => {
   if (!audio.up) return; const t = audio.loops.chant0 ? audio.ctx.currentTime - audio.loops.chant0.began : 0, w = SONG[audio.song] || SONG.none;
   ['chant0', 'chant1', 'chant2'].forEach((n, i) => { if (w[i] || audio.loops[n]) { if (!audio.loops.chant0 && i) loop('chant0', .0001, { to: audio.music }); loop(n, w[i], { fade: audio.songFade, to: audio.music, sync: t || null }); } });
+  if (inTown()) { loop('air', below(me()) ? .4 : 0); const f = below(me()) ? 9e9 : clock.t > .97 ? 9e9 : Math.hypot(me().x - TOWN.x - SPOT.fire.x, me().z - SPOT.fire.z); loop('fire', Math.round(20 * .4 / (1 + (f / 4) ** 2)) / 20); return; }
   loop('air', game.stage === 'title' || game.stage === 'wake' || game.stage === 'book' ? .5 : .28); loop('fire', game.stage === 'fight' ? .1 : .16);
 });
 

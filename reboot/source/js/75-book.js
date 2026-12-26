@@ -141,6 +141,6 @@ on('stage', s => {
     after(1.2, showHearts); after(4.6, () => darken(1)); if (!net.guest) after(6.2, () => game.hearts ? startTry() : setStage('lost'));
   }
   if (s === 'lost') { darken(1, .2); after(.8, () => { sayLine('lost'); }); after(5.2, () => great('YOU LOST', 'He lets you live. That is not mercy.')); after(11, () => showEnd(false)); }
-  if (s === 'won') { game.won = true; autosave({ won: true, done: 'won', learnt: { ...learnt } }); after(2, () => great('THE TRUTH REMEMBERED', 'Alexander lives, and so does what he knows now.', true)); after(9.5, () => { darken(1, 2.5); }); after(12.5, () => showEnd(true)); }
+  if (s === 'won') { game.won = true; autosave({ won: true, done: 'won', learnt: { ...learnt } }); after(2, () => great('THE TRUTH REMEMBERED', 'Alexander lives, and so does what he knows now.', true)); after(9.5, () => { darken(1, 2.5); }); after(12.5, () => { if (!net.guest) beginTown(); }); }
   if (s === 'title') { darken(0); greatOff(); }
 });

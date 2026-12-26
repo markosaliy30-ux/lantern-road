@@ -165,7 +165,7 @@ function filmBlade() {                                 // a short scene: his fac
 
 // ----- Every frame -----
 everyFrame(30, dt => {
-  if (still()) return; const k = king, t0 = k.t, fighting = game.stage === 'fight' && k.state === 'fight';
+  if (still() || game.stage === 'town') return; const k = king, t0 = k.t, fighting = game.stage === 'fight' && k.state === 'fight';
   if (net.guest) followKing(dt); if (k.freeze <= 0 && fighting) {
     if (k.move) { runMove(dt); if (MOVES[k.move]?.scene) takeShown(t0, k.t); } else if (!net.guest) {
       if (k.scene) secondBladeScene(dt); else if (k.chain) { const c = k.chain; k.chain = null; kingDo(c); } else if (alive().length) think(dt); }

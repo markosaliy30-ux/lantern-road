@@ -9,7 +9,7 @@ function updateCamera(dt) {
   else {
     const seen = p.dead && game.stage === 'fight' ? alive()[0] || p : p, locked = seen === p && p.locked && king.awake && !p.dead, watch = seen !== p, dx = king.x - seen.x, dz = king.z - seen.z, d = Math.hypot(dx, dz) || 1; view.free -= dt;
     view.off = 0; if (locked || watch && king.awake) { const near = smooth(6 - d, 0, 5); view.yaw += angleTo(view.yaw, Math.atan2(dx, dz) + (view.off = .16 + near * .3)) * e(watch ? 3 : 7); view.pitch += ((.1 + near * .12) - view.pitch) * e(3); }
-    const tight = seen.z > 14, dist = p.dead && !watch ? 3.4 : tight ? 2.9 : locked ? 3.15 + smooth(6 - d, 0, 5) * .75 : 3.7, s = Math.sin(view.yaw), c = Math.cos(view.yaw), cp = Math.cos(view.pitch), low = seen.move === 'roll' ? .25 : 0;
+    const tight = game.stage === 'town' ? below(seen) || !!houseAt(seen.x - TOWN.x, seen.z) : seen.z > 14, dist = p.dead && !watch ? 3.4 : tight ? 2.9 : locked ? 3.15 + smooth(6 - d, 0, 5) * .75 : 3.7, s = Math.sin(view.yaw), c = Math.cos(view.yaw), cp = Math.cos(view.pitch), low = seen.move === 'roll' ? .25 : 0;
     cam.l.lerp(_c.set(seen.x, 0, seen.z), view.snap ? 1 : e(16)); cam.y = (cam.y ?? 1.55) + (1.6 - low + (p.dead && !watch ? -.6 : 0) - (cam.y ?? 1.55)) * e(6); cam.side += ((tight ? .3 : locked ? .7 : .55) - cam.side) * e(4);
     _c.set(cam.l.x, cam.y, cam.l.z); _d.set(_c.x - c * cam.side, _c.y, _c.z + s * cam.side); _d.lerpVectors(_c, _d, clearTo(_c, _d, .2)); _e.set(_d.x - s * cp * dist, _d.y + Math.sin(view.pitch) * dist + .1, _d.z - c * cp * dist);
     const k = clearTo(_d, _e); cam.k = view.snap || k < cam.k ? k : cam.k + (k - cam.k) * e(4); cam.p.lerpVectors(_d, _e, cam.k); view.snap = false;

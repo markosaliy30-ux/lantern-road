@@ -1,7 +1,7 @@
 // ---------- Friends: a room with a code, up to four players ----------
 // The host's machine runs the king, the hearts and the story. Everybody runs their own player, and decides themselves whether a blow reached them.
 const PEER_LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', PEER_HASH = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
-const CODE_OK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', ROOM = 'lantern-road-reboot-1-', MOST = 4;
+const CODE_OK = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', ROOM = 'lantern-road-reboot-2-', MOST = 4;
 Object.assign(net, { peer: null, links: [], say: null, wait: 0, heard: 0 });
 let peerLib = null; const getPeerLib = () => globalThis.Peer ? Promise.resolve() : peerLib ||= new Promise((ok, no) => { const s = document.createElement('script'); Object.assign(s, { src: PEER_LIB, integrity: PEER_HASH, crossOrigin: 'anonymous', onload: ok, onerror: () => { peerLib = null; s.remove(); no(); } }); document.head.append(s); });
 const myName = () => cleanName(settings.name) || 'Soldier', cleanName = n => String(n || '').replace(/[^\p{L}\p{N} _.'-]/gu, '').trim().slice(0, 14);
@@ -54,10 +54,11 @@ function fromGuest(l, m) {
   else if (!p) return; else if (m[0] === 'p') { readPlayer(p, m[1]); }
   else if (m[0] === 'strike' && game.stage === 'fight') hearStrike(p, m[1]);
   else if (m[0] === 'e' && MINE.has(m[1])) { replay(m[1], m[2]); net.send(m, l); if (m[1] === 'parry') hearParry?.(p); }
-  else if (m[0] === 'do' && m[1] === 'book') openBook();
+  else if (m[0] === 'do' && m[1] === 'book') openBook(); else if (m[0] === 'deed' && inTown() && Object.hasOwn(ASKED, m[1])) ASKED[m[1]](p, ...m.slice(2));
 }
 function fromHost(m) {
   if (m[0] === 'w') { readKing(m[1]); for (const [id, d] of m[2]) if (id !== me().id) readPlayer(friend(id), d); }
+  else if (m[0] === 'town') hearTown(m[1]); else if (m[0] === 'deed') { if (inTown() && Object.hasOwn(TOLD, m[1])) TOLD[m[1]](...m.slice(2)); }
   else if (m[0] === 'helm') readHelm([m[1], m[2]]);
   else if (m[0] === 'e') { if (m[1] === 'pageTurn') turnPage(null, true); else if (m[1] === 'bookShut') shutBook(); else if (m[1] === 'openGate') { /* follows from the book */ } else { if (m[1] === 'adapt') learnt[m[2][0]] = m[2][1]; replay(m[1], m[2]); } }
   else if (m[0] === 'name') friend(m[1], m[2]); else if (m[0] === 'left') { const p = players.find(q => q.id === m[1]); if (p) removePlayer(p); }
@@ -65,7 +66,7 @@ function fromHost(m) {
   else if (m[0] === 'stage') {
     const s = m[1], was = game.stage; for (const k in learnt) delete learnt[k]; Object.assign(learnt, m[4] || {});
     if (s === 'book') openBook(); else if (s === 'title') lostHost(); else if (s === 'wake' || s === 'gate') return;      // the walk begins with 'start', the gate follows from the book
-    else if (s === 'down') { game.hearts = m[2] + 1; game.tries = m[3] - 1; setStage(s); }      // the listener in 75-book.js takes one away, as it did for the host
+    else if (s === 'town') beginTown(); else if (s === 'down') { game.hearts = m[2] + 1; game.tries = m[3] - 1; setStage(s); }      // the listener in 75-book.js takes one away, as it did for the host
     else if (s === 'hall' && ['title', 'down', 'lost', 'won'].includes(was)) { game.slot = null; game.hearts = m[2]; game.tries = m[3]; game.won = null; was === 'down' ? startTry() : beginStory(true); }
     else { setStage(s); if (s === 'king') beginEntrance(game.tries > 0); }
   }

@@ -95,7 +95,7 @@ renderer.setClearColor(0x000000, 0);
 // Characters live on layer 1, which the world pass skips. Opening that layer just as the
 // shadow map starts lets them cast shadows without being drawn twice.
 const updateShadow = sun.shadow.updateMatrices;
-sun.shadow.updateMatrices = function (light) { camera.layers.enable(1); updateShadow.call(this, light); };
+sun.shadow.updateMatrices = function (light) { camera.layers.enable(1); camera.layers.enable(3); updateShadow.call(this, light); };
 let frame = 0, placeHalo = null;
 function draw() {
   placeHalo?.();

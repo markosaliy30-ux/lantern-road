@@ -67,6 +67,7 @@ on('gateOpened', () => { for (const s of [-1, 1]) puff(s * 3.2, 1.5, -2.8, 26, .
 const calm = { hemi: new THREE.Color(0x8c9bc0), ground: new THREE.Color(0x4a3a30) }, angry = { hemi: new THREE.Color(0x9c8b9c), ground: new THREE.Color(0x5c2f20) }, fogCold = new THREE.Color(.010, .0135, .021), fogHot = new THREE.Color(.028, .010, .008), fogCave = new THREE.Color(.0045, .004, .0045), looking = new THREE.Vector3();
 on('stage', s => { if (s === 'wake' && players.every(p => p.z > 80)) { douseTorches(); gateOpen.now(false); } });
 function mapLight(dt) {
+  if (game.stage === 'town') { townLight(dt); return; }      // 51c-town-sky.js
   const p = me() || camera.position, h = heat.k; moveLamps(dt, p.x, p.z);
   for (const b of brazierList) for (const f of b.f) f.k = 1 + h * .75; updateFires(); fireHeat.value += (h - fireHeat.value) * Math.min(1, dt * 2); coalMat.color.setScalar(1.1 + h * 1.3 + .15 * Math.sin(wind.value * 2.3)); airUniforms.cam.value.copy(camera.position);
   camera.getWorldDirection(looking); const lookSouth = looking.z > -.35, cz = camera.position.z, inside = smooth(-cz, -4, 6), H = fireHeat.value, air = Math.max(inside, smooth(gateOpen.k, .1, .8) * smooth(20 - cz, 0, 8)); tunnelWorld.visible = cz > -3; anteWorld.visible = cz > -7 || (cz > -24 && lookSouth); gateWorld.visible = cz < 40 && (cz > -5 || (cz > -36 && lookSouth)); bookProp.group.visible = cz > -8 && cz < 40; for (const m of farBits) m.visible = cz < -3; hallWorld.visible = (gateOpen.k > 0 && cz < 24) || cz < 0;

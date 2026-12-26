@@ -1,7 +1,7 @@
 // ---------- The player: what the hands on the keys become ----------
 const SPEED = { walk: 3.3, run: 5.4, guard: 1.7, lock: 3.0, wind: 1.1 }, PARRY = .19;
 const film = { on: false, shot: null };                // while the picture belongs to a scene nobody can act; shot(dt) then moves the camera (and cam.fov)
-const canAct = () => ['wake', 'gate', 'hall', 'fight', 'won'].includes(game.stage) && !film.on;
+const canAct = () => ['wake', 'gate', 'hall', 'fight', 'won', 'town'].includes(game.stage) && !film.on;
 function newPlayer(id, name, local = false, look = {}) {
   const n = players.length, model = makeHero({ ...HERO_LOOKS[n % HERO_LOOKS.length], ...look });
   const p = makeActor(model, { id, name, local, remote: !local, x: PLACE.wake.x, z: PLACE.wake.z, heading: Math.PI, hp: 100, max: 100, dead: false, stance: STANCES.ready, stanceName: 'ready', trail: true, tumble: heroTumble, gripL: .14, lookRate: 9,
@@ -29,12 +29,14 @@ function updatePlayer(p, dt) {
     p.t += dt * p.rate; const t = p.t;
     if (m.go && t > m.go[0] && t <= m.go[1] && (!king.awake || far > king.girth + .75)) { const k = dt * p.rate / (m.go[1] - m.go[0]) * m.go[2]; p.x += Math.sin(p.heading) * k; p.z += Math.cos(p.heading) * k; }
     if (m.hit && t < m.hit[0] && king.awake && (locked || far < 3.4)) p.heading += clamp(angleTo(p.heading, toKing), -dt * 9, dt * 9);
+    if (m.hit && t < m.hit[0] && p.softWay != null) p.heading += clamp(angleTo(p.heading, p.softWay), -dt * 9, dt * 9);      // a thief close by (58)
     if (m.roll) { const u = clamp(t / .56, 0, 1), v = 7.6 * (1 - .75 * u * u) * (t < .62 ? 1 : .2); p.x += Math.sin(p.rollWay) * v * dt; p.z += Math.cos(p.rollWay) * v * dt; }
     if (m.hit && m.next && i.attack && p.held > .17 && t > .15 && t < m.hit[0]) { act(p, 'axeWind', { blend: .16 }); p.charge = 0; }      // still held down: this becomes the great blow
     if (p.move === 'axeWind') { p.charge += dt; if (!i.attack || p.charge > 1.5 || !acting) { p.power = clamp(p.charge / .85, 0, 1); act(p, 'axeHeavy', { blend: .08 }); emit('swing', p, true); p.swung = true; p.thud = false; p.struck.clear(); } }
     const n = inMove(p); if (n.hit) {
       if (!p.swung && p.t > n.hit[0] - .08) { p.swung = true; emit('swing', p, !!n.heavy); }
-      if (p.t >= n.hit[0] && p.t <= n.hit[1] + .02 && !p.struck.has('king')) hitKing(p, n);
+      if (p.t >= n.hit[0] && p.t <= n.hit[1] + .02 && !p.struck.has('king') && game.stage !== 'town') hitKing(p, n);
+      if (game.stage === 'town' && p.t >= n.hit[0] && p.t <= n.hit[1] + .02) emit('townSwing', p, n);
       if (n.heavy && p.t >= n.hit[1] - .02 && !p.thud) { p.thud = true; const [x, z] = outAt(p, 0, 1.2); dust(x, z, n.great ? 14 : 7, .2); emit('blow', V(x, 0, z), n.great ? .5 : .25); if (p === me()) shake(n.great ? .3 : .16); }
     }
     if (p.move && p.t >= inMove(p).length) { p.move = null; p.settle = .22; }
@@ -45,7 +47,7 @@ function updatePlayer(p, dt) {
     if (what === 'roll' && (free || now.charge || now.hit && p.t < now.hit[0] - .06 && p.t < .14)) {
       p.buffer = null; p.rollWay = push > .15 ? way : p.heading + Math.PI; p.tired += 1; p.guarding = false; watchHabit(p, 'roll', angleTo(toKing, p.rollWay)); p.heading = p.rollWay; act(p, 'roll', { blend: .05, rate: p.tired > 2.6 ? .88 : 1 }); emit('roll', p);
     } else if (what === 'attack' && (free || now.cut !== undefined && p.t >= now.cut)) {
-      p.buffer = null; p.guarding = false; const next = now?.next && p.t > now.hit[0] ? now.next : 'axe1'; if (push > .2 && !locked && !(king.awake && far < 3)) p.heading = way; act(p, next, { blend: .06 }); p.struck.clear(); p.swung = p.thud = false; p.combo = next === 'axe1' ? 1 : (p.combo || 1) + 1;
+      p.buffer = null; p.guarding = false; const next = now?.next && p.t > now.hit[0] ? now.next : p.first || 'axe1'; if (push > .2 && !locked && !(king.awake && far < 3)) p.heading = way; act(p, next, { blend: .06 }); p.struck.clear(); p.swung = p.thud = false; p.combo = next === (p.first || 'axe1') ? 1 : (p.combo || 1) + 1;
     }
   }
   if (p.move && inMove(p).free !== undefined && isFree(p) && acting && !p.buffer && (push > .2 || i.block)) { p.move = null; p.settle = .2; }      // walking off cuts the end of a move short
@@ -54,7 +56,7 @@ function updatePlayer(p, dt) {
   const speed = acting && loose && push > .05 ? push * (winding ? SPEED.wind : p.guarding ? SPEED.guard : i.run ? SPEED.run : locked ? SPEED.lock : SPEED.walk) : 0, e = 1 - Math.exp(-dt * 14);
   p.vx += (Math.sin(way) * speed - p.vx) * e; p.vz += (Math.cos(way) * speed - p.vz) * e; if (!loose) p.vx = p.vz = 0;
   p.x += (p.vx + p.kx) * dt; p.z += (p.vz + p.kz) * dt; const drag = Math.exp(-dt * 7); p.kx *= drag; p.kz *= drag; p.speed = Math.hypot(p.vx, p.vz); p.run += (smooth(p.speed, 3.5, 5) - p.run) * (1 - Math.exp(-dt * 10));
-  if (loose && !p.dead) { const to = locked && !(i.run && push > .2 && !p.guarding) || (p.guarding || winding) && king.awake && far < 6 ? toKing : push > .1 ? way : p.heading; p.heading += angleTo(p.heading, to) * (1 - Math.exp(-dt * 13)); }
+  if (loose && !p.dead) { const to = locked && !(i.run && push > .2 && !p.guarding) || (p.guarding || winding) && king.awake && far < 6 ? toKing : p.faceWay != null && !(i.run && push > .2) ? p.faceWay : push > .1 ? way : p.heading; p.heading += angleTo(p.heading, to) * (1 - Math.exp(-dt * 13)); }
   if (p.speed > .1) { const d = angleTo(p.heading, Math.atan2(p.vx, p.vz)); p.along[0] = Math.sin(d); p.along[1] = Math.cos(d); }
   if (king.solid && !p.dead && king.y < 1.2) { const dx = p.x - king.x, dz = p.z - king.z, d = Math.hypot(dx, dz), r = king.girth + .34; if (d < r) { const k = (r - d) / (d || 1); p.x += dx * k; p.z += dz * k; } }
   keepInside(p, .36); p.unhurt += dt; p.healing = !p.dead && p.hp < p.max && p.unhurt > 6; if (p.healing) p.hp = Math.min(p.max, p.hp + dt * 4.2);
@@ -62,7 +64,7 @@ function updatePlayer(p, dt) {
 }
 function animatePlayer(p, dt) {
   p.stanceName = p.guarding ? 'guard' : p.run > .5 ? 'running' : 'ready'; p.stance = STANCES[p.stanceName]; p.settle = p.guarding ? .1 : .24; const m = inMove(p);
-  p.look = king.awake || game.stage === 'king' ? { x: king.x, y: king.y + 2, z: king.z } : null; p.mood = p.dead ? 'spent' : m?.hit || m?.charge ? 'strain' : p.move === 'hurt' || p.move === 'broken' ? 'grief' : king.awake ? 'scorn' : 'calm'; p.breath = p.hp < 35 ? 2.2 : 1 + p.run;
+  p.look = king.awake || game.stage === 'king' ? { x: king.x, y: king.y + 2, z: king.z } : p.eye || null; p.mood = p.dead ? 'spent' : m?.hit || m?.charge ? 'strain' : p.move === 'hurt' || p.move === 'broken' ? 'grief' : king.awake ? 'scorn' : 'calm'; p.breath = p.hp < 35 ? 2.2 : 1 + p.run;
   p.elbow = p.guarding ? 1.1 : .9; animate(p, dt, game.time); updateStreak(p.streak, p.u.axe, .55, 1.12, !!m?.hit && p.t > m.hit[0] - .06 && p.t < m.hit[1] + .04, p.freeze > 0 ? 0 : dt, .085);
 }
 everyFrame(20, dt => { if (still()) return; for (const p of players) p.remote ? updateRemote(p, dt) : updatePlayer(p, dt); });

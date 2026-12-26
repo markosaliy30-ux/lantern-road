@@ -37,3 +37,19 @@ Recordings below are Creative Commons Zero 1.0 (public domain), checked on their
 - `step`, `swing`, `cloth`: made in code for the first Lantern Road.
 - `chant0`, `chant1`, `chant2` (the souls of the dead soldiers): an original melody and original words, sung by a choir made here from the Kokoro-82M voice model (Apache 2.0); drums made in code.
 - Alexander's voice (`source/voices`): British speech made with a Piper voice trained on the Crowdsourced British Isles speech recordings (OpenSLR 83, Google, CC BY-SA 4.0), then given another throat with the Chatterbox model (Resemble AI, MIT), after speaker p270 of the CSTR VCTK Corpus (University of Edinburgh, CC BY 4.0), and changed in pitch, pace and roughness here. The words are original, and neither speaker said or endorses them. The voice files are shared under CC BY-SA 4.0.
+
+## The town
+
+- `town-1` to `town-18` (what the townspeople say): original words, spoken by the British voices of the Kokoro-82M model (Apache 2.0), changed in pitch and pace here.
+- `town-murmur`, `town-whisper`, and the voices inside `town-brew`: many lines of original words laid over each other, spoken by a Piper voice trained on the CSTR VCTK Corpus (University of Edinburgh, CC BY 4.0), softened and whispered here.
+- Creative Commons Zero 1.0 recordings, cut and layered here (checked on their own pages on 26 December 2026):
+
+| In the game | Recording | By | Page |
+|---|---|---|---|
+| town-murmur, town-brew | crowd int murmur bar pub comedy club roomy NYC.flac | kyles | https://freesound.org/s/455732/ |
+| town-brew | Crowd Laughing (Walla).mp3 | LittleRainySeasons | https://freesound.org/s/346039/ |
+| town-brew | R15-85-Group of Men and Women Laughing Intermittently.wav | craigsmith | https://freesound.org/s/486183/ |
+| town-brew | R15-82-Men Laughing Heartily.wav | craigsmith | https://freesound.org/s/480806/ |
+| town-birds | Village ambience rooster and light birds with wind .wav | The_Sound_Side | https://freesound.org/s/331442/ |
+| town-birds | Village at morning | iluppai | https://freesound.org/s/100473/ |
+| town-night | Ambiance_Nature_Night_Cricket_Calm_Loop_Stereo.wav | Nox_Sound | https://freesound.org/s/637083/ |

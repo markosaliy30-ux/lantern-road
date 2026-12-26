@@ -31,6 +31,7 @@ everyFrame(40, dt => {
 });
 const roundSolids = [{ x: PLACE.book.x, z: PLACE.book.z, r: .62 }, { x: PLACE.blade.x, z: PLACE.blade.z, r: .3, on: () => bladeProp.visible }];
 function keepInside(p, r = .4) {
+  if (game.stage === 'town') return keepInTown(p, r);
   for (const s of roundSolids) {
     if (s.on && !s.on()) continue; const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz), m = s.r + r;
     if (d < m) { if (d < 1e-4) p.z += m; else { p.x = s.x + dx / d * m; p.z = s.z + dz / d * m; } }
@@ -60,6 +61,7 @@ const vaultAt = (x, z) => {                            // underside of the hall'
 };
 // Inside rock, wall, pillar or roof? For the camera; keep about .3 away from what this says.
 function solidAt(x, y, z) {
+  if (game.stage === 'town') return solidInTown(x, y, z);
   if (y < .12) return true;
   if (z > TUNNEL_END) return z > WAKE_END || y > 5.6 || Math.abs(x - tunnelX(z)) > (tunnelHalf(z) - (y > 3.4 ? (y - 3.4) * .5 : 0)) * Math.sqrt(1 + tunnelSlope(z) ** 2);
   if (z > 0) return Math.abs(x) > (z > 12 ? THREE.MathUtils.lerp(2, 5.3, 1 - smooth(z, 12, TUNNEL_END)) : 5.3) || y > (z > 12 ? 5.8 : 9.5) || (z < .3 && gateOpen.k < .8) || (Math.hypot(x, z - PLACE.book.z) < .5 && y < 1.3);

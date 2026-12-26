@@ -4,8 +4,8 @@ const fires = [], lightSpots = [], fireHeat = { value: 0 };
 const addFire = (x, y, z, s, more = {}) => { const f = { x, y, z, s, k: 0, want: 1, phase: (x * 7.3 + z * 3.1) % 6.28, halo: 1, ...more }; fires.push(f); return f; };
 const lightSpot = (x, y, z, from, power, reach) => lightSpots.push({ x, y, z, from, power, reach, held: false });
 const FLICKER = f => 1 + .07 * Math.sin(game.time * 9.1 + f.phase) + .05 * Math.sin(game.time * 23.7 + f.phase * 3) + .05 * Math.sin(game.time * 3.3 + f.phase * 2);
-function buildFires() {                                // once, after every fire is known (18-light.js)
-  const n = fires.length, quad = new THREE.PlaneGeometry(1, 1, 1, 8), at = new Float32Array(n * 4), power = new Float32Array(n * 2); fires.forEach((f, i) => at.set([f.x, f.y, f.z, f.s], i * 4));
+function buildFires(from = 0) {                              // once, after every fire is known (18-light.js)
+  const mine = fires.slice(from), n = mine.length, quad = new THREE.PlaneGeometry(1, 1, 1, 8), at = new Float32Array(n * 4), power = new Float32Array(n * 2); mine.forEach((f, i) => at.set([f.x, f.y, f.z, f.s], i * 4));
   const geo = () => { const g = new THREE.InstancedBufferGeometry(); g.index = quad.index; g.setAttribute('position', quad.attributes.position); g.setAttribute('uv', quad.attributes.uv); g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('power', pow2); g.instanceCount = n; return g; };
   const pow2 = new THREE.InstancedBufferAttribute(power, 2); pow2.setUsage(THREE.DynamicDrawUsage);
   const noise = 'float h1(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 4375.5); } float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h1(i), h1(i+vec2(1,0)), f.x), mix(h1(i+vec2(0,1)), h1(i+vec2(1,1)), f.x), f.y); }';
@@ -19,7 +19,7 @@ function buildFires() {                                // once, after every fire
   const halo = make(`void main(){ vUv = uv; k = power.x; ph = power.y; vec4 v = viewMatrix * vec4(at.x, at.y + at.w * .4, at.z, 1.); far = -v.z; float d = at.w * 7.5 * (.8 + .3 * min(k, 2.)); v.z += min(.45, far * .2); v.xy += position.xy * d; far = mix(1., .3, smoothstep(20., 75., far)) * smoothstep(-.1, 1.5, at.y + at.w * .4 + position.y * d); gl_Position = k < .01 ? vec4(0., 0., 9., 1.) : projectionMatrix * v; }`,
     `void main(){ float r = length(vUv - .5) * 2.; float g = max(0., 1. - r); g = g * g * g * .30 + pow(max(0., 1. - r * 3.2), 2.) * .5; vec3 c = mix(vec3(1., .42, .12), vec3(1., .24, .06), heat); gl_FragColor = vec4(c * g * k * max(far, 0.) * (.93 + .07 * sin(t * 11. + ph * 5.)), 1.); }`);
   flame.renderOrder = 6;
-  return () => { for (let i = 0; i < n; i++) { const f = fires[i]; power[i * 2] = (f.z < -4 && !hallWorld.visible) || (f.z > 16 && !tunnelWorld.visible) ? 0 : f.k * FLICKER(f) * f.halo; power[i * 2 + 1] = f.phase; } pow2.needsUpdate = true; };
+  return () => { for (let i = 0; i < n; i++) { const f = mine[i]; power[i * 2] = f.x < 300 && ((f.z < -4 && !hallWorld.visible) || (f.z > 16 && !tunnelWorld.visible)) ? 0 : f.k * FLICKER(f) * f.halo; power[i * 2 + 1] = f.phase; } pow2.needsUpdate = true; };
 }
 // The real lights: always the same number. One fades out where it is no longer needed and fades in at the next place.
 const LAMPS = 5, lamps = Array.from({ length: LAMPS }, () => { const l = new THREE.PointLight(0xff9a4a, 0, 18, 1.7); l.layers.enableAll(); l.userData = { spot: null, fade: 0 }; scene.add(l); return l; });

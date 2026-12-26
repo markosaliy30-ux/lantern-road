@@ -24,7 +24,7 @@ const MENUS = {
     el('h2', '', 'Pick a save file', menuEl);
     STORE.slots.forEach((s, i) => {
       const b = button('', () => openMenu('party', i), 'slot'), left = el('span', '', s ? 'Save ' + (i + 1) : 'New game', b); if (!s) { el('small', '', 'Empty', b); return; }
-      left.append(document.createElement('br'), el('small', '', s.done === 'won' ? 'Alexander knows the truth' : s.done === 'lost' ? 'He let you live' : (s.tries ? 'Before the gate, ' : 'In the tunnel, ') + when(s.at))); const n = s.hearts ?? 5, h = el('i', '', s.done ? '' : hearts(n), b); if (!s.done && n < 5) el('s', '', hearts(5 - n), h);
+      left.append(document.createElement('br'), el('small', '', s.done === 'won' ? 'In the town' : s.done === 'lost' ? 'He let you live' : (s.tries ? 'Before the gate, ' : 'In the tunnel, ') + when(s.at))); const n = s.hearts ?? 5, h = el('i', '', s.done ? '' : hearts(n), b); if (!s.done && n < 5) el('s', '', hearts(5 - n), h);
       let sure = false; const w = button('Erase', () => { if (!sure) { sure = true; w.textContent = 'Press again to erase it for good'; w.classList.add('sure'); return; } STORE.slots[i] = null; store(); openMenu('slots'); }, 'wipe'); el('div', 'under', '', menuEl).append(w);
     });
     button('Back', () => openMenu('title'));
@@ -40,7 +40,7 @@ const MENUS = {
     const q = button('', () => { quality = (quality + 1) % 3; settings.quality = quality; store(); resize(); name(); }), name = () => { q.textContent = 'Picture: ' + ['Low', 'Medium', 'High'][quality]; }; name();
     const w = button('', () => { settings.words = !settings.words; store(); wn(); }), wn = () => { w.textContent = 'His words as text: ' + (settings.words ? 'On' : 'Off'); }; wn(); back();
   },
-  controls() { el('h2', '', 'Controls', menuEl); const k = el('div', 'keys', '', menuEl); for (const [a, b] of [['W A S D', 'Walk'], ['Shift', 'Run'], ['Mouse', 'Look around'], ['Left click', 'Swing the axe'], ['Hold left click', 'A heavy blow'], ['Hold right click', 'Block'], ['Tap right click', 'Parry, just before his blade lands'], ['Space', 'Roll'], ['Q or Tab', 'Keep your eyes on him'], ['E', 'Interact'], ['Esc or P', 'Menu']]) { el('b', '', a, k); el('span', '', b, k); } el('p', '', 'A gold glint can be parried. A red one must be dodged. Wounds close by themselves if nothing hits you for a while.', menuEl); back(); },
+  controls() { el('h2', '', 'Controls', menuEl); const k = el('div', 'keys', '', menuEl); for (const [a, b] of [['W A S D', 'Walk'], ['Shift', 'Run'], ['Mouse', 'Look around'], ['Left click', 'Swing the axe'], ['Hold left click', 'A heavy blow'], ['Hold right click', 'Block'], ['Tap right click', 'Parry, just before his blade lands'], ['Space', 'Roll'], ['Q or Tab', 'Keep your eyes on him'], ['E', 'Interact'], ['R', 'Axe or two swords, once you have found them'], ['Esc or P', 'Menu']]) { el('b', '', a, k); el('span', '', b, k); } el('p', '', 'A gold glint can be parried. A red one must be dodged. Wounds close by themselves if nothing hits you for a while.', menuEl); back(); },
   end(won) { el('h2', '', won ? 'You remembered yourself' : 'You wake somewhere else', menuEl); el('p', '', won ? 'He is alive, and he knows it was never truly you. The road will be different because of it. What waits beyond this hall is still being built.' : 'What waits beyond this hall is still being built. Until then, the gate will open for you again.', menuEl); if (!net.guest) button('Face him again', again); button('Title', toTitle); }
 };
 const back = () => button('Back', () => openMenu(game.stage === 'title' ? 'title' : 'pause'));
@@ -49,7 +49,7 @@ const showEnd = won => { openMenu('end', won); };
 function play(slot) {                                   // begin or go on; guests are taken along by the host
   game.slot = slot; const s = STORE.slots[slot], fresh = !s || s.done;
   game.hearts = fresh ? 5 : s.hearts ?? 5; game.tries = fresh ? 0 : s.tries || 0; game.won = null; for (const k in learnt) delete learnt[k]; if (!fresh) Object.assign(learnt, s.learnt);
-  autosave({ hearts: game.hearts, tries: game.tries, learnt: { ...learnt }, done: null, met: fresh ? false : !!s.met, won: s?.won || false }); emit("settings"); beginStory(!fresh && s.met);
+  autosave({ hearts: game.hearts, tries: game.tries, learnt: { ...learnt }, done: null, met: fresh ? false : !!s.met, won: s?.won || false }); emit("settings"); if (s?.done === 'won') { autosave({ done: 'won', met: true }); beginTown(); return; } beginStory(!fresh && s.met);
 }
 function beginStory(atGate) {
   clearLater(); closeMenu(); wakeUp?.(); darken(1, 0); showHearts();

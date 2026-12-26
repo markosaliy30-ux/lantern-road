@@ -83,7 +83,7 @@ class Bag {
   }
   // A block with worn edges. m: where; sizes; cut: how much the edges are worn; skip: faces nobody sees ('-x','+y'...)
   block(m, sx, sy, sz, col, cut = .03, rough = 0, skip = '') {
-    if (typeof col === 'number') col = new THREE.Color(col);
+    if (typeof col === 'number') col = new THREE.Color(col); if (this.slim && sx + sy + sz - Math.max(sx, sy, sz) - Math.min(sx, sy, sz) < this.slim) cut = 0;      // slim: thin sticks need no worn edges
     const e = m.elements, at = p => [e[0] * p[0] + e[4] * p[1] + e[8] * p[2] + e[12], e[1] * p[0] + e[5] * p[1] + e[9] * p[2] + e[13], e[2] * p[0] + e[6] * p[1] + e[10] * p[2] + e[14]];
     const H = [sx / 2, sy / 2, sz / 2], ou = rand(), ov = rand(), v = [], w = [];      // three points per corner: one on each face
     for (let i = 0; i < 8; i++) {

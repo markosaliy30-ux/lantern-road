@@ -51,7 +51,7 @@ everyFrame(60, dt => {
   const film = typeof reel !== 'undefined' && reel.on, p = me(), inside = ['hall', 'fight', 'down'].includes(game.stage), playing = !['title', 'book', 'lost', 'won'].includes(game.stage);
   if ((wordsLeft -= dt) < 0 && wordsEl.style.opacity !== '0') wordsEl.style.opacity = 0;
   if ((learntLeft -= dt) < 0 && learntEl.style.opacity !== '0') learntEl.style.opacity = 0;
-  fade(heartsEl, game.stage === 'down' || playing && !film && game.stage !== 'wake' ? 1 : 0); fade(myBars, playing && !film && game.stage !== 'king' ? 1 : 0); fade(kingBar, game.stage === 'fight' && !film ? 1 : 0);
+  fade(heartsEl, game.stage === 'down' || playing && !film && !['wake', 'town'].includes(game.stage) ? 1 : 0); fade(myBars, playing && !film && game.stage !== 'king' ? 1 : 0); fade(kingBar, game.stage === 'fight' && !film ? 1 : 0);
   if (p) { myBar.set(p.hp / p.max); if (hurtK > 0 || p.hp < p.max * .3) { hurtK = Math.max(0, hurtK - dt * 1.8); hurtEl.style.opacity = Math.max(hurtK * .9, inside && p.hp < p.max * .3 && !p.dead ? .32 + .12 * Math.sin(game.time * 4) : 0); } else if (hurtEl.style.opacity !== '0') hurtEl.style.opacity = 0; }
   if (typeof king !== 'undefined') hisBar.set(king.hp / king.max);
   for (const q of players.slice(1)) { let f = friendBars.get(q); if (!f) { f = bar(myBars, 'friend'); f.name = el('span', 'fname'); f.b.before(f.name); friendBars.set(q, f); } if (f.name.textContent !== q.name) f.name.textContent = q.name || 'Friend'; f.set(q.dead ? 0 : q.hp / q.max); }

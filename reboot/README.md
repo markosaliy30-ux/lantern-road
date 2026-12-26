@@ -1,6 +1,6 @@
 # Lantern Road Reboot
 
-A souls-like game in one web page. This first chapter is one road and one fight: a narrow tunnel, a gate, an old book, and Alexander the Crusader.
+A souls-like game in one web page. The first chapter is one road and one fight: a narrow tunnel, a gate, an old book, and Alexander the Crusader. Whoever beats him wakes up in the town: a walled market town with homes to visit, small jobs, a brewery, an inn, gossip, and thieves.
 
 Plays in Chrome on a computer, with a keyboard and a mouse. Up to four friends can fight together with a room code. It needs an internet connection to load. Contains cartoon blood and an angry king.
 
@@ -13,6 +13,7 @@ Plays in Chrome on a computer, with a keyboard and a mouse. Up to four friends c
 | Space | Roll |
 | Q or Tab | Keep your eyes on him |
 | E | Interact |
+| R | Change weapons (in the town, once you have found others) |
 | Esc or P | Menu |
 
 You have five hearts, and friends share them. He learns your habits and keeps what he has learnt. Stay unhurt for a while and your wounds close.
