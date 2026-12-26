@@ -19,7 +19,8 @@ function flow(list, base = EASY) {
 function sample(m, t, out) {
   const { at, P, M } = m; let i = 0; while (i < at.length - 2 && t > at[i + 1]) i++;
   const d = at[i + 1] - at[i], u = clamp((t - at[i]) / d, 0, 1), u2 = u * u, u3 = u2 * u, h0 = 2 * u3 - 3 * u2 + 1, h1 = u3 - 2 * u2 + u, h2 = 3 * u2 - 2 * u3, h3 = u3 - u2, a = P[i], b = P[i + 1], ma = M[i], mb = M[i + 1];
-  for (let j = 0; j < POSE; j++) out[j] = h0 * a[j] + h1 * d * ma[j] + h2 * b[j] + h3 * d * mb[j]; return out;
+  const s = u3 * (u * (u * 6 - 15) + 10), snap = h2 + (s - h2) * .5;      // from rest to rest: held longer, crossed faster
+  for (let j = 0; j < POSE; j++) out[j] = ma[j] === 0 && mb[j] === 0 ? a[j] + (b[j] - a[j]) * snap : h0 * a[j] + h1 * d * ma[j] + h2 * b[j] + h3 * d * mb[j]; return out;
 }
 const mixPose = (a, b, k, out) => { for (let j = 0; j < POSE; j++) out[j] = a[j] + (b[j] - a[j]) * k; return out; };
 
@@ -100,7 +101,7 @@ function animate(a, dt, time) {
   const speed = a.speed / k, run = a.run, walk = smooth(speed, .05, .5) * (m ? m.walk || 0 : 1) * (a.air ? 0 : 1);
   if (m) { sample(m, a.t, P); if (a.warp) a.warp(a, P); } else P.set((a.stance || STANCES.easy)); if (!m && a.over) a.over(a, P, time);
   const tag = a.move ? a.move + a.seq : a.stanceName || ''; if (tag !== a.tag) { if (a.tag !== '' && a.blend >= 1) restart(a, a.move ? .13 : a.settle || .3); a.tag = tag; }
-  a.blend = Math.min(1, a.blend + dt / a.blendTime); if (a.blend < 1) mixPose(a.from, P, a.blend * a.blend * (3 - 2 * a.blend), P); a.shown = a.shown || new Float32Array(POSE); a.shown.set(P);
+  a.blend = Math.min(1, a.blend + dt / a.blendTime); if (a.blend < 1) mixPose(a.from, P, a.move ? 1 - (1 - a.blend) ** 3 : a.blend * a.blend * (3 - 2 * a.blend), P); a.shown = a.shown || new Float32Array(POSE); a.shown.set(P);
   if (dt > 0) {
     const turned = angleTo(a.wasHeading, a.heading) / dt, e = r => 1 - Math.exp(-dt * r); a.lean += (clamp((speed - a.wasSpeed) / dt * .02, -.15, .15) - a.lean) * e(7); a.bank += (clamp(turned * .02, -.13, .13) * walk - a.bank) * e(7); a.wasSpeed = speed; a.wasHeading = a.heading;
     const s = Math.min(dt, .03); a.joltV.addScaledVector(a.jolt, -170 * s).multiplyScalar(Math.exp(-13 * s)); a.jolt.addScaledVector(a.joltV, s); a.jolt.clampLength(0, .75);
