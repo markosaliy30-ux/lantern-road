@@ -16,11 +16,23 @@ function flow(list, base = EASY) {
   for (let i = 1; i < n - 1; i++) for (let j = 0; j < POSE; j++) { const a = (P[i][j] - P[i - 1][j]) / (at[i] - at[i - 1]), b = (P[i + 1][j] - P[i][j]) / (at[i + 1] - at[i]); M[i][j] = a * b <= 0 ? 0 : 2 * a * b / (a + b) * 1.0; }
   return { at, P, M, length: at[n - 1] };
 }
-function sample(m, t, out) {
+// The same, but a key marked ONLY speaks just for the fields it names, so hips can lead, chest follow and blade come last.
+const ONLY = { only: true };
+function tracked(list, base = EASY) {
+  const tracks = Object.keys(FIELDS).map(f => ({ ...flow(list.filter(k => k[2] !== ONLY || f in k[1]).map(k => k[2] === ONLY ? [k[0], k[1]] : k), base), from: AT[f], to: AT[f] + FIELDS[f] })); return { tracks, length: list.at(-1)[0] };
+}
+// `held`: while a blow can land, the pose is exactly that of `blow`; the rest of the move is woven round it without a seam.
+function weave(list, blow, held, base) {
+  const core = flow(blow, base), edge = held.flat().map(t => { const [a, b, c] = [t - 1e-3, t, t + 1e-3].map(q => sampleOf(core, q, new Float32Array(POSE), 0, POSE)); return { t, P: Object.fromEntries(Object.keys(FIELDS).map(f => [f, FIELDS[f] === 1 ? b[AT[f]] : b.slice(AT[f], AT[f] + FIELDS[f])])), M: a.map((v, j) => (c[j] - v) / 2e-3) }; });
+  const m = tracked([...list.filter(k => !held.some(([a, b]) => k[0] > a - .02 && k[0] < b + .02)), ...edge.map(e => [e.t, e.P])].sort((a, b) => a[0] - b[0]), base);
+  for (const k of m.tracks) for (const e of edge) { k.M[k.at.indexOf(e.t)].set(e.M); } return { ...m, core, held };
+}
+function sample(m, t, out) { if (m.held?.some(h => t >= h[0] && t <= h[1])) sampleOf(m.core, t, out, 0, POSE); else if (m.tracks) for (const k of m.tracks) sampleOf(k, t, out, k.from, k.to); else sampleOf(m, t, out, 0, POSE); return out; }
+function sampleOf(m, t, out, from, to) {
   const { at, P, M } = m; let i = 0; while (i < at.length - 2 && t > at[i + 1]) i++;
   const d = at[i + 1] - at[i], u = clamp((t - at[i]) / d, 0, 1), u2 = u * u, u3 = u2 * u, h0 = 2 * u3 - 3 * u2 + 1, h1 = u3 - 2 * u2 + u, h2 = 3 * u2 - 2 * u3, h3 = u3 - u2, a = P[i], b = P[i + 1], ma = M[i], mb = M[i + 1];
   const s = u3 * (u * (u * 6 - 15) + 10), snap = h2 + (s - h2) * .5;      // from rest to rest: held longer, crossed faster
-  for (let j = 0; j < POSE; j++) out[j] = ma[j] === 0 && mb[j] === 0 ? a[j] + (b[j] - a[j]) * snap : h0 * a[j] + h1 * d * ma[j] + h2 * b[j] + h3 * d * mb[j]; return out;
+  for (let j = from; j < to; j++) out[j] = ma[j] === 0 && mb[j] === 0 ? a[j] + (b[j] - a[j]) * snap : h0 * a[j] + h1 * d * ma[j] + h2 * b[j] + h3 * d * mb[j]; return out;
 }
 const mixPose = (a, b, k, out) => { for (let j = 0; j < POSE; j++) out[j] = a[j] + (b[j] - a[j]) * k; return out; };
 

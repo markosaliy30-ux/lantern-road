@@ -28,15 +28,15 @@ const until = t => () => reel.t >= t;
 
 // ----- The camera of a film: cuts, or glides (ease: seconds) from the picture before -----
 const eyeAt = V(0, 0, 0), lookingAt = V(0, 0, 0), _from = V(0, 0, 0), _toward = V(0, 0, 0), _ray = V(0, 0, 0);
-function shoot(eye, look, { fov = 40, ease = 0, still = .012, roll = 0 } = {}) { if (!reel.shot) { eyeAt.copy(camera.position); camera.getWorldDirection(lookingAt).multiplyScalar(4).add(eyeAt); reel.fov = camera.fov; } reel.shot = { eye, look, fov, ease, still, roll, t: 0, from: eyeAt.clone(), aim: lookingAt.clone(), was: reel.fov || 50 }; }
+function shoot(eye, look, { fov = 40, ease = 0, still = .012, roll = 0, raw = false } = {}) { if (!reel.shot) { eyeAt.copy(camera.position); camera.getWorldDirection(lookingAt).multiplyScalar(4).add(eyeAt); reel.fov = camera.fov; } reel.shot = { eye, look, fov, ease, still, roll, raw, t: 0, from: eyeAt.clone(), aim: lookingAt.clone(), was: reel.fov || 50 }; }
 const inTheOpen = (eye, aim) => {                       // walk from what we look at back to the camera and stop before a wall
   const d = eye.distanceTo(aim), n = Math.ceil(d / .35); if (typeof solidAt !== 'function' || !solidAt(eye.x, eye.y, eye.z)) return eye; for (let i = n; i > 1; i--) { _ray.lerpVectors(aim, eye, i / n); if (!solidAt(_ray.x, _ray.y, _ray.z)) return eye.copy(_ray).lerp(aim, .02); } return eye;
 };
 const gameEye = V(0, 0, 0), gameTurn = new THREE.Quaternion();
 function reelShot(dt) {
-  const s = reel.shot, now = game.time; if (!s) return;
+  const s = reel.shot, now = reel.sway = (reel.sway || 0) + dt; if (!s) return;      // the hand that holds the camera rests while the game is paused
   s.t += dt; _from.copy(s.eye(s.t)); _toward.copy(s.look(s.t)); const k = s.ease ? smooth(s.t / s.ease, 0, 1) : 1; if (k < 1) { _from.lerpVectors(s.from, _from, k); _toward.lerpVectors(s.aim, _toward, k); }
-  inTheOpen(_from, _toward); eyeAt.copy(_from); lookingAt.copy(_toward); cam.fov = reel.fov = THREE.MathUtils.lerp(s.was, s.fov, k); const w = s.still * _from.distanceTo(_toward) * .3;      // somebody holds this camera
+  if (!s.raw) inTheOpen(_from, _toward); eyeAt.copy(_from); lookingAt.copy(_toward); cam.fov = reel.fov = THREE.MathUtils.lerp(s.was, s.fov, k); const w = s.still * _from.distanceTo(_toward) * .3;      // somebody holds this camera
   camera.position.copy(_from); camera.position.x += Math.sin(now * .9) * w; camera.position.y += Math.sin(now * 1.3 + 1) * w * .7; camera.lookAt(_toward); if (s.roll) camera.rotateZ(s.roll); reel.pos.copy(camera.position); reel.quat.copy(camera.quaternion);
 }
 everyFrame(52, dt => {
@@ -99,16 +99,10 @@ function holdHelm(side, w) {
   });
 }
 const _side2 = V(0, 0, 0);
-// His left fist upon the worn pommel at the end of the throne's arm; he pushes himself up from it.
-function restFist(w) {
-  const arm = king.u.arms[1]; _chestIn.copy(king.u.chest.matrixWorld).invert(); palm(1, _side2).applyMatrix4(_chestIn); _want.set(PLACE.seat.x + .78, 2.115, PLACE.seat.z + .37).applyMatrix4(_chestIn).lerp(_side2, 1 - w); _t0.copy(_want);
-  for (let n = 0; n < 4; n++) { armTo(arm, 1, _t0, 1, .8, -.45); arm.shoulder.updateMatrixWorld(true); layHand(arm, UP, w, 1); palm(1, _err).applyMatrix4(_chestIn); _t0.add(_want).sub(_err); }
-}
 function helmInHands() { const h = helmOf(); scene.attach(h); HELMET.mode = 'hands'; HELMET.k = 0; HELMET.p0 = h.position.clone(); HELMET.off = null; HELMET.tip = 0; king.u.crown.visible = true; }
 function helmThrown(vx, vy, vz) { HELMET.mode = 'floor'; HELMET.v.set(vx, vy, vz); HELMET.spin.set(5, 1.5, 3); HELMET.landed = false; HELMET.quiet = false; HELMET.lying = 0; }
 everyFrame(31, dt => {
   if (typeof king === 'undefined' || dt <= 0 || still()) return; const h = helmOf();
-  const rest = king.stanceName === 'brood' ? king.move === 'rise' ? 1 - smooth(king.t, 1, 1.6) : king.move ? 0 : 1 : 0; if (rest > 0) restFist(rest);
   const lay = king.move === 'unhelm' ? smooth(king.t, .85, 1.45) * (1 - smooth(king.t, 4.26, 4.4)) : 0; if (lay > 0) { _side.set(1, 0, 0).applyQuaternion(king.u.chest.getWorldQuaternion(_qq)); holdHelm(_side, lay); }
   if (HELMET.mode === 'hands') {
     palm(0, _p); palm(1, _hw); _side.subVectors(_hw, _p); const wide = _side.length(); _p.add(_hw).multiplyScalar(.5); king.u.chest.getWorldQuaternion(_qq); _side.normalize(); _axis.set(0, 1, 0).applyQuaternion(king.u.head.getWorldQuaternion(_qr)); if (HELMET.tip) _axis.lerp(_hw.set(0, 0, 1).applyQuaternion(_qq), HELMET.tip).normalize();
@@ -139,13 +133,9 @@ function readHelm(d) {
 on('blow', (pos, size = 1) => { if (HELMET.mode === 'floor' && HELMET.landed && pos && size > .4) { const d = Math.hypot(helmOf().position.x - pos.x, helmOf().position.z - pos.z); if (d < 2.6) { HELMET.v.y = Math.max(HELMET.v.y, size * (1.9 - d * .6)); HELMET.v.x += (helmOf().position.x - pos.x) * .5; HELMET.v.z += (helmOf().position.z - pos.z) * .5; HELMET.quiet = false; } } });
 
 // ----- His moves in it -----
-const BROOD = { ...EASY, r: [-.12, .27, .46], b: [0, -.9, .46], e: [1, 0, 0], s: -.02, t: [.2, -.08, -.04], y: -.43, h: [0, -.12], f: [-.2, .42, .24, .32], fy: [-.35, .4], l: [.47, .1, .2], lw: 1, hd: [.24, .04, .04] };
 const AWAIT = { ...EASY, r: [-.03, .29, .37], b: [0, -1, .08], e: [1, 0, 0], s: -.1, l: [.045, .32, .36], lw: 1, t: [.12, 0, 0], f: [-.19, .02, .19, .06], fy: [-.35, .35], hd: [.22, 0, 0] };
 const MARCH = { ...KREADY, r: [-.4, -.18, -.02], b: [-.24, -.34, -.9], e: [0, -1, .3], t: [.1, -.06, 0], y: -.02, l: [.31, -.14, .08], lw: .3 }, DRAG = { ...MARCH, b: [-.2, -.6, -.77] };
-STANCES.kingBrood = stanceOf(BROOD); STANCES.kingAwait = stanceOf(AWAIT); STANCES.kingMarch = stanceOf(MARCH); STANCES.kingDrag = stanceOf(DRAG);
-kingMove('rise', [[0, BROOD, EASY], [.55, { ...BROOD, t: [.44, -.02, 0], h: [0, -.08], l: [.4, .03, .13], hd: [-.1, 0, 0] }, EASY], [1.15, { ...BROOD, r: [-.1, .3, .44], t: [.82, .02, .03], y: -.41, h: [0, .04], f: [-.2, .33, .22, .16], l: [.4, -.06, .02], hd: [-.35, 0, 0] }, EASY],
-  [1.75, { ...BROOD, r: [-.09, .4, .4], t: [.86, .05, .05], y: -.26, h: [0, .13], f: [-.2, .24, .21, .08], l: [.1, .42, .36], hd: [-.4, 0, 0] }, EASY], [2.15, { ...BROOD, r: [-.09, .38, .4], t: [.8, .04, .06], y: -.24, h: [0, .12], f: [-.2, .2, .2, .04], l: [.07, .43, .38], hd: [-.35, 0, 0] }, EASY],
-  [3.0, { ...BROOD, r: [-.1, .3, .42], t: [.34, 0, 0], y: -.06, h: [0, .06], f: [-.19, .1, .19, -.04], l: [.04, .35, .41], hd: [-.05, 0, 0] }, EASY], [3.7, { ...AWAIT, r: [-.1, .24, .42], b: [0, -.95, .3], l: [.03, .28, .4], t: [-.06, 0, 0], f: [-.18, .06, .18, -.06], hd: [.12, 0, 0] }, EASY]], {});
+STANCES.kingAwait = stanceOf(AWAIT); STANCES.kingMarch = stanceOf(MARCH); STANCES.kingDrag = stanceOf(DRAG);
 kingMove('unhelm', [[0, DRAG], [.5, { ...AWAIT, r: [-.36, .6, .3], b: [-.02, -1, .06], l: [.32, -.05, .14], lw: .6, t: [-.08, -.2, 0], hd: [0, 0, 0] }], [.7, { ...AWAIT, r: [-.36, .37, .33], b: [-.02, -1, .06], l: [.32, -.05, .14], lw: .6, t: [.2, -.08, 0], y: -.05, hd: [0, 0, 0] }], [.95, { ...AWAIT, r: [-.36, .38, .33], b: [-.02, -1, .06], l: [.32, -.05, .14], lw: .6, t: [.1, -.05, 0], hd: [0, 0, 0] }],
   [1.5, { ...AWAIT, r: [-.14, .69, .06], l: [.14, .69, .06], t: [.06, 0, 0], hd: [.3, 0, 0] }], [1.75, { ...AWAIT, r: [-.14, .69, .05], l: [.14, .69, .05], t: [.1, 0, 0], hd: [.34, 0, 0] }], [2.3, { ...AWAIT, r: [-.14, .93, .1], l: [.14, .93, .1], t: [-.04, 0, 0], y: .0, hd: [.34, 0, 0] }], [2.95, { ...AWAIT, r: [-.14, .36, .42], l: [.14, .36, .42], t: [.12, 0, 0], hd: [.42, 0, 0] }],
   [3.9, { ...AWAIT, r: [-.14, .33, .4], l: [.14, .33, .4], t: [.17, 0, 0], hd: [.5, 0, .05] }], [4.15, { ...AWAIT, r: [-.34, .44, .1], l: [.1, .42, .26], t: [-.06, -.62, .04], y: -.05, f: [-.2, -.16, .18, .12], hd: [.2, .2, 0] }], [4.36, { ...AWAIT, r: [-.16, .08, .52], l: [.26, .1, .1], t: [.42, .22, 0], y: -.12, f: [-.2, -.16, .18, .3], hd: [.3, 0, 0] }],
@@ -175,14 +165,13 @@ function plantSword() { const w = king.u.sword; w.updateMatrixWorld(true); scene
 function takeSword() { const w = king.u.sword; king.u.arms[0].wrist.add(w); w.scale.setScalar(1); w.visible = true; king.dropped = false; }
 
 // ----- Where he is before it begins -----
-const kingSeatY = () => typeof floorAt === 'function' ? floorAt(0, PLACE.seat.z + .3) : 1.2;
-function kingWaits() {                                 // on the throne, helm on; or, after a try, already standing with his face bare
-  if (reel.on) endFilm(.01); takeSword(); king.move = null; king.speed = 0; king.run = 0; king.look = null; king.shown = null; king.blend = 1; king.tag = ''; king.y = 0; king.gaze = [0, 0]; king.fist2 = 0; king.breath = 2; king.heading = 0;
-  if (game.tries > 0) { king.x = PLACE.stand.x; king.z = PLACE.stand.z; king.stance = STANCES.kingAwait; king.stanceName = 'await'; king.mood = 'hate'; if (HELMET.mode !== 'floor') helmLies(); swordGlow(.8); }
-  else { king.x = PLACE.seat.x; king.z = PLACE.seat.z; king.y = kingSeatY(); king.stance = STANCES.kingBrood; king.stanceName = 'brood'; king.mood = 'fury'; helmOn(); swordGlow(-.3); }
-  crack.visible = game.tries > 0 && crack.visible; placeFeet(king); king.u.cloak.fresh = true; king.state = 'sit'; king.awake = king.solid = false; king.vx = king.vz = 0; king.twin = false; king.dropped2 = false; king.tumble = null; king.sunk = king.air = false; king.along = [0, 1]; king.stare = false; king.moodRate = 7; king.haste = 1; king.jolt.set(0, 0, 0); king.joltV.set(0, 0, 0);
+function kingWaits() {                                 // before the steps, a soldier in his fist; after the throw, leaning on his sword; after a try, with his face bare
+  if (reel.on) endFilm(.01); takeSword(); king.move = null; king.speed = 0; king.run = 0; king.look = null; king.shown = null; king.blend = 1; king.tag = ''; king.y = 0; king.gaze = [0, 0]; king.fist2 = 0; king.breath = 2; king.heading = 0; king.x = PLACE.stand.x; king.z = PLACE.stand.z; king.stance = STANCES.kingAwait; king.stanceName = 'await';
+  if (game.tries > 0) { king.mood = 'hate'; if (HELMET.mode !== 'floor') helmLies(); swordGlow(.8); }
+  else { king.mood = 'fury'; helmOn(); swordGlow(-.3); }
+  crack.visible = game.tries > 0 && crack.visible; placeFeet(king); king.u.cloak.fresh = true; king.state = 'sit'; king.awake = king.solid = false; king.vx = king.vz = 0; king.twin = false; king.dropped2 = false; king.tumble = null; king.sunk = king.air = false; king.along = [0, 1]; king.stare = false; king.moodRate = 7; king.haste = 1; king.jolt.set(0, 0, 0); king.joltV.set(0, 0, 0); setSoldier();
 }
-on('stage', s => { if (typeof king !== 'undefined' && ['title', 'wake', 'gate'].includes(s) || s === 'hall' && game.fresh !== false) kingWaits(); if (reel.on && reel.kind === 'entrance' && !['king', 'fight'].includes(s)) endFilm(.01); if (s === 'fight' && reel.on && reel.kind === 'entrance') enterDone(); });
+on('stage', s => { if (['title', 'wake', 'gate', 'hall'].includes(s)) thrown.done = false; if (typeof king !== 'undefined' && ['title', 'wake', 'gate'].includes(s) || s === 'hall' && game.fresh !== false) kingWaits(); if (reel.on && reel.kind === 'entrance' && !['king', 'fight'].includes(s)) endFilm(.01); if (s === 'fight' && reel.on && reel.kind === 'entrance') enterDone(); });
 
 // ----- The entrance -----
 const spotOn = (b, x = 0, y = 0, z = 0) => boneAt(king.u[b] || b, x, y, z, V(0, 0, 0)), seen = V(0, 0, 0);
@@ -196,38 +185,26 @@ function shoulderShot(side = 1, fov = 30, far = 2.5) {            // past the pl
   const back = V(0, 0, 0), aim = V(0, 0, 0); return [t => { const p = me(), dx = king.x - p.x, dz = king.z - p.z, d = Math.hypot(dx, dz) || 1, b = far - Math.min(.7, t * .16); return back.set(p.x - dx / d * b - dz / d * .62 * side, 1.72, p.z - dz / d * b + dx / d * .62 * side); }, () => aim.copy(spotOn('chest')), { fov }];
 }
 function beginEntrance(short = game.tries > 0) {
-  if (reel.on && reel.kind === 'entrance') return; kingWaits(); setStage('king'); reel.skip = enterDone; heat.k = Math.max(heat.k, .15);
+  if (reel.on && reel.kind === 'entrance') return; thrown.done = true; if (reel.on) endFilm(.01); kingWaits(); setStage('king'); reel.skip = enterDone; heat.k = Math.max(heat.k, .15);
   playFilm('entrance', short ? shortScene : longScene, { skip: !net.guest && (game.tries > 0 || !!saved().seen) });
 }
 function seatOf(p) { return players.filter(q => q.id < p.id).length; }      // the same at every machine: on each of them players[0] is somebody else
-const gather = (left = 10.5) => { const far = PLACE.stand.z + left; players.forEach(p => { const i = seatOf(p); if (p.z > far && (p === me() || !net.on)) { p.z = far + Math.abs(i - (players.length - 1) / 2) * .4; p.x = clamp(p.x, -3, 3) * .5 + (i - (players.length - 1) / 2) * 1.6; p.heading = Math.PI; placeFeet(p); p.u.cloak.fresh = true; if (p === me()) lookBehind(Math.PI); } }); };
+// Nobody stands too far away for his words, behind him, or in the way of the picture. Everybody moves only their own player. Unseen, just before the fight, all are given the room they always had: gather(d, d).
+const gather = (left = 10.5, least = 5) => { const far = PLACE.stand.z + left, near = PLACE.stand.z + least; players.forEach(p => {
+  const i = seatOf(p), off = i - (players.length - 1) / 2, wide = game.stage === 'king' && Math.abs(p.x) > 3.4; if (p !== me() && net.on || p.z <= far && p.z >= near && !wide) return; p.z = p.z > far ? far + Math.abs(off) * .4 : least > 5 ? near + Math.abs(off) * .4 : Math.max(p.z, PLACE.stand.z + 6.6);
+  p.x = clamp(p.x, -3, 3) * .5 + off * 1.6; p.heading = Math.PI; placeFeet(p); p.u.cloak.fresh = true; if (p === me()) lookBehind(Math.PI); }); };
 function* shortScene() {
-  watchPlayer(); king.lookRate = 2.2; reel.frame.push(watchPlayer); shoot(...shoulderShot(1, 30, 4)); yield .9;
+  gather(14); watchPlayer(); king.lookRate = 2.2; reel.frame.push(watchPlayer); shoot(...shoulderShot(1, 30, 4)); yield .9;
   const aim = V(0, 0, 0), eye = V(0, 0, 0), end = kingSays('retry-' + Math.min(4, game.tries)); yield .25;
-  shoot(t => eye.set(king.x + 1.15 - t * .06, 1.55, king.z + 3.1 - t * .12), () => aim.copy(spotOn('head', 0, -.02, 0)), { fov: 34 }); king.breath = 2.4; gather(14); yield Math.max(1.3, end - reel.t - 1.9);
+  shoot(t => eye.set(king.x + 1.15 - t * .06, 1.55, king.z + 3.1 - t * .12), () => aim.copy(spotOn('head', 0, -.02, 0)), { fov: 34 }); king.breath = 2.4; gather(14, 13.9); yield Math.max(1.3, end - reel.t - 1.9);
   act(king, 'hailShort', { blend: .3 }); yield .5; shoot(t => eye.set(king.x + 1.3, .75, king.z + 3.6), () => aim.copy(spotOn('head', 0, .3, 0)), { fov: 52, ease: .8 }); yield .6; lightUp(.55); during(1.2, k => { heat.k = .3 + .4 * k; }); yield .75;
   yield until(end); shoot(...shoulderShot(1, 46)); yield .55; yield () => !net.guest || game.stage !== 'king'; enterDone();
 }
 function* longScene() {
-  const aim = V(0, 0, 0), eye = V(0, 0, 0), tip = V(king.x - .02, 0, king.z + 1.28); tip.y = (typeof floorAt === 'function' ? floorAt(tip.x, tip.z) : 0) - .05; reel.lean = tip; king.stairs = true; king.lookRate = 1.1; king.breath = 3; king.fist2 = .15;
-  // He sits and does not move; only his breath.
-  shoot(...shoulderShot(1, 19, 5.2)); yield 1.5;
-  const hand = king.u.arms[1].wrist; shoot(t => eye.copy(spotOn(hand)).add(_hw.set(.1, .36 - t * .02, .8 - t * .05)), () => aim.copy(spotOn(hand, 0, -.05, .02)), { fov: 24 }); yield .3; during(.7, k => { king.fist2 = .15 + .85 * k; }); yield .6;
-  // The helm turns towards you, slowly, as if it were very heavy.
-  const line1 = kingSays('notice'); yield .55; watchPlayer(); reel.frame.push(watchPlayer); king.lookRate = 1.3; shoot(t => eye.copy(spotOn('head')).add(_hw.set(.5 - t * .05, -.08, 1.75 - t * .13)), () => aim.copy(spotOn('head', 0, .1, 0)), { fov: 27 }); yield until(line1 + .05);
-  // He stands up: the weight of the steel, of the day, of all of them.
-  const line2 = kingSays('enter'); act(king, 'rise', { blend: .35, rate: 1.06 }); const z0 = king.z; let went = 0; during(3.2, k => { king.z += (k * .42) - went; went = k * .42; }); during(3.6, k => { heat.k = .15 + .4 * k; });
-  shoot(t => eye.set(1.5 - t * .12, .95 + t * .1, z0 + 4.6 - t * .12), () => aim.copy(spotOn('chest', 0, .1, 0)), { fov: 37, still: .02 }); yield .82; emit2('blow', tip.clone(), .35); smoke(tip, 9); smoke(tip, 6, { spark: true, speed: .8 }); yield .7; smoke(tip, 7, { size: .4 }); yield .95; smoke(tip, 5); yield .85;
-  // Down the steps. Meanwhile, unseen, the players have come closer.
-  gather(); 
-  reel.lean = null; king.move = null; king.stance = STANCES.kingMarch; king.stanceName = 'march'; king.settle = .55; const goal = PLACE.stand.z, down = V(0, 0, 0); let stop = false, scrape = 0;
-  reel.frame.push(dt => {
-    const left = goal - king.z, want = stop ? 0 : left > 1.1 ? 2 : Math.max(.45, left * 1.6); king.speed += (want - king.speed) * Math.min(1, dt * (left > 1.1 ? 2.2 : 6)); if (left < .04) { stop = true; king.speed = 0; king.z = goal; king.y = 0; return false; }
-    king.z += king.speed * dt; king.y = stairsY(king.z);
-    if (king.stanceName === 'drag' && (scrape -= dt) < 0) { boneAt(king.u.sword, 0, SWORD.tip, 0, down); if (down.y < .12) { down.y = .01; smoke(down, 2, { spark: true, speed: .9, up: .3 }); scrape = .05; } }
-  });
-  yield .15; shoot(t => eye.set(1.35, .62, -53.4 + t * .1), () => aim.set(king.x, king.y + .32, king.z + .15), { fov: 36 }); yield () => king.z > -54.7; king.stance = STANCES.kingDrag; king.stanceName = 'drag'; if (king.z < -50.4) { king.z = -50.4; king.y = 0; placeFeet(king); king.u.cloak.fresh = true; }      // a cut: nobody needs to see every step
-  king.mood = 'fury'; shoot(t => eye.set(king.x + .75 - t * .16, 1.25, king.z + 4.3 - t * .1), () => aim.copy(spotOn('chest', 0, .12, 0)), { fov: 36, still: .03 }); yield until(line2 + .1); const line3 = kingSays('traitor'); yield () => stop; king.stairs = false;
+  const aim = V(0, 0, 0), eye = V(0, 0, 0); king.lookRate = 1.6; king.breath = 3; gather(); if (STANCES.kingCalm) { king.stance = STANCES.kingCalm; king.stanceName = 'kingCalm'; } watchPlayer(); reel.frame.push(watchPlayer); during(3, k => { heat.k = .15 + .4 * k; });
+  // You stand before him. He lifts the sword out of the stone.
+  shoot(...shoulderShot(1, 30, 3.4)); yield .9; king.stance = STANCES.kingDrag; king.stanceName = 'drag'; king.settle = .7; king.mood = 'fury'; const line3 = kingSays('traitor'); yield .9;
+  shoot(t => eye.set(king.x + .75 - t * .16, 1.25, king.z + 4.3 - t * .1), () => aim.copy(spotOn('chest', 0, .12, 0)), { fov: 36, still: .03 }); yield 1.5;
   // The helm comes off.
   shoot(t => eye.set(king.x + 1.0 - t * .1, 1.75, king.z + 2.9 - t * .1), () => aim.copy(spotOn('chest', 0, .3, .1)), { fov: 40, ease: .9 }); yield .15; act(king, 'unhelm', { blend: .4 }); king.haste = 1; yield .7; plantSword(); const foot = V(crack.position.x, 0, crack.position.z); emit2('blow', foot, .5); smoke(foot, 9); smoke(foot, 8, { spark: true, speed: 1 });
   reel.frame = reel.frame.filter(f => f !== watchPlayer); yield .45; king.look = null; king.lookRate = 3; yield .62; helmInHands(); king.mood = 'grief'; yield 1.15; during(.8, k => { HELMET.tip = -.35 * k; }); yield 1.05; yield until(line3 - .3);
@@ -236,9 +213,7 @@ function* longScene() {
   // And this is what is left of an eighteen-year-old.
   act(king, 'faceUp', { blend: .4 }); shoot(t => eye.set(king.x + .22 - t * .03, 1.72, king.z + 1.75 - t * .06), () => aim.copy(spotOn('head', 0, .085, .03)), { fov: 24, still: .02 }); king.breath = 3.2; yield .3; king.lookRate = 1.8; watchPlayer(); king.stare = true; reel.frame.push(watchPlayer); yield .45; king.mood = 'fury'; const line4 = kingSays('helm'); yield until(line4 + .1);
   // The sword answers him.
-  king.mood = 'hate'; act(king, 'hail', { blend: .35 }); shoot(t => eye.set(king.x + .95 - t * .05, .62, king.z + 2.7), () => aim.copy(spotOn('head', 0, .3, 0)), { fov: 60 }); yield .52; takeSword(); emit2('blow', foot, .3); smoke(foot, 6); smoke(foot, 5, { spark: true }); yield .5; const line5 = kingSays('fight'); yield .55; lightUp(.75); during(1.6, k => { heat.k = .55 + .45 * k; }); if (typeof shake === 'function') shake(.3); yield .35;
+  king.mood = 'hate'; act(king, 'hail', { blend: .35 }); shoot(t => eye.set(king.x + .95 - t * .05, .62, king.z + 2.7), () => aim.copy(spotOn('head', 0, .3, 0)), { fov: 60 }); gather(10.5, 10.4); yield .52; takeSword(); emit2('blow', foot, .3); smoke(foot, 6); smoke(foot, 5, { spark: true }); yield .5; const line5 = kingSays('fight'); yield .55; lightUp(.75); during(1.6, k => { heat.k = .55 + .45 * k; }); if (typeof shake === 'function') shake(.3); yield .35;
   king.mood = 'fury'; yield 1.35; shoot(...shoulderShot(1, 48)); yield until(Math.max(line5 - .3, reel.t + .6)); yield () => !net.guest || game.stage !== 'king'; enterDone();
 }
 const emit2 = (...a) => { if (!net.guest) emit(...a); };      // guests get it from the host
-// How high he is on the steps: a slope for the body; the feet find the steps themselves.
-const stairsY = z => typeof STEPS === 'undefined' ? 0 : clamp((STEPS.z + .16 - z) / STEPS.deep, 0, STEPS.n) * STEPS.high;

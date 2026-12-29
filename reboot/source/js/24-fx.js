@@ -21,20 +21,29 @@ function updateSpecks(dt) {
 const cleanFloor = () => stains.forEach(s => { s.age = 99; });
 
 // ----- The streak a fast blade leaves -----
-const SLICES = 26, streakMaterial = hot => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { hot: { value: hot } }, vertexShader: 'varying vec2 vS; void main(){ vS = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `varying vec2 vS; uniform float hot; float hash(float n){ return fract(sin(n * 91.7) * 4375.5); }
-    void main(){ float streak = hash(floor(vS.y * 11.0)); if (vS.x > .34 + .66 * streak * smoothstep(-.2, .8, vS.y)) discard;
-      vec3 steel = vS.y > .84 ? vec3(1.0, .97, .88) : vS.y > .5 ? vec3(.62, .72, .8) : vec3(.3, .39, .5), holy = vS.y > .8 ? vec3(1.0, .97, .8) : vS.y > .45 ? vec3(1.0, .74, .3) : vec3(.62, .3, .1);
-      vec3 c = mix(steel, holy, hot); if (vS.x < .16) c = vec3(1.0, .98, .92); if (vS.x > .62) c *= .62; gl_FragColor = vec4(c, 1.0); }` });
+// Cut air: a thin hot line where the edge went, a wide soft body behind it, both tapering away. Drawn in both pictures (world and figures), so it lies behind and in front of people correctly;
+// it never writes how solid a pixel is (alpha), which is what the figures' picture uses to know who is there.
+const SLICES = 34, PATH = 44, streakMaterial = hot => new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { hot: { value: hot }, soft: { value: 1 } },
+  vertexShader: 'attribute float power; varying vec3 vS; void main(){ vS = vec3(uv, power); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `varying vec3 vS; uniform float hot, soft; float h(float n){ return fract(sin(n * 91.7) * 4375.5); } float n1(float x){ float i = floor(x), f = fract(x); return mix(h(i), h(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+    void main(){ float age = vS.x, y = vS.y, left = 1.0 - age, d = 1.0 - y, grain = .8 + .2 * n1(y * 7.0) - .18 * age * n1(y * 19.0 + 3.0);
+      float line = exp(-d * mix(9.0, 22.0, age)) * pow(left, .7), lead = exp(-age * 13.0) * smoothstep(0.0, .3, y), body = smoothstep(-.05, .7, y) * pow(left, 1.6) * grain * (.4 + .6 * vS.z), k = vS.z * soft;
+      vec3 edge = mix(vec3(1.25, 1.42, 1.65), vec3(2.0, 1.45, .62), hot), air = mix(vec3(.42, .55, .74), vec3(1.1, .47, .09), hot); float cover = min(.74, body * .34 + line * .4 * k + lead * .5) * k;
+      gl_FragColor = vec4((air * body * .5 + edge * (line * .5 * k + lead * .75)) * k, cover); }` });
 function makeStreak(hot) {
   const geo = new THREE.BufferGeometry(), uv = [], idx = []; for (let i = 0; i < SLICES; i++) { uv.push(i / (SLICES - 1), 0, i / (SLICES - 1), 1); if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2); }
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SLICES * 6), 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); const m = new THREE.Mesh(geo, streakMaterial(hot)); m.frustumCulled = false; m.visible = false; m.layers.set(1); scene.add(m); return { mesh: m, path: [] };
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SLICES * 6), 3)); geo.setAttribute('power', new THREE.BufferAttribute(new Float32Array(SLICES * 2), 1)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); const m = new THREE.Mesh(geo, streakMaterial(hot)); m.frustumCulled = false; m.visible = false; m.renderOrder = 7; m.layers.enable(1); scene.add(m);
+  return { mesh: m, path: Array.from({ length: PATH }, () => ({ age: 0, power: 0, a: V(0, 0, 0), b: V(0, 0, 0) })), n: 0, speed: 0, last: V(0, 0, 0), fresh: true };
 }
-const alongPath = (p, k, s, out) => { const f = Math.min(p.length - 2, Math.floor(s)), t = s - f, at = i => p[clamp(i, 0, p.length - 1)][k], a = at(f - 1), b = at(f), c = at(f + 1), d = at(f + 2); for (const q of ['x', 'y', 'z']) out[q] = .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t); return out; };
-function updateStreak(s, weapon, lo, hi, swinging, dt, life = .1) {
-  const { path, mesh } = s; if (dt > 0) { for (const p of path) p.age += dt; while (path.length > 2 && path[path.length - 2].age > life) path.pop(); if (path.length && path[path.length - 1].age > life * 2) path.length = 0; if (swinging) path.unshift({ age: 0, a: weapon.localToWorld(V(0, lo, 0)), b: weapon.localToWorld(V(0, hi, 0)) }); }
-  mesh.visible = path.length > 2 && path[0].b.distanceTo(path[path.length - 1].b) > .45; if (!mesh.visible) return;
-  const q = mesh.geometry.attributes.position; for (let i = 0; i < SLICES; i++) { const k = i / (SLICES - 1), x = k * (path.length - 1); alongPath(path, 'a', x, _v); alongPath(path, 'b', x, _w); _v.lerp(_w, Math.pow(k, 1.4) * .8); q.setXYZ(i * 2, _v.x, _v.y, _v.z); q.setXYZ(i * 2 + 1, _w.x, _w.y, _w.z); } q.needsUpdate = true;
+const bendy = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+function alongPath(p, n, k, s, out) { const f = Math.min(n - 2, Math.floor(s)), t = s - f, a = p[Math.max(0, f - 1)][k], b = p[f][k], c = p[f + 1][k], d = p[Math.min(n - 1, f + 2)][k]; return out.set(bendy(a.x, b.x, c.x, d.x, t), bendy(a.y, b.y, c.y, d.y, t), bendy(a.z, b.z, c.z, d.z, t)); }
+function updateStreak(s, weapon, lo, hi, swinging, dt, life = .1) {      // swinging: true, or how strongly (0..1); the king's also follows how fast the point moves
+  const { path, mesh } = s; if (dt > 0) {
+    for (let i = 0; i < s.n; i++) path[i].age += dt; while (s.n > 2 && path[s.n - 2].age > life) s.n--; if (s.n && path[s.n - 1].age > life * 2) s.n = 0;
+    if (swinging) { const q = path[PATH - 1]; for (let i = PATH - 1; i > 0; i--) path[i] = path[i - 1]; path[0] = q; q.age = 0; weapon.localToWorld(q.a.set(0, lo, 0)); weapon.localToWorld(q.b.set(0, hi, 0)); s.speed = s.fresh ? 0 : q.b.distanceTo(s.last) / dt; s.last.copy(q.b); s.fresh = false; q.power = swinging === true ? 1 : swinging * smooth(s.speed, 4, 13); s.n = Math.min(PATH, s.n + 1); } else { s.fresh = true; s.speed = 0; }
+  }
+  const n = s.n; mesh.visible = n > 2 && path[0].b.distanceTo(path[n - 1].b) > .3; if (!mesh.visible) return; mesh.material.uniforms.soft.value = [1, .7, .5][STORE.settings.flash || 0];
+  const q = mesh.geometry.attributes.position, w = mesh.geometry.attributes.power, oldest = Math.max(.04, path[n - 1].age); for (let i = 0; i < SLICES; i++) { const k = i / (SLICES - 1), x = k * (n - 1), f = Math.min(n - 2, Math.floor(x)), t = x - f; alongPath(path, n, 'a', x, _v); alongPath(path, n, 'b', x, _w); _v.lerp(_w, Math.pow(k, 1.3) * .85); q.setXYZ(i * 2, _v.x, _v.y, _v.z); q.setXYZ(i * 2 + 1, _w.x, _w.y, _w.z); const o = (path[f].power * (1 - t) + path[f + 1].power * t) * smooth(oldest, 0, .05); w.setX(i * 2, o); w.setX(i * 2 + 1, o); } q.needsUpdate = w.needsUpdate = true;
 }
 
 // ----- Impact frames: for a few hundredths of a second a hit turns the picture into ink -----

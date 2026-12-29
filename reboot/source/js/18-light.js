@@ -1,5 +1,6 @@
 // ---------- Light, air and answer of the place; and building it all ----------
 aside(4242, () => { buildTunnel(); buildGate(); buildPedestal(); buildBook(); buildHall(); buildBraziers(); });
+aside(1212, buildLastNight);
 aside(77, () => { if (typeof buildThrone === 'function') buildThrone(); if (typeof makeDead === 'function') makeDead(); if (typeof buildBladeProp === 'function') buildBladeProp(); });
 // What lies about is cut in two at the middle of the hall: from the gateway the far, small half is not worth drawing.
 const farBits = [];
@@ -11,13 +12,13 @@ for (const m of [...hallWorld.children]) if ([MAT.iron, MAT.bone, MAT.leather, M
 storing = false; cloudStore.clear();
 const updateFires = buildFires();
 // ----- Cold shafts from cracks in the roof, the pale round window, and light lying on the floor -----
-const SHAFTS = [[-4.5, -13, 1.5, .8], [5.5, -21.5, 1.9, 1], [6.6, -34.2, 1.25, 1.1], [-1.5, -40, 2.2, 1], [4.8, -48.5, 1.4, .7]], SUN_DIR = V(-.22, 1, -.16).normalize();      // where it lands, how wide, how strong
+const SHAFTS = [[-4.5, -13, 1.5, .6], [5.5, -21.5, 1.7, .6], [6.6, -34.2, 1.25, .9], [PLACE.stand.x, PLACE.stand.z, 2.9, 1.5], [9.2, -59.2, 1.5, .8]], SUN_DIR = V(-.22, 1, -.16).normalize();      // where it lands, how wide, how strong
 const airUniforms = { t: wind, heat: fireHeat, cam: { value: new THREE.Vector3() } };
 aside(99, () => {
   const p = [], q = [], k = [], ix = [], pool = [], pq = [], cracks = new Bag(1), pale = new THREE.Color(1.1, 1.45, 2.1);
   for (const [x, z, r, s] of SHAFTS) {
     const h = (vaultAt(x + SUN_DIR.x * 19, z + SUN_DIR.z * 19) - .25) / SUN_DIR.y, top = V(x, 0, z).addScaledVector(SUN_DIR, h), n = 18, b = p.length / 3;
-    for (let i = 0; i <= n; i++) { const a = i / n * TURN, c = Math.sin(a), d = Math.cos(a); for (const v of [0, 1]) { const w = v ? .5 : r; p.push(v ? top.x + c * w : x + c * w, v ? top.y : 0, v ? top.z + d * w : z + d * w); q.push(c, 0, d); k.push(v, s, i / n * 7 + x); } if (i < n) { const o = b + i * 2; ix.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); } }
+    for (let i = 0; i <= n; i++) { const a = i / n * TURN, c = Math.sin(a), d = Math.cos(a); for (const v of [0, 1]) { const w = v ? (r > 2.5 ? 1.35 : .5) : r; p.push(v ? top.x + c * w : x + c * w, v ? top.y : 0, v ? top.z + d * w : z + d * w); q.push(c, 0, d); k.push(v, s, i / n * 7 + x); } if (i < n) { const o = b + i * 2; ix.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); } }
     for (const [i, j] of [[-1, -1], [1, 1], [1, -1], [-1, -1], [-1, 1], [1, 1]]) { pool.push(x + i * r * 1.35, .03, z + j * r * 1.35); pq.push(i, j, s); }
     for (let i = 0; i < 5; i++) { const a = rand() * TURN, l = .3 + rand() * .7, pt = (u, w) => { const X = top.x + Math.sin(a) * u + Math.cos(a) * w, Z = top.z + Math.cos(a) * u - Math.sin(a) * w; return [X, vaultAt(X, Z) - .06, Z]; }; for (let g = 0; g < 4; g++) { const w0 = .07 * (1 - g / 4) + .004, w1 = .07 * (1 - (g + 1) / 4) + .004, j0 = Math.sin(g * 2.3 + a) * .07, j1 = Math.sin(g * 2.3 + 2.3 + a) * .07, A = [pt(g / 4 * l, j0 - w0), pt(g / 4 * l, j0 + w0), pt((g + 1) / 4 * l, j1 + w1), pt((g + 1) / 4 * l, j1 - w1)]; cracks.quad(...A, pale); cracks.quad(...A.reverse(), pale); } }
   }

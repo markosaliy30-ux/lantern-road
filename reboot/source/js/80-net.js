@@ -42,7 +42,7 @@ function lostHost() { if (!net.guest) return; leaveRoom(); toTitle(); el('p', ''
 function leaveRoom() { const p = net.peer; net.mark = null; net.peer = null; for (const l of net.links) l.c.close?.(); Object.assign(net, { on: false, host: false, guest: false, links: [], say: null }); for (const q of players.slice(1)) removePlayer(q); p?.destroy(); }
 
 // ----- What is sent -----
-const SHARED = ['pageTurn', 'bookShut', 'openGate', 'swing', 'hit', 'parry', 'blocked', 'roll', 'playerDown', 'helmet', 'blow', 'taken', 'phase', 'adapt', 'hooked', 'say', 'kingDown'];      // heard at every machine
+const SHARED = ['pageTurn', 'bookShut', 'openGate', 'swing', 'hit', 'parry', 'blocked', 'roll', 'playerDown', 'helmet', 'blow', 'taken', 'phase', 'adapt', 'hooked', 'say', 'kingDown', 'castSkipped'];      // heard at every machine
 let echo = false; const idOf = v => v === king ? 'k' : players.includes(v) ? 'p' + v.id : v?.isVector3 ? ['v', +v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)] : v ?? null, unId = v => v === 'k' ? king : typeof v === 'string' && /^p\d$/.test(v) ? players.find(p => p.id === +v[1]) : Array.isArray(v) && v[0] === 'v' ? V(+v[1], +v[2], +v[3]) : v;
 const MINE = new Set(['swing', 'parry', 'blocked', 'roll', 'playerDown', 'hit']);      // a guest may only tell what their own player did
 for (const name of SHARED) on(name, (...a) => { if (!net.on || echo) return; if (net.guest && !MINE.has(name)) return; if (net.guest && name === 'hit' && a[1] !== me() || net.guest && name !== 'hit' && a[0] !== me()) return; net.send(['e', name, a.map(idOf)]); });
@@ -68,7 +68,7 @@ function fromHost(m) {
     if (s === 'book') openBook(); else if (s === 'title') lostHost(); else if (s === 'wake' || s === 'gate') return;      // the walk begins with 'start', the gate follows from the book
     else if (s === 'town') beginTown(); else if (s === 'down') { game.hearts = m[2] + 1; game.tries = m[3] - 1; setStage(s); }      // the listener in 75-book.js takes one away, as it did for the host
     else if (s === 'hall' && ['title', 'down', 'lost', 'won'].includes(was)) { game.slot = null; game.hearts = m[2]; game.tries = m[3]; game.won = null; was === 'down' ? startTry() : beginStory(true); }
-    else { setStage(s); if (s === 'king') beginEntrance(game.tries > 0); }
+    else { setStage(s); if (s === 'dare') beginDare(); if (s === 'king') beginEntrance(game.tries > 0); }
   }
 }
 everyFrame(80, dt => {

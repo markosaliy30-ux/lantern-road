@@ -1,7 +1,7 @@
 // ---------- Alexander in the fight: how he thinks, how his blows land, what they do to him ----------
 const KING_HP = 2100, perFriend = .82;                 // each friend makes him that much tougher
 const king = makeActor(makeKingBody(), { name: 'Alexander the Crusader', heavy: true, lidded: true, stairs: true, gripL: -.09, girth: .55, stance: STANCES.king, stanceName: 'king', hp: KING_HP, max: KING_HP, phase: 1, awake: false, solid: false, state: 'sit',
-  cool: 0, target: null, poise: 100, poiseRest: 9, hangLeft: 0, did: [], hitBy: [], glinted: 0, cast: 0, trace: [null, null], streaks: [makeStreak(1), makeStreak(1)], side: 1, safe: false, count: 1, last: '', twinSpread: .4, lookRate: 5 });
+  cool: 0, target: null, poise: 100, poiseRest: 9, hangLeft: 0, did: [], hitBy: [], glinted: 0, cast: 0, trace: [null, null], streaks: [makeStreak(0), makeStreak(0)], side: 1, safe: false, count: 1, last: '', twinSpread: .4, lookRate: 5 });
 const blades = [king.u.sword, king.u.sword2], kingFar = p => Math.hypot(p.x - king.x, p.z - king.z), kingWay = p => Math.atan2(p.x - king.x, p.z - king.z), offBy = p => Math.abs(angleTo(king.heading, kingWay(p)));
 const glowTo = (i, k) => blades[i].material.userData.uGlow.value.set(k, k, k);
 
@@ -36,7 +36,7 @@ function chooseMove(p) {
   let r = Math.random() * sum; for (const [name, w] of list) if ((r -= w) <= 0) return name; return null;
 }
 function kingDo(name, rate = 1) {
-  const m = MOVES[name]; act(king, name, { rate, blend: .16 }); Object.assign(king, { hitBy: m.hits?.map(() => new Set()) || [], glinted: 0, cast: 0, went: 0, trace: [null, null], hangLeft: 0, swung: 0, hook: null, landing: null, twist: 0, start: king.heading });
+  const m = MOVES[name]; act(king, name, { rate, blend: m.hits ? .26 : .14 }); Object.assign(king, { hitBy: m.hits?.map(() => new Set()) || [], glinted: 0, cast: 0, went: 0, trace: [null, null], hangLeft: 0, swung: 0, hook: null, landing: null, twist: 0, start: king.heading }); endHop();
   if (net.guest) return; king.last = name; if (!m.weight && !m.quick) return; king.did.push(name); if (king.did.length > 2) king.did.shift();
   const early = knows('early-roll'), parries = knows('parry'); if (m.hang && Math.random() < .3 + .14 * (early + parries)) king.hangLeft = between2(.14, .3) + .13 * early + (name === 'feint' ? .1 * parries : 0);
 }
@@ -69,21 +69,22 @@ function runMove(dt) {
   if (m.turn) { const [a, b, all] = m.turn, k = (clamp(t, a, b) - clamp(t0, a, b)) / (b - a) * all; king.heading += k; }
   if (m.fly) {
     const [a, b, high] = m.fly; if (host && !king.landing && t >= a && p) { const d = clamp(kingFar(p) - 1.35, 0, 8.5), w = kingWay(p); king.heading = w; king.landing = { x0: king.x, z0: king.z, x: king.x + Math.sin(w) * d, z: king.z + Math.cos(w) * d }; dust(king.x, king.z, 14); }
-    const k = clamp((t - a) / (b - a), 0, 1); king.air = k > 0 && k < 1; king.y = king.air ? 4 * high * k * (1 - k) : 0; if (host && king.landing) { const L = king.landing, e = k * (2 - k) * .4 + k * .6; king.x = L.x0 + (L.x - L.x0) * e; king.z = L.z0 + (L.z - L.z0) * e; } if (passed(b)) placeFeet(king);
+    if (passed(a)) leapSeen(m); const k = clamp((t - a) / (b - a), 0, 1); king.air = k > 0 && k < 1; king.y = king.air ? 4 * high * k * (1 - k) : 0; if (host && king.landing) { const L = king.landing, e = k * (2 - k) * .4 + k * .6; king.x = L.x0 + (L.x - L.x0) * e; king.z = L.z0 + (L.z - L.z0) * e; } if (passed(b)) placeFeet(king);
   }
-  for (const h of m.hits || []) if (passed(h.t[0] - .06) && !h.quake) emit('swing', king, !!h.great);
-  if (m.slam && passed(m.slam[0])) { const h = m.hits?.find(h => h.at), [x, z] = outAt(king, 0, (h?.at[1] || .6) / king.size + .3), big = m.slam[1]; emit('blow', V(x, 0, z), big); shake(.35 * big + .15); dust(x, z, Math.round(18 * big), .7 * big); sparks(V(x, .1, z), Math.round(12 * big), true); }
+  if (m.hops) runHops(m, t, t0); for (const h of m.hits || []) if (passed(h.t[0] - .06) && !h.quake) { emit('swing', king, !!h.great); whooshFor(m, h); }
+  if (m.slam && passed(m.slam[0])) { const h = m.hits?.find(h => h.at), [x, z] = outAt(king, 0, (h?.at[1] || .6) / king.size + .3), big = m.slam[1]; emit('blow', V(x, 0, z), big); shake(.35 * big + .15); dust(x, z, Math.round(18 * big), .7 * big); sparks(V(x, .1, z), Math.round(12 * big), true); groundBreak(x, z, big); }
   for (const c of m.casts || []) if (passed(c[0])) { castLight(king.x + Math.sin(king.heading) * 1.4, king.z + Math.cos(king.heading) * 1.4, king.heading, c[1]); shake(.2); }
   for (const r of m.rings || []) if (passed(r)) { castRing(king.x + Math.sin(king.heading) * .5, king.z + Math.cos(king.heading) * .5); shake(.3); }
   if (m.hook) runHook(m, t, t0); king.stunned = !!m.down && t > m.down[0] && t < m.down[1];
   if (t >= m.length || host && m.free && t >= m.free && king.cool < 0) { king.move = null; king.told = false; king.air = false; king.settle = .3; king.stunned = false; hideChain(); if (host && !king.scene) king.cool = between2(.25, .8) * (king.phase > 1 ? .75 : 1) / (1 + .45 * (alive().length - 1)); }
 }
+const _hookAt = V(0, 0, 0);
 // The hook: out along the floor, and home with whatever it has caught.
 function runHook(m, t, t0) {
   const [a, b] = m.hook, from = boneAt(king.u.arms[1].wrist, 0, -.1, 0), k = king.hook ||= { far: 0, back: false, who: null, way: 0 };
-  if (t < a) { const w = t * 13; drawChain(from, V(from.x + Math.sin(king.heading + R) * Math.cos(w) * .55, from.y + Math.sin(w) * .55, from.z + Math.cos(king.heading + R) * Math.cos(w) * .55), 0); return; }
+  if (t < a) { const w = t * t * 9 + t * 4, r = .35 + .95 * smooth(t, .2, .9), y = smooth(t, .15, .5); _hookAt.set(from.x + Math.sin(w) * r, from.y - .5 * (1 - y) + .3 * y * Math.sin(w + 1), from.z + Math.cos(w) * r); drawChain(from, _hookAt, .06); if (Math.floor(w / TURN) !== Math.floor((t0 * t0 * 9 + t0 * 4) / TURN)) sayWind('air', .55 + .5 * t, null, 1.2 + t * .5); return; }
   if (t0 < a) { const g = king.target; k.way = king.heading; if (g) { const f = Math.hypot(g.x - king.x, g.z - king.z) / 27 * (.7 + .12 * knows('flee')); k.way += clamp(angleTo(k.way, Math.atan2(g.x + (g.vx || 0) * f - king.x, g.z + (g.vz || 0) * f - king.z)), -.6, .6); }      // thrown at where you are running to: turn or roll
-    k.x = king.x; k.z = king.z; emit('swing', king, false); } const step = t - t0; if (!k.back) k.far += step * 27; else k.far -= step * (k.who ? 13 : 22); if (k.far > 13.5 || t > b) k.back = true;
+    k.x = king.x; k.z = king.z; emit('swing', king, false); sayWind('stab', 1.2, null, .8); } const step = t - t0; if (!k.back) k.far += step * 27; else k.far -= step * (k.who ? 13 : 22); if (k.far > 13.5 || t > b) k.back = true;
   const at = V(king.x + Math.sin(k.way) * Math.max(.7, k.far), .55, king.z + Math.cos(k.way) * Math.max(.7, k.far)); if (!k.back) for (const p of players) if (p.local && !safeNow(p) && (ox => Math.abs(ox[0]) < .75 && ox[1] < k.far + .6 && ox[1] > k.far - step * 27 - .6)([(p.x - king.x) * Math.cos(k.way) - (p.z - king.z) * Math.sin(k.way), (p.x - king.x) * Math.sin(k.way) + (p.z - king.z) * Math.cos(k.way)])) { k.who = p; k.back = true; p.hooked = true; act(p, 'hookedPull', { blend: .06 }); p.unhurt = 0; lose(p, 8, true); emit('hooked', p); bleed(at, k.way, 10); if (p === me()) shake(.5); break; }
   if (k.who) { const p = k.who; if (k.far > 1.7 && !p.dead) { p.x = king.x + Math.sin(k.way) * k.far; p.z = king.z + Math.cos(k.way) * k.far; keepInside(p, .36); p.heading = k.way + Math.PI; at.y = 1; } else if (p.hooked) { p.hooked = false; if (!net.guest) { king.t = Math.max(king.t, 2.0); king.target = p; king.chain = 'cleave'; } } }
   if (k.back && k.far < .8) hideChain(); else drawChain(from, at, k.back ? .5 : .12);
@@ -135,7 +136,7 @@ const TAKE = { blow: .35, kneel: 1.0, touch: 3.5, out: 4.5, up: 5.3, end: 6.6 };
 {
   const F = [-.2, -.24, .16, .2], reachDown = { r: [-.24, .0, .34], b: [-.05, -1, .12], e: [1, 0, 0], t: [.42, .06, 0], y: -.44, h: [0, 0], f: [-.16, -.36, .2, .24], lw: 1, l: [.05, -.1, .44], lb: [0, -1, 0], le: [1, 0, 0], hd: [.3, 0, 0] };
   kingMove('take', [[0, KREADY], [.7, { ...reachDown, l: [.2, .1, .3], t: [.3, .1, 0], y: -.2 }], [1.3, reachDown], [2.6, { ...reachDown, t: [.48, .06, 0], hd: [.42, 0, 0] }], [3.1, { ...reachDown, l: [.1, .3, .42], t: [.3, .1, 0], hd: [.1, 0, 0] }], [3.5, { ...reachDown, l: [.09, .41, .5], t: [.26, 0, 0], y: -.4, hd: [-.1, 0, 0] }], [3.8, { ...reachDown, l: [.09, .41, .5], t: [.34, 0, 0], y: -.42, hd: [-.05, 0, 0] }],
-    [4.5, { ...reachDown, l: [.16, .5, .4], t: [-.02, .1, 0], y: -.16, f: F, hd: [-.2, 0, 0] }], [5.1, { ...KREADY, l: [.3, .74, .26], lw: 1, lb: [.12, .9, .3], le: [0, -.3, 1], r: [-.4, .1, .1], b: [-.5, -.6, .4], t: [-.16, .2, 0], y: .01, hd: [-.4, 0, 0] }], [5.8, { ...KREADY, l: [.3, .78, .24], lw: 1, lb: [.08, .97, .15], le: [0, -.15, 1], r: [-.42, .12, .08], b: [-.5, -.55, .4], t: [-.2, .2, 0], y: .02, hd: [-.42, 0, 0] }], [6.4, { ...WIDE, t: [-.1, 0, 0], b: [-.8, -.2, .5], lb: [.8, -.2, .5], y: -.05 }], [6.9, KREADY]], { free: 6.6, scene: true });
+    [4.5, { ...reachDown, l: [.16, .5, .4], t: [-.02, .1, 0], y: -.16, f: F, hd: [-.2, 0, 0] }], [4.95, { ...SCORN, l: [.26, .76, .2], lb: [.1, .97, .2], le: [0, -.2, 1], r: [-.44, .06, .1], b: [-.6, -.6, .3], t: [-.22, .2, 0], y: .02, hd: [-.4, 0, 0] }], [5.24, { ...SCORN, l: [.2, .74, .22], lb: [-.5, .86, .1], le: [-.86, -.5, 0], r: [-.2, .7, .34], b: [.5, .86, .1], e: [.86, -.5, 0], t: [-.12, 0, 0], y: -.1, hd: [-.2, 0, 0] }], [5.33, { ...SCORN, l: [.18, .7, .22], lb: [-.5, .86, .1], le: [-.86, -.5, 0], r: [-.18, .66, .34], b: [.5, .86, .1], e: [.86, -.5, 0], t: [.1, 0, 0], y: -.2, hd: [0, 0, 0] }], [5.45, { ...SCORN, r: [-.54, .14, .02], b: [-.92, -.3, .1], l: [.54, .14, .02], lb: [.92, -.3, .1], t: [-.4, 0, 0], y: .03, f: [-.26, -.16, .26, .16], hd: [-.5, 0, 0] }], [6.05, { ...SCORN, r: [-.54, .1, .04], l: [.54, .1, .04], t: [-.34, 0, 0], f: [-.26, -.16, .26, .16], hd: [-.4, 0, 0] }], [6.42, XGUARD], [6.9, KREADY]], { free: 6.6, scene: true });
 }
 function takeSecondBlade() {
   king.scene = 'walk'; king.safe = true; king.chain = null; hideChain(); quenchLight(); king.move = null; king.air = false; king.y = 0; king.clock = 0; emit('wave', V(king.x, 0, king.z)); shake(.8); dust(king.x, king.z, 40, 1); pushAway(9); kingDo('parried');
@@ -154,7 +155,7 @@ function takeShown(t0, t) {                            // what happens at which 
   const passed = at => t0 < at && t >= at; if (passed(.1) && !net.guest) { emit('say', 'phase'); king.mood = 'sorrow'; }
   if (passed(TAKE.touch)) { bladeProp.visible = false; king.u.sword2.visible = king.twin = true; king.twinTake = 0; king.phase = 2; king.mood = 'fury'; emit('taken'); shake(.5); burst(boneAt(king.u.arms[1].wrist, 0, -.1, 0), 0xffe9a0, 40, 4, { stretch: 1 }); if (!net.guest) { emit('say', 'taken'); } }
   if (t > TAKE.touch && t < TAKE.up) { const k = smooth(t, TAKE.touch, TAKE.touch + 1.2); glowTo(1, k * (1.7 + 1.6 * Math.sin(k * Math.PI))); king.u.sword2.localToWorld(_v.set(0, SWORD.tip * k, 0)); if (Math.random() < .8) fling(_v, _w.set((Math.random() - .5) * 1.2, .8, (Math.random() - .5) * 1.2), 0xffd873, { life: .5, size: .03, fall: 1 }); }
-  if (passed(TAKE.up + .15)) { shake(.7); emit('blow', V(king.x, 0, king.z), .8); dust(king.x, king.z, 30, .8); pushAway(7); }
+  if (passed(TAKE.up + .15)) { shake(.7); emit('blow', V(king.x, 0, king.z), .8); dust(king.x, king.z, 30, .8); groundBreak(king.x, king.z, 1.5); flare(king, 9, 4); sayWind('heavy', 1.5); sayWind('turn', 1, null, .9, .05); pushAway(7); }
 }
 function filmBlade() {                                 // a short scene: his face, the hand on the grip, the light
   if (me()?.dead) return; let t = 0; film.on = true; const p = V(0, 0, 0), l = V(0, 0, 0), b = PLACE.blade, cut2 = (a, c, d, e, k) => { p.set(...a).lerp(_v.set(...c), k); l.set(...d).lerp(_w.set(...e), k); };
@@ -169,10 +170,10 @@ everyFrame(30, dt => {
   if (net.guest) followKing(dt); if (k.freeze <= 0 && fighting) {
     if (k.move) { runMove(dt); if (MOVES[k.move]?.scene) takeShown(t0, k.t); } else if (!net.guest) {
       if (k.scene) secondBladeScene(dt); else if (k.chain) { const c = k.chain; k.chain = null; kingDo(c); } else if (alive().length) think(dt); }
-    if (!net.guest) { k.poiseRest += dt; if (k.poiseRest > 4) k.poise = Math.min(100, k.poise + dt * 7); if (!k.air && !k.scene) keepInside(k, .55); }
+    if (!net.guest) { k.poiseRest += dt; if (k.poiseRest > 4) k.poise = Math.min(100, k.poise + dt * 7); if ((!k.air || k.hopping) && !k.scene) keepInside(k, .55); }
   } else if (game.stage === 'down' && k.state === 'fight') { if (k.move) runMove(dt); else { k.speed *= .94; k.vx = k.vz = 0; k.look = null; } }
   if (fighting) { heat.k += ((k.phase > 1 ? 1 : .35) - heat.k) * Math.min(1, dt * .8); const m = k.move && MOVES[k.move]; if (!k.scene) k.mood = k.stunned ? 'spent' : m?.hits && k.t > m.hits[0].t[0] - .4 ? 'strain' : k.phase > 1 ? 'fury' : 'hate'; k.breath = k.phase > 1 ? 1.8 : 1.2; }
   k.warp = k.move === 'twin' && k.other ? spreadBlades : null; if (!k.posed) animate(k, dt, game.time); k.flash = Math.max(0, (k.flash || 0) - dt); k.u.body.material.userData.uFlash.value = k.flash > 0 ? .55 : 0;
-  const m = k.move && MOVES[k.move], frozen = k.freeze > 0; blades.forEach((w, i) => updateStreak(k.streaks[i], w, .3, SWORD.tip, w.visible && !!m?.hits?.some(h => !h.at && k.t > h.t[0] - .07 && k.t < h.t[1] + .05 && (h.by === 'both' || (h.by === 'left') === !!i)), frozen ? 0 : dt)); if (fighting && !frozen) bladeHits();
+  const frozen = k.freeze > 0; cutAir(k, frozen ? 0 : dt); if (fighting && !frozen) bladeHits();
 });
 function spreadBlades(a, P) { const o = king.other, me2 = king.target; if (!o || !me2) return; const mid = angleTo(kingWay(me2), kingWay(o)) / 2; if (!net.guest && king.t < 1) king.heading += clamp(angleTo(king.heading, kingWay(me2) + mid), -.06, .06); const w = clamp(Math.abs(mid), .15, 1.5) - (king.t < .97 ? .3 : .42); for (const [i, s] of [[AT.b, -1], [AT.lb, 1]]) { const x = P[i], z = P[i + 2], c = Math.cos(w * s), q = Math.sin(w * s); P[i] = x * c + z * q; P[i + 2] = z * c - x * q; } }

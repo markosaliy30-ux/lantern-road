@@ -3,6 +3,7 @@
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright'), ROOT = path.join(__dirname, '..');
 module.exports = async (fn, { width = 960, height = 600, init = null, phone = null } = {}) => {
   let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'); const mark = 'renderer.setAnimationLoop(now => {'; if (!html.includes(mark)) throw Error('frame loop not found');
+  if (!html.includes('const soldier =')) html = html.replace('// ---------- Small films: his entrance', () => fs.readFileSync(path.join(__dirname, 'stub-soldier.js'), 'utf8') + '// ---------- Small films: his entrance');
   html = html.replace(mark, () => `window.G = { ev: s => eval(s), game, players, THREE, camera, time: 0,
     step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) { this.time += dt; update(dt, this.time); } },
     draw() { renderer.info.autoReset = false; renderer.info.reset(); draw(); return [renderer.info.render.calls, renderer.info.render.triangles]; },

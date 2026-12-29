@@ -124,7 +124,7 @@ everyFrame(61, dt => {
   const p = me(), b = typeof PLACE !== 'undefined' && PLACE.book;
   if (p && b && game.stage === 'wake' && !game.menu && Math.hypot(p.x - b.x, p.z - b.z) < 2.6) prompt('E', 'Read the book', () => net.guest ? net.send(['do', 'book']) : openBook()); else if (promptEl.dataset.t === 'Read the book') prompt();
   if (game.stage === 'gate' && gateOpen.k > .97) setStage('hall');
-  if (game.stage === 'hall' && !net.guest && game.fresh !== false && (hallFor += dt) > 1.5 && players.some(q => q.z < PLACE.gate.z - 7)) { game.fresh = false; beginEntrance(game.tries > 0); }
+  if (game.stage === 'hall' && !net.guest && game.fresh !== false && (hallFor += dt) > 1.5 && players.some(q => q.z < PLACE.gate.z - 7)) { game.fresh = false; beginDare(); }
 });
 addEventListener('keydown', e => { if (e.repeat || game.menu) return; if (e.code === 'KeyE' || bookBox && ['Space', 'Enter', 'ArrowRight'].includes(e.code)) { if (bookBox) turnPage(); else promptDo?.(); } });
 

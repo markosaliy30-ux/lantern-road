@@ -5,11 +5,14 @@ let pixel = 0, worldTarget, charTarget;
 let sharp = 1;                                       // share of full resolution the world is drawn at
 const composite = new THREE.ShaderMaterial({
   uniforms: { tWorld: { value: null }, dWorld: { value: null }, tChar: { value: null }, dChar: { value: null }, texel: { value: new THREE.Vector2() },
-    uPhase: { value: 0 }, uHit: { value: new THREE.Vector3() }, uInk: { value: new THREE.Color() }, uSorrow: { value: 0 }, uHalo: { value: new THREE.Vector4() }, uHaloBox: { value: new THREE.Vector4() }, uHaloTime: { value: 0 }, aspect: { value: 1 } },
+    uPhase: { value: 0 }, uHit: { value: new THREE.Vector3() }, uInk: { value: new THREE.Color() }, uSorrow: { value: 0 }, uHalo: { value: new THREE.Vector4() }, uHaloBox: { value: new THREE.Vector4() }, uHaloTime: { value: 0 }, aspect: { value: 1 },
+    uNear: { value: new THREE.Vector3(.1, 260, 0) } },      // near, far, and 1 while a film looks through its lens
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
     uniform sampler2D tWorld, dWorld, tChar, dChar; uniform vec2 texel; varying vec2 vUv;
     uniform float uPhase, aspect, uSorrow; uniform vec3 uHit, uInk; uniform vec4 uHalo, uHaloBox; uniform float uHaloTime;
+    uniform vec3 uNear;
+    float metres(float d){ return uNear.x * uNear.y / (uNear.y - d * (uNear.y - uNear.x)); }
     float hash(float n){ return fract(sin(n * 78.23) * 4358.5); }
     float haloHash(vec2 p){ return fract(sin(dot(p, vec2(12.9, 78.2))) * 4375.5); }
     float haloNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(haloHash(i), haloHash(i + vec2(1, 0)), f.x), mix(haloHash(i + vec2(0, 1)), haloHash(i + vec2(1, 1)), f.x), f.y); }
@@ -25,7 +28,7 @@ const composite = new THREE.ShaderMaterial({
       vec3 world = texture2D(tWorld, vUv).rgb;
       float wd = texture2D(dWorld, vUv).r;
       vec4 c = texture2D(tChar, vUv);
-      vec3 col = world; float figure = 0.0;
+      vec3 col = world; float figure = 0.0, deep = min(wd, c.a > .5 ? texture2D(dChar, vUv).r : 1.0);
       bool plant = c.a > .5 && c.a < .85;
       if (c.a > .5) {
         if (texture2D(dChar, vUv).r <= wd) {
@@ -40,7 +43,7 @@ const composite = new THREE.ShaderMaterial({
           vec2 o = vec2(i == 0 ? 1.0 : i == 1 ? -1.0 : 0.0, i == 2 ? 1.0 : i == 3 ? -1.0 : 0.0) * texel;
           if (texture2D(tChar, vUv + o).a > .85) near = min(near, texture2D(dChar, vUv + o).r);
         }
-        if (near < 1.0 && near <= wd && near < own) col = vec3(.012, .007, .006);
+        if (near < 1.0 && near <= wd && near < own) { col = vec3(.012, .007, .006); deep = near; }
       }
       if (uHalo.a > .01 && figure < .5) col += halo(vUv, wd);
       if (uSorrow > .001) {                            // the colour drains away for a while
@@ -64,13 +67,45 @@ const composite = new THREE.ShaderMaterial({
         else if (uPhase < 3.5) { col = figure > .5 ? col * 1.35 : mix(vec3(dot(col, vec3(.3, .59, .11))) * .45, paper * .55, lines * .8); }
         if (star > .5) col = mix(uInk, vec3(1.0, .96, .84), core);
       }
-      gl_FragColor = vec4(col, 1.0);
+      gl_FragColor = vec4(col, uNear.z > .5 ? metres(deep) : 1.0);
       #include <colorspace_fragment>
     }`,
   depthTest: false, depthWrite: false
 });
+// ----- The lens of a film (38b-cast.js): what is not looked at is out of focus. Only while a film asks for it: the finished picture and how far away everything is go through two more passes -----
+const lensUse = { uLens: { value: new THREE.Vector4(0, 5, 2, 0) }, uEye: { value: new THREE.Vector4() }, uWide: { value: .03 }, aspect: composite.uniforms.aspect };      // uLens: strength, distance and depth of what is sharp, blurred edges. uEye: lids, darkness, how tired. uWide: the greatest spot of light, as a share of the height
+const lensGlsl = `uniform sampler2D tPic; uniform vec4 uLens, uEye; uniform float uWide, aspect; varying vec2 vUv;
+    float blurAt(vec2 at, float z){ vec2 m = (at - .5) * vec2(1.0, .85); return clamp(max(smoothstep(.12, 1.4, abs(z - uLens.y) / (uLens.z * (z < uLens.y ? .75 : 1.0))) * uLens.x, smoothstep(.12, .62, length(m)) * uLens.w), 0.0, 1.0); }`;
+const lensPass = code => new THREE.ShaderMaterial({ uniforms: { ...lensUse, tPic: { value: null } }, vertexShader: composite.vertexShader, fragmentShader: lensGlsl + code, depthTest: false, depthWrite: false });
+// First: every point spreads as a round spot, only as far as it is itself out of focus. Something sharp never bleeds into the soft room behind it, but something soft in front lies over it. Alpha: how soft this point has become.
+const lensSpread = lensPass(`
+    void main(){
+      vec4 c = texture2D(tPic, vUv); float own = blurAt(vUv, c.a), sum = 1.0, soft = own; vec3 all = min(c.rgb, vec3(6.0));
+      for (int i = 0; i < 56; i++) {
+        float r = sqrt((float(i) + .5) / 56.0), a = float(i) * 2.39996; vec2 at = clamp(vUv + vec2(cos(a) / aspect, sin(a)) * r * uWide, vec2(.001), vec2(.999)); vec4 s = texture2D(tPic, at);
+        float b = blurAt(at, s.a); if (s.a > c.a * 1.03 + .03) b = min(b, own); float m = smoothstep(r - .1, r + .05, b); all += mix(all / sum, min(s.rgb, vec3(6.0)), m); soft += mix(soft / sum, b, m); sum += 1.0;
+      }
+      gl_FragColor = vec4(all / sum, soft / sum);
+    }`);
+// Second: the gaps between the spots melt together, and no square edge of a figure is left; then eyelids, seen from inside, and the dark.
+const lensMelt = lensPass(`
+    void main(){
+      vec4 c = texture2D(tPic, vUv); vec3 col = c.rgb; float sum = 1.0;
+      if (c.a > .02) for (int i = 0; i < 18; i++) { float r = sqrt((float(i) + .5) / 18.0), a = float(i) * 2.39996 + 1.0; vec4 s = texture2D(tPic, clamp(vUv + vec2(cos(a) / aspect, sin(a)) * r * uWide * .26 * min(1.0, c.a * 1.5), vec2(.001), vec2(.999))); float m = smoothstep(0.0, .5, s.a / c.a); col += s.rgb * m; sum += m; }
+      col /= sum;
+      vec2 m = vUv * 2.0 - 1.0; float open = (1.0 - uEye.x) * 1.5, bow = open * (1.0 - .42 * m.x * m.x) - .12 * uEye.x, soft = .1 + .3 * uEye.z, lid = max(smoothstep(bow - soft, bow + .02, m.y * .92 + .12 * uEye.x), smoothstep(bow - soft, bow + .02, -m.y - .1 * uEye.x)); if (uEye.x < .001) lid = 0.0;
+      col = mix(col, vec3(.012, .004, .003) * (1.0 - uEye.x), lid) * (1.0 - uEye.y);
+      float grey = dot(col, vec3(.3, .59, .11)); col = mix(col, vec3(grey) * vec3(1.05, .97, .93), uEye.z * .55) * (1.0 - uEye.z * .28 * smoothstep(.35, .8, length(vUv - .5)));
+      gl_FragColor = vec4(col, 1.0);
+      #include <colorspace_fragment>
+    }`);
+let lensTargets = null; const lensGone = () => { lensTargets?.forEach(t => t.dispose()); lensTargets = null; };
+function drawLens() {
+  if (!lensTargets) { const size = renderer.getDrawingBufferSize(new THREE.Vector2()); lensTargets = [THREE.NearestFilter, THREE.LinearFilter].map(f => new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, minFilter: f, magFilter: f, depthBuffer: false })); }
+  const pass = (m, from, to) => { if (from) m.uniforms.tPic.value = from.texture; screenPlane.material = m; renderer.setRenderTarget(to); renderer.render(screenScene, screenCamera); }; pass(composite, null, lensTargets[0]); pass(lensSpread, lensTargets[0], lensTargets[1]); pass(lensMelt, lensTargets[1], null); screenPlane.material = composite;
+}
 const screenScene = new THREE.Scene(), screenCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-screenScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), composite));
+const screenPlane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), composite); screenScene.add(screenPlane);
 // The world's picture needs only half the memory traffic in this packed format, where the graphics card supports it.
 const packed = (() => {
   const t = new THREE.WebGLRenderTarget(8, 8, { format: THREE.RGBFormat, type: THREE.HalfFloatType, internalFormat: 'R11F_G11F_B10F', samples: 2, depthTexture: new THREE.DepthTexture(8, 8) }), gl = renderer.getContext();
@@ -78,7 +113,7 @@ const packed = (() => {
   catch { return { type: THREE.HalfFloatType }; } finally { renderer.setRenderTarget(null); t.dispose(); }
 })();
 function makeTargets() {
-  worldTarget?.dispose(); charTarget?.dispose();
+  worldTarget?.dispose(); charTarget?.dispose(); lensGone();
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
   size.multiplyScalar(sharp).round();
   worldTarget = new THREE.WebGLRenderTarget(size.x, size.y, { ...packed, samples: quality ? 2 : 0, depthTexture: new THREE.DepthTexture(size.x, size.y) });
@@ -102,7 +137,7 @@ function draw() {
   camera.layers.set(0); renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = (frame++ & 1) === 0;
   renderer.setRenderTarget(worldTarget); renderer.render(scene, camera);
   camera.layers.set(1); renderer.setRenderTarget(charTarget); renderer.render(scene, camera);
-  camera.layers.set(0); renderer.setRenderTarget(null); renderer.render(screenScene, screenCamera);
+  camera.layers.set(0); if (composite.uniforms.uNear.value.z) { drawLens(); return; } renderer.setRenderTarget(null); renderer.render(screenScene, screenCamera);
 }
 function resize() { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setPixelRatio(quality === 2 ? Math.min(devicePixelRatio, 2) : quality ? Math.min(devicePixelRatio, 1.25) : .75); renderer.setSize(innerWidth, innerHeight); composite.uniforms.aspect.value = camera.aspect; makeTargets(); }
 addEventListener('resize', resize);

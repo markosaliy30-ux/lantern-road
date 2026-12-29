@@ -48,7 +48,7 @@ let hurtK = 0; on('hit', (who, target) => { if (target === me()) hurtK = 1; });
 let hudShown = {};
 const fade = (e, k) => { if (hudShown[e.id] !== k) { hudShown[e.id] = k; e.style.opacity = k; } };
 everyFrame(60, dt => {
-  const film = typeof reel !== 'undefined' && reel.on, p = me(), inside = ['hall', 'fight', 'down'].includes(game.stage), playing = !['title', 'book', 'lost', 'won'].includes(game.stage);
+  const film = typeof reel !== 'undefined' && reel.on, p = me(), inside = ['hall', 'dare', 'fight', 'down'].includes(game.stage), playing = !['title', 'book', 'lost', 'won'].includes(game.stage);
   if ((wordsLeft -= dt) < 0 && wordsEl.style.opacity !== '0') wordsEl.style.opacity = 0;
   if ((learntLeft -= dt) < 0 && learntEl.style.opacity !== '0') learntEl.style.opacity = 0;
   fade(heartsEl, game.stage === 'down' || playing && !film && !['wake', 'town'].includes(game.stage) ? 1 : 0); fade(myBars, playing && !film && game.stage !== 'king' ? 1 : 0); fade(kingBar, game.stage === 'fight' && !film ? 1 : 0);

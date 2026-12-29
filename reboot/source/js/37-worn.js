@@ -4,7 +4,7 @@ on('hit', (who, target, dmg, at) => { if (target === king && at) puff(at.x, at.y
 on('blow', (pos, size = 1) => { if (game.stage === 'town') return; for (const f of fires) { const d = Math.hypot(f.x - pos.x, f.z - pos.z); if (d < 9 * size + 2) f.k *= .45 + .05 * d; }      // flames duck, pebbles jump
   for (let i = 0; i < 4; i++) { const a = Math.random() * TURN, r = 1 + Math.random() * 3; puff(pos.x + Math.sin(a) * r, .04, pos.z + Math.cos(a) * r, 2, .1, 0, 1.4, 0, .5, .1, 1); } });
 everyFrame(43, dt => {
-  if (still() || !['hall', 'king', 'fight', 'down'].includes(game.stage)) return; const w = tired, k = king, hurt = 1 - clamp(k.hp / k.max, 0, 1), awake = k.awake || game.stage === 'king', bare = k.u.helm.parent !== k.u.head;
+  if (still() || !['hall', 'dare', 'king', 'fight', 'down'].includes(game.stage)) return; const w = tired, k = king, hurt = 1 - clamp(k.hp / k.max, 0, 1), awake = k.awake || ['dare', 'king'].includes(game.stage), bare = k.u.helm.parent !== k.u.head;
   if (awake) {
     if ((w.breath -= dt) < 0) { w.breath = 2.9 - 1.7 * hurt; const p = boneAt(k.u.head, 0, -.05, .16, w.a), s = Math.sin(k.heading), c = Math.cos(k.heading); if (bare) puff(p.x, p.y, p.z, 3 + Math.round(hurt * 3), .03, s * .5, .16, c * .5, 1.3, .17); }      // his breath in the cold, faster as he tires
     if (hurt > .15 && (w.drip -= dt) < 0) { w.drip = (.25 + Math.random() * .9) / hurt; const arm = k.u.arms[Math.random() < .7 ? 1 : 0].wrist; bleed(boneAt(arm, 0, -.08, 0, w.a), Math.random() * TURN, 1 + (hurt > .6 ? 1 : 0), .12); }      // he bleeds where he stands, and leaves a trail

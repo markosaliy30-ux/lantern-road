@@ -1,7 +1,7 @@
 // ---------- The player: what the hands on the keys become ----------
 const SPEED = { walk: 3.3, run: 5.4, guard: 1.7, lock: 3.0, wind: 1.1 }, PARRY = .19;
 const film = { on: false, shot: null };                // while the picture belongs to a scene nobody can act; shot(dt) then moves the camera (and cam.fov)
-const canAct = () => ['wake', 'gate', 'hall', 'fight', 'won', 'town'].includes(game.stage) && !film.on;
+const canAct = () => ['wake', 'gate', 'hall', 'dare', 'fight', 'won', 'town'].includes(game.stage) && !film.on;
 function newPlayer(id, name, local = false, look = {}) {
   const n = players.length, model = makeHero({ ...HERO_LOOKS[n % HERO_LOOKS.length], ...look });
   const p = makeActor(model, { id, name, local, remote: !local, x: PLACE.wake.x, z: PLACE.wake.z, heading: Math.PI, hp: 100, max: 100, dead: false, stance: STANCES.ready, stanceName: 'ready', trail: true, tumble: heroTumble, gripL: .14, lookRate: 9,
@@ -64,7 +64,7 @@ function updatePlayer(p, dt) {
 }
 function animatePlayer(p, dt) {
   p.stanceName = p.guarding ? 'guard' : p.run > .5 ? 'running' : 'ready'; p.stance = STANCES[p.stanceName]; p.settle = p.guarding ? .1 : .24; const m = inMove(p);
-  p.look = king.awake || game.stage === 'king' ? { x: king.x, y: king.y + 2, z: king.z } : p.eye || null; p.mood = p.dead ? 'spent' : m?.hit || m?.charge ? 'strain' : p.move === 'hurt' || p.move === 'broken' ? 'grief' : king.awake ? 'scorn' : 'calm'; p.breath = p.hp < 35 ? 2.2 : 1 + p.run;
+  p.look = king.awake || game.stage === 'king' || game.stage === 'dare' && !p.eye ? { x: king.x, y: king.y + 2, z: king.z } : p.eye || null; p.mood = p.dead ? 'spent' : m?.hit || m?.charge ? 'strain' : p.move === 'hurt' || p.move === 'broken' ? 'grief' : king.awake ? 'scorn' : 'calm'; p.breath = p.hp < 35 ? 2.2 : 1 + p.run;
   p.elbow = p.guarding ? 1.1 : .9; animate(p, dt, game.time); updateStreak(p.streak, p.u.axe, .55, 1.12, !!m?.hit && p.t > m.hit[0] - .06 && p.t < m.hit[1] + .04, p.freeze > 0 ? 0 : dt, .085);
 }
 everyFrame(20, dt => { if (still()) return; for (const p of players) p.remote ? updateRemote(p, dt) : updatePlayer(p, dt); });

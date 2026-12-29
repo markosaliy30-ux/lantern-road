@@ -86,4 +86,5 @@ function gateLeaf(s) {                                 // hinge at x = 0, boards
 function mirrorX(mesh) { const g = mesh.geometry, p = g.attributes.position, n = g.attributes.normal; for (const a of [p, n]) for (let i = 0; i < a.count; i++) a.setX(i, -a.getX(i)); for (const k in g.attributes) { const a = g.attributes[k], z = a.itemSize; for (let i = 0; i < a.count; i += 3) for (let q = 0; q < z; q++) { const o = (i + 1) * z + q, r = (i + 2) * z + q, t = a.array[o]; a.array[o] = a.array[r]; a.array[r] = t; } } g.computeBoundingSphere(); }
 // Heavy: it groans, sticks after a hand's width, then swings in and comes to rest with a small shudder.
 const gateSwing = k => { const crack = .05 * smooth(k, .02, .1), swing = smooth(k, .2, .97); return Math.min(1, crack + .95 * swing + (k > .95 && k < 1 ? Math.sin((k - .95) * 250) * .004 : 0)) * 1.54; };
-everyFrame(40, () => { const a = gateSwing(gateOpen.k); for (const l of gateLeaves) l.g.rotation.y = -l.s * a; });
+const gateAngle = () => { const s = gateOpen.slam; return !s ? gateSwing(gateOpen.k) : s < 1 ? 1.54 * (1 - s * s) : .035 * Math.abs(Math.sin((s - 1) * 19)) * (2 - s) ** 3; };      // falling shut it only gets faster; then it springs back a finger's width
+everyFrame(40, () => { const a = gateAngle(); for (const l of gateLeaves) l.g.rotation.y = -l.s * a; });

@@ -102,14 +102,14 @@ class Bag {
   }
   // Any three.js shape. col: colour or (x, y, z) => colour, in the shape's own measures. flat: hard facets.
   add(geo, m = null, col = 0xffffff, { flat = false, uv = 'box', tile = this.tile } = {}) {
-    if (geo.index) geo = geo.toNonIndexed(); const P = geo.attributes.position, N = geo.attributes.normal, T = geo.attributes.uv, a = new THREE.Vector3(), n = new THREE.Vector3(), nm = m && new THREE.Matrix3().getNormalMatrix(m), fn = typeof col === 'function' ? col : null, base = fn ? null : new THREE.Color(col), ou = rand(), ov = rand();
-    const flip = m && m.determinant() < 0;
-    for (let i = 0; i < P.count; i += 3) {
-      const id = flip ? [i, i + 2, i + 1] : [i, i + 1, i + 2], pts = [], cs = [], own = [];
-      for (const j of id) { a.fromBufferAttribute(P, j); own.push([a.x, a.y, a.z]); cs.push(fn ? new THREE.Color(fn(a.x, a.y, a.z)) : base); if (m) a.applyMatrix4(m); pts.push([a.x, a.y, a.z]); }
-      if (flat) { this.tri(...pts, cs, own, ou, ov); continue; }
-      n.fromBufferAttribute(N, i).add(a.fromBufferAttribute(N, i + 1)).add(a.fromBufferAttribute(N, i + 2)); const mx = Math.abs(n.x), my = Math.abs(n.y), mz = Math.abs(n.z), U = mx > my && mx > mz ? 2 : 0, W = my >= mx && my >= mz ? 2 : 1;
-      for (let k = 0; k < 3; k++) { n.fromBufferAttribute(N, id[k]); if (nm) n.applyMatrix3(nm).normalize(); this.vert(...pts[k], n.x, n.y, n.z, cs[k], uv === 'own' ? T.getX(id[k]) : own[k][U] / tile + ou, uv === 'own' ? T.getY(id[k]) : own[k][W] / tile + ov); }
+    const X = geo.index?.array, P = geo.attributes.position.array, N = geo.attributes.normal?.array, T = geo.attributes.uv?.array, total = X ? X.length : P.length / 3, fn = typeof col === 'function' ? col : null, base = fn ? null : new THREE.Color(col), ou = rand(), ov = rand();
+    const e = m?.elements, nm = m && new THREE.Matrix3().getNormalMatrix(m).elements, flip = m && m.determinant() < 0, at = new Float64Array(9), cs = [base, base, base];
+    for (let i = 0; i < total; i += 3) {
+      const a = X ? X[i] : i, s = X ? X[i + 1] : i + 1, t = X ? X[i + 2] : i + 2, id = flip ? [a, t, s] : [a, s, t];
+      for (let k = 0, q = 0; k < 3; k++) { const j = id[k] * 3, x = P[j], y = P[j + 1], z = P[j + 2]; if (fn) cs[k] = new THREE.Color(fn(x, y, z)); if (e) { const w = 1 / (e[3] * x + e[7] * y + e[11] * z + e[15]); at[q++] = (e[0] * x + e[4] * y + e[8] * z + e[12]) * w; at[q++] = (e[1] * x + e[5] * y + e[9] * z + e[13]) * w; at[q++] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w; } else { at[q++] = x; at[q++] = y; at[q++] = z; } }
+      if (flat) { this.tri([at[0], at[1], at[2]], [at[3], at[4], at[5]], [at[6], at[7], at[8]], [cs[0], cs[1], cs[2]], id.map(j => [P[j * 3], P[j * 3 + 1], P[j * 3 + 2]]), ou, ov); continue; }
+      const mx = Math.abs(N[a * 3] + N[s * 3] + N[t * 3]), my = Math.abs(N[a * 3 + 1] + N[s * 3 + 1] + N[t * 3 + 1]), mz = Math.abs(N[a * 3 + 2] + N[s * 3 + 2] + N[t * 3 + 2]), U = mx > my && mx > mz ? 2 : 0, W = my >= mx && my >= mz ? 2 : 1;
+      for (let k = 0; k < 3; k++) { const j = id[k] * 3; let x = N[j], y = N[j + 1], z = N[j + 2]; if (nm) { const p = nm[0] * x + nm[3] * y + nm[6] * z, q = nm[1] * x + nm[4] * y + nm[7] * z, r = nm[2] * x + nm[5] * y + nm[8] * z, l = 1 / (Math.sqrt(p * p + q * q + r * r) || 1); x = p * l; y = q * l; z = r * l; } this.vert(at[k * 3], at[k * 3 + 1], at[k * 3 + 2], x, y, z, cs[k], uv === 'own' ? T[id[k] * 2] : P[j + U] / tile + ou, uv === 'own' ? T[id[k] * 2 + 1] : P[j + W] / tile + ov); }
     }
   }
   geometry() { const g = new THREE.BufferGeometry(), n = this.count, d = this.d; for (const [k, o, s] of [['position', 0, 3], ['normal', 3, 3], ['color', 6, 3], ['uv', 9, 2]]) { const a = new Float32Array(n * s); for (let i = 0, j = o, q = 0; i < n; i++, j += 11) { a[q++] = d[j]; a[q++] = d[j + 1]; if (s === 3) a[q++] = d[j + 2]; } g.setAttribute(k, new THREE.BufferAttribute(a, s)); } return g; }

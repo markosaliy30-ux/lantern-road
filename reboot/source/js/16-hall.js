@@ -124,7 +124,7 @@ function buildCarpet() {
   const B = new Bag(1), half = 1.75, piece = (z0, z1, dx, turn, seedy) => { const n = Math.ceil((z0 - z1) / .3), k = 10, P = []; for (let i = 0; i <= n; i++) { const row = [], v = i / n; for (let j = 0; j <= k; j++) { const u = j / k * 2 - 1, edge = Math.max(0, speck(i * .33 + seedy, u > 0 ? 3 : 9, 64) - .62) * 2.2 * smooth(Math.abs(u), .3, 1), endCut = (j % 2 ? .28 : -.1) * (i === 0 ? -1 : i === n ? 1 : 0) + (i === 0 || i === n ? (speck(j * .9 + seedy, i, 64) - .5) * .9 : 0), x = u * half * (1 - edge * .45), z = z0 + (z1 - z0) * v - endCut * .5, fold = .012 + Math.max(0, speck(i * .5 + seedy, j * .35 + 4, 64) - .6) * .16 * smooth(1 - Math.abs(v * 2 - 1), 0, .1); const c = Math.cos(turn), s = Math.sin(turn), zc = (z0 + z1) / 2; row.push({ p: [dx + x * c + (z - zc) * s, fold, zc - x * s + (z - zc) * c], u: [(x / half + 1) / 2, z / 3.5, 0], c: mix3(0xc9c0b4, 0x4a4038, clamp(speck(x * 1.3 + 30, z * .7 + 90, 64) * 1.15 + Math.abs(u) * .2 - .1, 0, 1)) }); } P.push(row); }
     for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) { const q = [P[i][j], P[i][j + 1], P[i + 1][j + 1], P[i + 1][j]]; B.quad(...q.map(o => o.p), q.map(o => o.c), q.map(o => o.u)); } };
   piece(-4.7, -15.2, 0, 0, 3); piece(-16.0, -27.6, .06, .008, 13); piece(-28.9, -31.6, -.35, .16, 23); piece(-32.1, -45.5, -.04, -.006, 33); piece(-46.4, -54.9, .03, .004, 43);
-  const m = B.mesh(new THREE.MeshLambertMaterial({ map: WEAVE, vertexColors: true, side: THREE.DoubleSide }), hallWorld); m.renderOrder = 1;
+  const m = B.mesh(snowed(new THREE.MeshLambertMaterial({ map: WEAVE, vertexColors: true, side: THREE.DoubleSide })), hallWorld); m.renderOrder = 1;
 }
 // ----- Banners -----
 const bannerTex = (() => { const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const g = c.getContext('2d');
@@ -139,7 +139,11 @@ function buildBanners(kit) {
     if (slip < 2) { kit.wood.add(new THREE.CylinderGeometry(.045, .045, w + .4, 7), m.clone().multiply(M4(0, .03, 0, 0, 0, R - slip * .28)), 0x8a6c4c); for (const s of [-1, 1]) { kit.iron.add(new THREE.SphereGeometry(.075, 7, 5), m.clone().multiply(M4(s * (w / 2 + .22), .03 - s * slip * .28 * (w / 2 + .2), 0)), 0x9c8344); if (!(slip && s > 0)) kit.iron.add(turned([[.012, 0], [.012, .56]], 4), m.clone().multiply(toward(V(s * w * .4, .04, 0), V(s * .12, .46, -.12))), 0x45434a); } } };
   for (const [s, i, b, slip] of [[-1, 1, 0, 0], [1, 1, 1, 0], [-1, 2, 3, 1], [1, 3, 2, 0], [-1, 4, 1, 0], [1, 4, 3, 0], [1, 5, 0, 1], [-1, 6, 2, 0], [1, 6, 1, 0]]) hang(s * (HX - 1.02), 8.1, bayZ(i), -s * R, 1.75, 5.6 + (i % 2) * .5, b, slip);
   for (const s of [-1, 1]) hang(s * 5.4, 11.2, -63.25, 0, 2.3, 7.4, s < 0 ? 0 : 2);
-  const g = new THREE.BufferGeometry(); for (const [k, a, z] of [['position', p, 3], ['normal', n, 3], ['uv', u, 2], ['color', c, 3], ['sway', sway, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, z)); g.setIndex(ix); const m = new THREE.MeshLambertMaterial({ map: bannerTex, vertexColors: true, side: THREE.DoubleSide, alphaTest: .5 }); m.onBeforeCompile = s => { s.uniforms.t = wind; s.vertexShader = 'attribute float sway; uniform float t;\n' + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + vec3(.1, 0., .1) * sway * sin(t * .7 + position.z * .9 + position.y * .5);'); }; const q = new THREE.Mesh(g, m); hallWorld.add(q);
+  aside(1414, () => {                                    // great ones high in the nave, each on two long chains from the arch above; two more beside the gate
+    for (const [s, i, b] of [[-1, 1, 1], [1, 1, 0], [-1, 2, 0], [1, 2, 1], [-1, 4, 3], [1, 4, 1], [-1, 5, 1], [1, 5, 2]]) { const x = s * 7.7, z = bayZ(i), y = 14.6 - (i % 2) * .5; hang(x, y, z, 0, 2.5, 6.6 + rand() * .8, b); for (const q of [-1, 1]) { const X = x + q * 1.12, top = SP + RI * pointed(X / HX) - .4; kit.iron.add(new THREE.CylinderGeometry(.022, .022, top - y, 4, 1), M4(X, (top + y) / 2, z), 0x4a474a); } }
+    for (const s of [-1, 1]) hang(s * 9.2, 9.6, HALL.south - .34, Math.PI, 1.9, 5.6, s < 0 ? 1 : 2);
+  });
+  const g = new THREE.BufferGeometry(); for (const [k, a, z] of [['position', p, 3], ['normal', n, 3], ['uv', u, 2], ['color', c, 3], ['sway', sway, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, z)); g.setIndex(ix); const m = new THREE.MeshLambertMaterial({ map: bannerTex, vertexColors: true, side: THREE.DoubleSide, alphaTest: .5 }); m.onBeforeCompile = s => { s.uniforms.t = wind; s.uniforms.gust = gust; s.vertexShader = 'attribute float sway; uniform float t; uniform vec2 gust;\n' + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + (vec3(.1, 0., .1) + gust.x * vec3(.3, .0, .42)) * sway * sin(t * (.7 + gust.y) + position.z * .9 + position.y * .5);'); }; const q = new THREE.Mesh(g, m); hallWorld.add(q);
 }
 // ----- The two ends -----
 function buildEnds(kit) {
@@ -167,7 +171,7 @@ function buildPaintings(kit) { // two on the end wall
 }
 function buildHall() {
   const roof = newKit(cold), floor = newKit(cold), side = { '-1': [newKit(cold), newKit(cold)], 1: [newKit(cold), newKit(cold)] };      // each side in two halves, so that what is behind the camera costs nothing
-  buildVault(roof); buildFloor(floor); buildEnds(roof); buildPaintings(roof); buildCarpet();
+  buildVault(roof); buildFloor(floor); buildEnds(roof); aside(1313, () => buildGateWall(roof)); buildPaintings(roof); buildCarpet();
   for (const s of [-1, 1]) { const k = side[s]; for (let i = 0; i <= HALL.bays; i++) pillar(k[i < 4 ? 0 : 1], s * HX, bayZ(i) + (i ? 0 : -.3), [0, .4, .1, .5, .15, .45, .2, 0][(i + (s > 0 ? 3 : 0)) % 8]); for (let b = 0; b < HALL.bays; b++) sideBay(k[b < 4 ? 0 : 1], s, b); buildFallen(k, s); caveBeyond(k[0], s); }
   buildBanners(roof); finishKit(roof, hallWorld); finishKit(floor, hallWorld); for (const s of [-1, 1]) for (const k of side[s]) finishKit(k, hallWorld);
 }

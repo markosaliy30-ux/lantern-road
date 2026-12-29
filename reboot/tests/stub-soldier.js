@@ -1,0 +1,14 @@
+// Only for tests, until 37c-soldier.js is there: a box and a ball that follow a bouncing path, with the same names.
+const soldier = (() => {
+  const group = new THREE.Group(), m = c => new THREE.MeshLambertMaterial({ color: c }), body = new THREE.Mesh(new THREE.BoxGeometry(.42, 1.1, .28), m(0x7c3b2a)), ball = new THREE.Mesh(new THREE.SphereGeometry(.13, 12, 10), m(0xc89a78)), hand = new THREE.Mesh(new THREE.BoxGeometry(.08, .07, .3), m(0xc89a78));
+  group.add(body); scene.add(group, ball, hand); for (const o of [body, ball, hand]) { o.layers.set(1); o.castShadow = true; }
+  const s = { group, shown: false, state: 'gone', pos: V(0, 1, 0), head: V(0, 1.6, 0), show(on) { s.shown = on; if (!on) s.state = 'gone'; group.visible = ball.visible = hand.visible = on; }, hold() { s.state = 'held'; }, throwTo(x, z, long) { s.state = 'flying'; s.t = 0; s.long = long; s.from = s.pos.clone(); s.end = V(x, .16, z - 1.45); s.n = 0; }, eye(p, l) { p.copy(s.head); l.set(s.end.x, .1, s.end.z + 1.45); }, reach(p) { s.near = p; }, die() { s.state = 'dead'; }, layAt(x, z) { s.show(true); s.state = 'dead'; s.end = V(x, .16, z - 1.45); s.pos.copy(s.end); s.lie(); }, hideHead(on) { ball.scale.setScalar(on ? .001 : 1); }, lie() { body.rotation.set(R, 0, 0); s.head.set(s.pos.x, .16, s.pos.z + .68); } };
+  const hits = [[.3, 1], [.52, .7], [.68, .45], [.8, .25], [.88, .12]];
+  everyFrame(33, dt => { if (!s.shown || still()) return;
+    if (s.state === 'held') { palm(1, s.pos); s.pos.y -= .75; s.pos.z += .1; body.rotation.set(.1 * Math.sin(game.time * 9), 0, .08 * Math.sin(game.time * 7)); s.head.copy(s.pos).setY(s.pos.y + .72); }
+    if (s.state === 'flying') { s.t += dt; const k = Math.min(1, s.t / s.long), e = 1 - (1 - k) ** 1.5; s.pos.lerpVectors(s.from, s.end, e); let i = hits.findIndex(h => k < h[0]); if (i < 0) i = hits.length; if (i > s.n) { emit('bodyThud', s.pos.clone(), hits[i - 1][1]); s.n = i; } const a = i ? hits[i - 1][0] : 0, b = i < hits.length ? hits[i][0] : 1, q = (k - a) / (b - a); s.pos.y = .16 + (i ? hits[i - 1][1] * 1.1 : 1.5) * 4 * q * (1 - q) + (i ? 0 : (s.from.y - .16) * (1 - q)); body.rotation.set(R + (1 - k) * 9, 0, (1 - k) * 4); s.head.copy(V(0, .68, 0).applyEuler(body.rotation)).add(s.pos); if (k >= 1) { s.state = 'lying'; s.lie(); } }
+    group.position.copy(s.pos); ball.position.copy(s.head); if (s.near && s.end) boneAt(s.near.u.legs[0].foot, 0, .06, .12, hand.position); else hand.position.copy(s.pos); });
+  s.show(false); return s;
+})();
+kingMove('choke', [[0, { ...KREADY, l: [.2, .55, .42], lw: 0, r: [-.3, .1, .3], b: [0, -1, .1] }], [1.6, { ...KREADY, l: [.2, .56, .42], lw: 0, r: [-.3, .1, .3], b: [0, -1, .1] }]], {});
+kingMove('cast', [[0, { ...KREADY, l: [.2, .55, .42], lw: 0 }], [.3, { ...KREADY, l: [.4, .5, -.1], lw: 0, t: [0, -.5, 0] }], [.55, { ...KREADY, l: [.1, .55, .5], lw: 0, t: [.1, .4, 0] }], [1.3, KREADY]], {});

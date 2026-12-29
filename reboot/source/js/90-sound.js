@@ -82,5 +82,6 @@ on('helmet', pos => play1('helmet', { at: spot(null, pos), vol: 1.4, vary: 0, ro
 on('taken', () => { play1('holy', { vol: 1.3, vary: 0, room: 1 }); sing('rage', 1.2); }); on('hooked', p => play1('chain', { at: spot(p), vol: 1.2 })); on('adapt', () => play1('holy', { vol: .35, rate: .7 }));
 on('phase', () => sing('none', .5));                   // his dead fall silent while he takes the sword from one of them
 on('playerDown', p => play1('mail', { at: spot(p), vol: .8, rate: .8 }));
-on('stage', s => { if (s === 'title') sing('hum', 4); if (s === 'wake') sing('none', 5); if (s === 'hall') sing('hum', 3); if (s === 'king') sing('hum'); if (s === 'fight') sing(king.phase > 1 ? 'rage' : 'chant', 1.5); if (s === 'down') { sing('hum', 3); play1('bell', { vol: 1, vary: 0, rate: .8 }); } if (s === 'won') sing('none', 4); if (s === 'lost') { sing('none', 2); after(5.2, () => play1('bell', { vol: 1.2, vary: 0, rate: .7 })); } });
+on('stage', s => { if (s === 'title') sing('hum', 4); if (s === 'wake') sing('none', 5); if (s === 'hall' || s === 'dare') sing('none', 1.6);      // nothing but your own steps
+  if (s === 'king') sing('hum'); if (s === 'fight') sing(king.phase > 1 ? 'rage' : 'chant', 1.5); if (s === 'down') { sing('hum', 3); play1('bell', { vol: 1, vary: 0, rate: .8 }); } if (s === 'won') sing('none', 4); if (s === 'lost') { sing('none', 2); after(5.2, () => play1('bell', { vol: 1.2, vary: 0, rate: .7 })); } });
 addEventListener('pointerdown', wakeUp); addEventListener('keydown', wakeUp);

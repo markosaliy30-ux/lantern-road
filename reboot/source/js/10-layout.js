@@ -22,10 +22,12 @@ const TUNNEL_END = 15.5, WAKE_END = 103;
 const heat = { k: 0 };                                 // 0..1, the king's anger: set by the fight, answered by the hall (18-light.js)
 const bladeProp = new THREE.Group();                   // the second blade in the dead knight, filled by 17-dead.js; visible = false once it is taken
 bladeProp.position.set(PLACE.blade.x, PLACE.blade.y, PLACE.blade.z); scene.add(bladeProp);
-const gateOpen = { k: 0, going: false, now(open) { this.going = false; this.k = open ? 1 : 0; } };
+const gateOpen = { k: 0, going: false, slam: 0, now(open) { this.going = false; this.slam = 0; this.k = open ? 1 : 0; } };      // slam: 0..1 while it falls shut, then 1..2 while it still trembles; 0: it does not
 const GATE_TIME = 6.5;
 on('openGate', () => { if (gateOpen.k < 1) gateOpen.going = true; });
+const SLAM_TIME = .25;
 everyFrame(40, dt => {
+  if (gateOpen.slam) { const was = gateOpen.slam; gateOpen.slam = Math.min(2, was + dt / (was < 1 ? SLAM_TIME : .6)); gateOpen.k = Math.max(0, 1 - gateOpen.slam ** 2); if (was < 1 && gateOpen.slam >= 1) { gateOpen.slam = Math.max(1.001, Math.min(gateOpen.slam, 1.1)); emit('gateSlammed'); } if (gateOpen.slam >= 2) gateOpen.slam = 0; return; }
   if (!gateOpen.going) return; gateOpen.k = Math.min(1, gateOpen.k + dt / GATE_TIME);
   if (gateOpen.k === 1) { gateOpen.going = false; emit('gateOpened'); }
 });
